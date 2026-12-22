@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BAGAC</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07120d;--card:#111a16;--line:#24503a;--ink:#e6efea;--mut:#93a89d;--green:#3fd66f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:64px;text-align:center;margin:8px 0 0;letter-spacing:.04em}
+header p{text-align:center;color:var(--green);margin:0 0 16px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button,input,textarea,.file{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+button{font-weight:600;cursor:pointer}
+button.on,.go{background:var(--green);color:#04210f}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+section{display:none;margin-top:14px}section.on{display:block}
+#log{min-height:220px}
+.m{border:1px solid var(--line);border-radius:16px;padding:12px;margin:8px 0;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere}
+.u{margin-left:20%;background:#153d27}
+.m a{color:var(--green);display:block}
+#f{display:flex;gap:8px}#f input{flex:1;min-width:0}
+#words{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#words button{padding:6px 12px}
+small{color:var(--mut)}
+textarea{width:100%;min-height:160px;margin:8px 0}
+mark{background:var(--green)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
+<nav><button class="on" data-t="chat">Chat</button><button data-t="txt">Buscador TXT</button><button data-t="ocr">Escáner OCR</button></nav>
+
+<section id="chat" class="on">
+<p><button type="button" class="go" id="load">Activar cerebro de BAGAC (descarga de unos 500 MB, usa wifi)</button></p>
+<small id="status"></small>
+<div id="log" aria-live="polite"></div>
+<div id="f"><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
+<p><button id="gen">Predecir texto palabra por palabra</button></p>
+<div id="words"></div>
+<small id="info"></small>
+</section>
+
+<section id="txt">
+<label class="file">Cargar archivo .txt <input type="file" id="file" accept=".txt,text/plain"></label>
+<p><input id="find" placeholder="Palabra a buscar" aria-label="Palabra a buscar"></p>
+<div id="res"><small>Carga un archivo: BAGAC también aprenderá de él.</small></div>
+</section>
+
+<section id="ocr">
+<label class="file">Elegir imagen <input type="file" id="img" accept="image/*"></label>
+<textarea id="out" placeholder="Aquí aparecerá el texto de la imagen" aria-label="Texto reconocido"></textarea>
+<button id="learn">Enseñar este texto a BAGAC</button>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let corpus='',model={},last='',doc='';
+try{corpus=localStorage.getItem('bagac')||''}catch(e){}
+
+const tokens=t=>t.toLowerCase().match(/[\p{L}\p{N}]+|[.!?]/gu)||[];
+function train(){
+  model=Object.create(null);
+  const w=tokens(corpus);
+  for(let i=1;i<w.length;i++){
+    const keys=[w[i-1]];
+    if(i>1)keys.push(w[i-2]+' '+w[i-1]);
+    for(const k of keys){const d=model[k]||(model[k]=Object.create(null));d[w[i]]=(d[w[i]]||0)+1}
+  }
+  $('info').textContent=`Memoria: ${w.length} palabras aprendidas.`;
+}
+function learn(t){
+  corpus=(corpus+' '+t+' .').slice(-200000);
+  try{localStorage.setItem('bagac',corpus)}catch(e){}
+  train();
+}
+function options(seq){
+  const d=model[seq.slice(-2).join(' ')]||model[seq.at(-1)];
+  if(!d)return[];
+  const total=Object.values(d).reduce((a,b)=>a+b,0);
+  return Object.entries(d).sort((a,b)=>b[1]-a[1]).map(([w,n])=>[w,n/total]);
+}
+function pick(o){let r=Math.random();for(const[w,p]of o)if((r-=p)<=0)return w;return o[0][0]}
+
+function say(text,cls=''){
+  const d=document.createElement('div');d.className='m '+cls;d.textContent=text;
+  $('log').append(d);d.scrollIntoView({block:'nearest'});return d;
+}
+async function search(q){
+  const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrlimit:4,prop:'extracts',exintro:1,explaintext:1,exlimit:4,format:'json',origin:'*'});
+  const r=await fetch('https://es.wikipedia.org/w/api.php?'+p);
+  if(!r.ok)throw Error(r.status);
+  const j=await r.json();
+  return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
+}
+let brain,lib,busy=false,chat=[];
+async function loadBrain(){
+  if(brain)return;
+  $('load').disabled=true;$('status').textContent='Preparando…';
+  try{
+    lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+    let gpu=null;try{gpu=await navigator.gpu?.requestAdapter()}catch(e){}
+    const fast=!!gpu&&gpu.features.has('shader-f16');
+    if(!fast)lib.env.backends.onnx.wasm.proxy=true;
+    brain=await lib.pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',{
+      device:fast?'webgpu':'wasm',dtype:fast?'q4f16':'q8',
+      progress_callback:p=>{if(p.status==='progress'&&p.file.endsWith('.onnx'))$('status').textContent=`Descargando: ${Math.round(p.progress)}%`}
+    });
+    $('status').textContent=fast?'Cerebro listo.':'Cerebro listo (modo lento, sin GPU).';
+    $('load').hidden=true;
+  }catch(e){
+    $('load').disabled=false;
+    $('status').textContent='No se pudo cargar: '+e.message+'. Ábrela desde su dirección pública, en Chrome y con wifi.';
+  }
+}
+function fromFile(q){
+  const k=tokens(q).filter(w=>w.length>3);
+  return doc.split('\n').filter(l=>k.some(w=>l.toLowerCase().includes(w))).slice(0,6).join('\n').slice(0,900);
+}
+async function send(){
+  const q=$('q').value.trim();if(!q||busy)return;
+  if(/^[\d\s+\-*/().]+$/.test(q)&&/\d\s*[+\-*/]/.test(q)){
+    try{const r=Function('return ('+q+')')();$('q').value='';say(q,'u');say(String(r));return}catch(x){}
+  }
+  busy=true;$('send').disabled=true;
+  try{
+    await loadBrain();if(!brain)return;
+    $('q').value='';say(q,'u');const out=say('…');
+    let pages=[];
+    if(q.split(/\s+/).length>2||q.includes('?')){
+      const t=q.replace(/[¿?]/g,'').replace(/^(qu[eé]|qui[eé]n(es)?) (es|son|fue) |^(expl[ií]ca(me)?|busca(me)?) /i,'');
+      try{pages=(await search(t)).slice(0,2)}catch(x){}
+    }
+    const info=pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
+    const file=fromFile(q);
+    const system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, de forma clara y breve. Si la información de referencia no tiene que ver con la pregunta, ignórala. Si no sabes algo, dilo.'
+      +(info?'\nInformación de Wikipedia:\n'+info:'')+(file?'\nDel archivo del usuario:\n'+file:'');
+    let text='';
+    const streamer=new lib.TextStreamer(brain.tokenizer,{skip_prompt:true,skip_special_tokens:true,
+      callback_function:w=>{text+=w;out.textContent=text}});
+    await brain([{role:'system',content:system},...chat.slice(-6),{role:'user',content:q}],
+      {max_new_tokens:300,do_sample:true,temperature:0.4,top_p:0.9,repetition_penalty:1.15,streamer});
+    chat.push({role:'user',content:q},{role:'assistant',content:text});
+    for(const p of pages){
+      const l=document.createElement('a');l.textContent=p.title;l.target='_blank';
+      l.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(l);
+    }
+    last=q;if(info)learn(info);
+  }catch(e){say('Error al generar: '+e.message)}
+  finally{busy=false;$('send').disabled=false}
+}
+$('load').onclick=loadBrain;
+$('send').onclick=send;
+$('q').onkeydown=e=>{if(e.key==='Enter')send()};
+
+let seq=[];
+function step(word){
+  seq.push(word);
+  const s=document.createElement('span');s.textContent=word+' ';$('words').before(s);
+  s.className='g';
+  $('words').replaceChildren(...options(seq).slice(0,3).map(([w,p])=>{
+    const b=document.createElement('button');b.textContent=`${w} ${Math.round(p*100)}%`;
+    b.onclick=()=>step(w);return b;
+  }));
+}
+$('gen').onclick=()=>{
+  document.querySelectorAll('.g').forEach(x=>x.remove());seq=[];
+  const start=tokens(last).find(w=>model[w])||Object.keys(model).find(k=>!k.includes(' '));
+  if(!start){$('info').textContent='Primero pregunta algo para que BAGAC aprenda.';return}
+  step(start);
+  let n=0;const t=setInterval(()=>{
+    const o=options(seq);
+    if(!o.length||++n>30||seq.at(-1)==='.'){clearInterval(t);$('gen').disabled=false;return}
+    step(pick(o));
+  },180);
+  $('gen').disabled=true;
+};
+
+function show(){
+  const k=$('find').value.trim().toLowerCase();if(!doc||!k)return;
+  const lines=doc.split('\n').filter(l=>l.toLowerCase().includes(k));
+  $('res').replaceChildren(Object.assign(document.createElement('small'),{textContent:lines.length+' líneas encontradas'}),
+    ...lines.slice(0,50).map(l=>Object.assign(document.createElement('div'),{className:'m',textContent:l})));
+}
+$('find').oninput=show;
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  doc=await f.text();learn(doc);$('res').textContent=f.name+' cargado.';show();
+};
+$('img').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  $('out').value='Leyendo la imagen…';
+  try{const r=await Tesseract.recognize(f,'spa');$('out').value=r.data.text}
+  catch(x){$('out').value='No pude leer la imagen. Revisa tu conexión e intenta con una foto más nítida.'}
+};
+$('learn').onclick=()=>{if($('out').value){learn($('out').value);$('learn').textContent='Texto aprendido'}};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');$(b.dataset.t).classList.add('on');
+});
+train();
+</script>
+</body>
+</html>
