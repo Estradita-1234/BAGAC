@@ -26,6 +26,7 @@ section{display:none;margin-top:14px}section.on{display:block}
 #words{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 #words button{padding:6px 12px}
 small{color:var(--mut)}
+#key{width:100%;margin-bottom:8px}
 textarea{width:100%;min-height:160px;margin:8px 0}
 mark{background:var(--green)}
 </style>
@@ -36,7 +37,7 @@ mark{background:var(--green)}
 <nav><button class="on" data-t="chat">Chat</button><button data-t="txt">Buscador TXT</button><button data-t="ocr">Escáner OCR</button></nav>
 
 <section id="chat" class="on">
-<p><button type="button" class="go" id="load">Activar cerebro de BAGAC (descarga de unos 500 MB, usa wifi)</button></p>
+<p><input id="key" type="password" placeholder="Pega tu clave de Gemini" aria-label="Clave de Gemini" autocomplete="off"> <button type="button" class="go" id="save">Guardar clave</button></p>
 <small id="status"></small>
 <div id="log" aria-live="polite"></div>
 <div id="f"><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
@@ -98,25 +99,29 @@ async function search(q){
   const j=await r.json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
-let brain,lib,busy=false,chat=[];
-async function loadBrain(){
-  if(brain)return;
-  $('load').disabled=true;$('status').textContent='Preparando…';
-  try{
-    lib=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
-    let gpu=null;try{gpu=await navigator.gpu?.requestAdapter()}catch(e){}
-    const fast=!!gpu&&gpu.features.has('shader-f16');
-    if(!fast)lib.env.backends.onnx.wasm.proxy=true;
-    brain=await lib.pipeline('text-generation','onnx-community/Qwen2.5-0.5B-Instruct',{
-      device:fast?'webgpu':'wasm',dtype:fast?'q4f16':'q8',
-      progress_callback:p=>{if(p.status==='progress'&&p.file.endsWith('.onnx'))$('status').textContent=`Descargando: ${Math.round(p.progress)}%`}
+let busy=false,chat=[],key='';
+try{key=localStorage.getItem('bagac_key')||''}catch(e){}
+const status=()=>{$('status').textContent=key?'Clave guardada en este teléfono.':'Falta tu clave para conversar.'};
+status();
+$('save').onclick=()=>{
+  key=$('key').value.trim();$('key').value='';
+  try{localStorage.setItem('bagac_key',key)}catch(e){}
+  status();
+};
+async function ask(system,history){
+  let error;
+  for(const m of ['gemini-3.5-flash-lite','gemini-3.8-flash']){
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},
+        contents:history.map(x=>({role:x.role==='assistant'?'model':'user',parts:[{text:x.content}]}))})
     });
-    $('status').textContent=fast?'Cerebro listo.':'Cerebro listo (modo lento, sin GPU).';
-    $('load').hidden=true;
-  }catch(e){
-    $('load').disabled=false;
-    $('status').textContent='No se pudo cargar: '+e.message+'. Ábrela desde su dirección pública, en Chrome y con wifi.';
+    const j=await r.json();
+    const t=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('');
+    if(t)return t;
+    error=j.error?.message||'respuesta vacía';
   }
+  throw Error(error);
 }
 function fromFile(q){
   const k=tokens(q).filter(w=>w.length>3);
@@ -124,12 +129,12 @@ function fromFile(q){
 }
 async function send(){
   const q=$('q').value.trim();if(!q||busy)return;
+  if(!key){status();$('key').focus();return}
   if(/^[\d\s+\-*/().]+$/.test(q)&&/\d\s*[+\-*/]/.test(q)){
     try{const r=Function('return ('+q+')')();$('q').value='';say(q,'u');say(String(r));return}catch(x){}
   }
   busy=true;$('send').disabled=true;
   try{
-    await loadBrain();if(!brain)return;
     $('q').value='';say(q,'u');const out=say('…');
     let pages=[];
     if(q.split(/\s+/).length>2||q.includes('?')){
@@ -140,21 +145,17 @@ async function send(){
     const file=fromFile(q);
     const system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, de forma clara y breve. Si la información de referencia no tiene que ver con la pregunta, ignórala. Si no sabes algo, dilo.'
       +(info?'\nInformación de Wikipedia:\n'+info:'')+(file?'\nDel archivo del usuario:\n'+file:'');
-    let text='';
-    const streamer=new lib.TextStreamer(brain.tokenizer,{skip_prompt:true,skip_special_tokens:true,
-      callback_function:w=>{text+=w;out.textContent=text}});
-    await brain([{role:'system',content:system},...chat.slice(-6),{role:'user',content:q}],
-      {max_new_tokens:300,do_sample:true,temperature:0.4,top_p:0.9,repetition_penalty:1.15,streamer});
+    const text=await ask(system,[...chat.slice(-6),{role:'user',content:q}]);
+    out.textContent=text;
     chat.push({role:'user',content:q},{role:'assistant',content:text});
     for(const p of pages){
       const l=document.createElement('a');l.textContent=p.title;l.target='_blank';
       l.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(l);
     }
     last=q;if(info)learn(info);
-  }catch(e){say('Error al generar: '+e.message)}
+  }catch(e){say('No pude responder: '+e.message)}
   finally{busy=false;$('send').disabled=false}
 }
-$('load').onclick=loadBrain;
 $('send').onclick=send;
 $('q').onkeydown=e=>{if(e.key==='Enter')send()};
 
