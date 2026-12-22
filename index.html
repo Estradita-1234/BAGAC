@@ -29,7 +29,9 @@ small{color:var(--mut)}
 #key{width:100%;margin-bottom:8px}
 textarea{width:100%;min-height:160px;margin:8px 0}
 mark{background:var(--green)}
+.katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 </head>
 <body>
 <main>
@@ -37,56 +39,38 @@ mark{background:var(--green)}
 <nav><button class="on" data-t="chat">Chat</button><button data-t="txt">Buscador TXT</button><button data-t="ocr">Escáner OCR</button></nav>
 
 <section id="chat" class="on">
-<p><input id="key" type="password" placeholder="Pega tu clave de Gemini" aria-label="Clave de Gemini" autocomplete="off"> <button type="button" class="go" id="save">Guardar clave</button></p>
+<p><input id="key" type="password" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"> <button type="button" class="go" id="save">Guardar clave</button></p>
 <small id="status"></small>
 <div id="log" aria-live="polite"></div>
 <div id="f"><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
-<p><button id="gen">Predecir texto palabra por palabra</button></p>
-<div id="words"></div>
-<small id="info"></small>
 </section>
 
 <section id="txt">
 <label class="file">Cargar archivo .txt <input type="file" id="file" accept=".txt,text/plain"></label>
 <p><input id="find" placeholder="Palabra a buscar" aria-label="Palabra a buscar"></p>
-<div id="res"><small>Carga un archivo: BAGAC también aprenderá de él.</small></div>
+<div id="res"><small>Carga un archivo: podrás preguntarle sobre él en el chat.</small></div>
 </section>
 
 <section id="ocr">
 <label class="file">Elegir imagen <input type="file" id="img" accept="image/*"></label>
 <textarea id="out" placeholder="Aquí aparecerá el texto de la imagen" aria-label="Texto reconocido"></textarea>
-<button id="learn">Enseñar este texto a BAGAC</button>
+<button id="learn">Usar este texto en el chat</button>
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let corpus='',model={},last='',doc='';
-try{corpus=localStorage.getItem('bagac')||''}catch(e){}
-
-const tokens=t=>t.toLowerCase().match(/[\p{L}\p{N}]+|[.!?]/gu)||[];
-function train(){
-  model=Object.create(null);
-  const w=tokens(corpus);
-  for(let i=1;i<w.length;i++){
-    const keys=[w[i-1]];
-    if(i>1)keys.push(w[i-2]+' '+w[i-1]);
-    for(const k of keys){const d=model[k]||(model[k]=Object.create(null));d[w[i]]=(d[w[i]]||0)+1}
-  }
-  $('info').textContent=`Memoria: ${w.length} palabras aprendidas.`;
+let doc='';
+try{localStorage.removeItem('bagac')}catch(e){}
+const tokens=t=>t.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+function math(el){
+  if(!window.renderMathInElement)return;
+  renderMathInElement(el,{throwOnError:false,delimiters:[
+    {left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},
+    {left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}]});
 }
-function learn(t){
-  corpus=(corpus+' '+t+' .').slice(-200000);
-  try{localStorage.setItem('bagac',corpus)}catch(e){}
-  train();
-}
-function options(seq){
-  const d=model[seq.slice(-2).join(' ')]||model[seq.at(-1)];
-  if(!d)return[];
-  const total=Object.values(d).reduce((a,b)=>a+b,0);
-  return Object.entries(d).sort((a,b)=>b[1]-a[1]).map(([w,n])=>[w,n/total]);
-}
-function pick(o){let r=Math.random();for(const[w,p]of o)if((r-=p)<=0)return w;return o[0][0]}
 
 function say(text,cls=''){
   const d=document.createElement('div');d.className='m '+cls;d.textContent=text;
@@ -119,9 +103,9 @@ async function ask(system,history){
       });
       const j=await r.json();
       const t=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('');
-      if(t){$('status').textContent=`Respondió ${m} en ${Math.round((Date.now()-start)/1000)} s.`;return t}
-      error=r.status===429?'llegaste al límite de mensajes, espera un minuto':j.error?.message||'respuesta vacía';
-    }catch(e){error=e.name==='TimeoutError'?'Google tardó demasiado, intenta otra vez':e.message}
+      if(t){$('status').textContent=`Respondió en ${Math.round((Date.now()-start)/1000)} s.`;return t}
+      error=r.status===429?'llegaste al límite de mensajes, espera un minuto':r.ok?'respuesta vacía':r.status===400||r.status===403?'revisa tu clave':'el servidor falló, intenta otra vez';
+    }catch(e){error=e.name==='TimeoutError'?'el servidor tardó demasiado, intenta otra vez':'revisa tu conexión'}
   }
   throw Error(error);
 }
@@ -145,44 +129,21 @@ async function send(){
     }
     const info=pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
     const file=fromFile(q);
-    const system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, de forma clara y breve. Si la información de referencia no tiene que ver con la pregunta, ignórala. Si no sabes algo, dilo.'
+    const system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, de forma clara y breve. Si la información de referencia no tiene que ver con la pregunta, ignórala. Si no sabes algo, dilo. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown.'
       +(info?'\nInformación de Wikipedia:\n'+info:'')+(file?'\nDel archivo del usuario:\n'+file:'');
     const text=await ask(system,[...chat.slice(-6),{role:'user',content:q}]);
     out.textContent=text;
+    math(out);
     chat.push({role:'user',content:q},{role:'assistant',content:text});
     for(const p of pages){
       const l=document.createElement('a');l.textContent=p.title;l.target='_blank';
       l.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(l);
     }
-    last=q;if(info)learn(info);
   }catch(e){$('log').lastChild.textContent='No pude responder: '+e.message}
   finally{busy=false;$('send').disabled=false}
 }
 $('send').onclick=send;
 $('q').onkeydown=e=>{if(e.key==='Enter')send()};
-
-let seq=[];
-function step(word){
-  seq.push(word);
-  const s=document.createElement('span');s.textContent=word+' ';$('words').before(s);
-  s.className='g';
-  $('words').replaceChildren(...options(seq).slice(0,3).map(([w,p])=>{
-    const b=document.createElement('button');b.textContent=`${w} ${Math.round(p*100)}%`;
-    b.onclick=()=>step(w);return b;
-  }));
-}
-$('gen').onclick=()=>{
-  document.querySelectorAll('.g').forEach(x=>x.remove());seq=[];
-  const start=tokens(last).find(w=>model[w])||Object.keys(model).find(k=>!k.includes(' '));
-  if(!start){$('info').textContent='Primero pregunta algo para que BAGAC aprenda.';return}
-  step(start);
-  let n=0;const t=setInterval(()=>{
-    const o=options(seq);
-    if(!o.length||++n>30||seq.at(-1)==='.'){clearInterval(t);$('gen').disabled=false;return}
-    step(pick(o));
-  },180);
-  $('gen').disabled=true;
-};
 
 function show(){
   const k=$('find').value.trim().toLowerCase();if(!doc||!k)return;
@@ -193,7 +154,7 @@ function show(){
 $('find').oninput=show;
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  doc=await f.text();learn(doc);$('res').textContent=f.name+' cargado.';show();
+  doc=await f.text();$('res').textContent=f.name+' cargado.';show();
 };
 $('img').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
@@ -201,12 +162,11 @@ $('img').onchange=async e=>{
   try{const r=await Tesseract.recognize(f,'spa');$('out').value=r.data.text}
   catch(x){$('out').value='No pude leer la imagen. Revisa tu conexión e intenta con una foto más nítida.'}
 };
-$('learn').onclick=()=>{if($('out').value){learn($('out').value);$('learn').textContent='Texto aprendido'}};
+$('learn').onclick=()=>{if($('out').value){doc+='\n'+$('out').value;$('learn').textContent='Texto listo para el chat'}};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');$(b.dataset.t).classList.add('on');
 });
-train();
 </script>
 </body>
 </html>
