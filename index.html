@@ -109,17 +109,17 @@ $('save').onclick=()=>{
   status();
 };
 async function ask(system,history){
-  let error;
+  let error;const start=Date.now();
   for(const m of ['gemini-3.5-flash-lite','gemini-3.8-flash']){
     try{
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
-        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(25000),
-        body:JSON.stringify({systemInstruction:{parts:[{text:system}]},
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(m.includes('lite')?15000:25000),
+        body:JSON.stringify({...(m.includes('3.8')&&{generationConfig:{thinkingConfig:{thinkingLevel:'low'}}}),systemInstruction:{parts:[{text:system}]},
           contents:history.map(x=>({role:x.role==='assistant'?'model':'user',parts:[{text:x.content}]}))})
       });
       const j=await r.json();
       const t=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('');
-      if(t)return t;
+      if(t){$('status').textContent=`Respondió ${m} en ${Math.round((Date.now()-start)/1000)} s.`;return t}
       error=r.status===429?'llegaste al límite de mensajes, espera un minuto':j.error?.message||'respuesta vacía';
     }catch(e){error=e.name==='TimeoutError'?'Google tardó demasiado, intenta otra vez':e.message}
   }
