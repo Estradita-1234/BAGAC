@@ -94,7 +94,7 @@ function say(text,cls=''){
 }
 async function search(q){
   const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrlimit:4,prop:'extracts',exintro:1,explaintext:1,exlimit:4,format:'json',origin:'*'});
-  const r=await fetch('https://es.wikipedia.org/w/api.php?'+p);
+  const r=await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)});
   if(!r.ok)throw Error(r.status);
   const j=await r.json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
@@ -111,15 +111,17 @@ $('save').onclick=()=>{
 async function ask(system,history){
   let error;
   for(const m of ['gemini-3.5-flash-lite','gemini-3.8-flash']){
-    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
-      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},
-        contents:history.map(x=>({role:x.role==='assistant'?'model':'user',parts:[{text:x.content}]}))})
-    });
-    const j=await r.json();
-    const t=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('');
-    if(t)return t;
-    error=j.error?.message||'respuesta vacía';
+    try{
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(25000),
+        body:JSON.stringify({systemInstruction:{parts:[{text:system}]},
+          contents:history.map(x=>({role:x.role==='assistant'?'model':'user',parts:[{text:x.content}]}))})
+      });
+      const j=await r.json();
+      const t=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('');
+      if(t)return t;
+      error=r.status===429?'llegaste al límite de mensajes, espera un minuto':j.error?.message||'respuesta vacía';
+    }catch(e){error=e.name==='TimeoutError'?'Google tardó demasiado, intenta otra vez':e.message}
   }
   throw Error(error);
 }
@@ -135,9 +137,9 @@ async function send(){
   }
   busy=true;$('send').disabled=true;
   try{
-    $('q').value='';say(q,'u');const out=say('…');
+    $('q').value='';say(q,'u');const out=say('Pensando…');
     let pages=[];
-    if(q.split(/\s+/).length>2||q.includes('?')){
+    if(q.includes('?')||/^(qu[eé] (es|son|fue)|qui[eé]n|cu[aá]ndo|d[oó]nde|expl[ií]ca|busca)/i.test(q)){
       const t=q.replace(/[¿?]/g,'').replace(/^(qu[eé]|qui[eé]n(es)?) (es|son|fue) |^(expl[ií]ca(me)?|busca(me)?) /i,'');
       try{pages=(await search(t)).slice(0,2)}catch(x){}
     }
@@ -153,7 +155,7 @@ async function send(){
       l.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(l);
     }
     last=q;if(info)learn(info);
-  }catch(e){say('No pude responder: '+e.message)}
+  }catch(e){$('log').lastChild.textContent='No pude responder: '+e.message}
   finally{busy=false;$('send').disabled=false}
 }
 $('send').onclick=send;
