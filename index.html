@@ -5,66 +5,68 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BAGAC</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <style>
 :root{color-scheme:dark;--bg:#07120d;--card:#111a16;--line:#24503a;--ink:#e6efea;--mut:#93a89d;--green:#3fd66f}
-*{box-sizing:border-box}
+*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif}
 main{max-width:640px;margin:auto;padding:16px}
-h1{font-size:64px;text-align:center;margin:8px 0 0;letter-spacing:.04em}
+h1{font-size:56px;text-align:center;margin:8px 0 0;letter-spacing:.04em}
 header p{text-align:center;color:var(--green);margin:0 0 16px}
-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-button,input,textarea,.file{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 button{font-weight:600;cursor:pointer}
-button.on,.go{background:var(--green);color:#04210f}
+button.go{background:var(--green);color:#04210f}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
-section{display:none;margin-top:14px}section.on{display:block}
-#log{min-height:220px}
+#log{min-height:240px}
 .m{border:1px solid var(--line);border-radius:16px;padding:12px;margin:8px 0;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere}
 .u{margin-left:20%;background:#153d27}
 .m a{color:var(--green);display:block}
-#f{display:flex;gap:8px}#f input{flex:1;min-width:0}
-#words{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-#words button{padding:6px 12px}
+.row{display:flex;gap:8px;margin:8px 0}
+#plus{min-width:48px;font-size:22px;line-height:1}
+#q,#key{flex:1;min-width:0}
+.pick{flex:1}
 small{color:var(--mut)}
-#key{width:100%;margin-bottom:8px}
-textarea{width:100%;min-height:160px;margin:8px 0}
-mark{background:var(--green)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 </head>
 <body>
 <main>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
-<nav><button class="on" data-t="chat">Chat</button><button data-t="txt">Buscador TXT</button><button data-t="ocr">Escáner OCR</button></nav>
-
-<section id="chat" class="on">
-<p><input id="key" type="password" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"> <button type="button" class="go" id="save">Guardar clave</button></p>
+<div class="row" id="keybox"><input id="key" type="password" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
 <div id="log" aria-live="polite"></div>
-<div id="f"><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
-</section>
-
-<section id="txt">
-<label class="file">Cargar archivo .txt <input type="file" id="file" accept=".txt,text/plain"></label>
-<p><input id="find" placeholder="Palabra a buscar" aria-label="Palabra a buscar"></p>
-<div id="res"><small>Carga un archivo: podrás preguntarle sobre él en el chat.</small></div>
-</section>
-
-<section id="ocr">
-<label class="file">Elegir imagen <input type="file" id="img" accept="image/*"></label>
-<textarea id="out" placeholder="Aquí aparecerá el texto de la imagen" aria-label="Texto reconocido"></textarea>
-<button id="learn">Usar este texto en el chat</button>
-</section>
+<div class="row" id="menu" hidden>
+<button type="button" class="pick" data-f="cam">Cámara</button>
+<button type="button" class="pick" data-f="pic">Fotos</button>
+<button type="button" class="pick" data-f="doc">Archivo</button>
+</div>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="pic" accept="image/*" hidden>
+<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*" hidden>
+<div class="row" id="chip" hidden><small id="name"></small><button type="button" id="resume">Resumir</button><button type="button" id="drop" >Quitar</button></div>
+<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
+<p><button type="button" id="change">Cambiar clave</button></p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let doc='';
-try{localStorage.removeItem('bagac')}catch(e){}
-const tokens=t=>t.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+let busy=false,chat=[],key='',att=null;
+try{key=localStorage.getItem('bagac_key')||'';localStorage.removeItem('bagac')}catch(e){}
+function showKey(open){$('keybox').hidden=!open;$('change').hidden=open}
+showKey(!key);
+$('save').onclick=()=>{
+  const v=$('key').value.trim();$('key').value='';if(!v)return;
+  key=v;try{localStorage.setItem('bagac_key',v)}catch(e){}
+  showKey(false);$('status').textContent='Clave guardada en este teléfono.';
+};
+$('change').onclick=()=>showKey(true);
+
+function say(text,cls=''){
+  const d=document.createElement('div');d.className='m '+cls;d.textContent=text;
+  $('log').append(d);d.scrollIntoView({block:'nearest'});return d;
+}
 function math(el){
   if(!window.renderMathInElement)return;
   renderMathInElement(el,{throwOnError:false,delimiters:[
@@ -72,101 +74,90 @@ function math(el){
     {left:'\\(',right:'\\)',display:false},{left:'$',right:'$',display:false}]});
 }
 
-function say(text,cls=''){
-  const d=document.createElement('div');d.className='m '+cls;d.textContent=text;
-  $('log').append(d);d.scrollIntoView({block:'nearest'});return d;
+const base64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+async function toPart(f){
+  if(f.type.startsWith('image/')){
+    const img=await createImageBitmap(f),k=Math.min(1,1600/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return{inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}};
+  }
+  const n=f.name.toLowerCase();
+  if(n.endsWith('.pdf')){
+    if(f.size>14e6)throw Error('El PDF pesa más de 14 MB.');
+    return{inlineData:{mimeType:'application/pdf',data:await base64(f)}};
+  }
+  if(n.endsWith('.docx'))return{text:'Documento adjunto:\n'+(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value};
+  if(/\.(txt|csv|md)$/.test(n))return{text:'Documento adjunto:\n'+await f.text()};
+  throw Error('Ese tipo de archivo no lo puedo leer. Usa foto, PDF, Word (.docx) o TXT.');
 }
+function clearAtt(){att=null;$('chip').hidden=true}
+function menu(open){$('menu').hidden=!open;$('plus').setAttribute('aria-expanded',open)}
+$('plus').onclick=()=>menu($('menu').hidden);
+document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dataset.f).click()});
+['cam','pic','doc'].forEach(id=>$(id).onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  clearAtt();$('status').textContent='Preparando archivo…';
+  try{
+    att={part:await toPart(f),name:f.name};
+    $('name').textContent='Adjunto: '+f.name;$('chip').hidden=false;$('status').textContent='Listo. Pregúntame algo sobre él.';
+  }catch(x){$('status').textContent=x.message||'No pude abrir el archivo.'}
+});
+$('drop').onclick=clearAtt;
+$('resume').onclick=()=>{$('q').value='Resume lo más importante de este archivo.';send()};
+
 async function search(q){
-  const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrlimit:4,prop:'extracts',exintro:1,explaintext:1,exlimit:4,format:'json',origin:'*'});
-  const r=await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)});
-  if(!r.ok)throw Error(r.status);
-  const j=await r.json();
+  const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrlimit:2,prop:'extracts',exintro:1,explaintext:1,exlimit:2,format:'json',origin:'*'});
+  const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
-let busy=false,chat=[],key='';
-try{key=localStorage.getItem('bagac_key')||''}catch(e){}
-const status=()=>{$('status').textContent=key?'Clave guardada en este teléfono.':'Falta tu clave para conversar.'};
-status();
-$('save').onclick=()=>{
-  key=$('key').value.trim();$('key').value='';
-  try{localStorage.setItem('bagac_key',key)}catch(e){}
-  status();
-};
-async function ask(system,history){
+async function ask(system,contents,slow){
   let error;const start=Date.now();
   for(const m of ['gemini-3.5-flash-lite','gemini-3.8-flash']){
+    const lite=m.includes('lite');
     try{
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
-        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(m.includes('lite')?15000:25000),
-        body:JSON.stringify({...(m.includes('3.8')&&{generationConfig:{thinkingConfig:{thinkingLevel:'low'}}}),systemInstruction:{parts:[{text:system}]},
-          contents:history.map(x=>({role:x.role==='assistant'?'model':'user',parts:[{text:x.content}]}))})
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+        signal:AbortSignal.timeout(slow?60000:lite?15000:25000),
+        body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,
+          ...(!lite&&{generationConfig:{thinkingConfig:{thinkingLevel:'low'}}})})
       });
       const j=await r.json();
       const t=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('');
       if(t){$('status').textContent=`Respondió en ${Math.round((Date.now()-start)/1000)} s.`;return t}
-      error=r.status===429?'llegaste al límite de mensajes, espera un minuto':r.ok?'respuesta vacía':r.status===400||r.status===403?'revisa tu clave':'el servidor falló, intenta otra vez';
-    }catch(e){error=e.name==='TimeoutError'?'el servidor tardó demasiado, intenta otra vez':'revisa tu conexión'}
+      error=r.status===429?'llegaste al límite de mensajes, espera un poco':r.ok?'respuesta vacía':r.status===400||r.status===403?'revisa tu clave o el archivo':'el servidor falló, intenta otra vez';
+    }catch(e){error=e.name==='TimeoutError'?'el servidor tardó demasiado':'revisa tu conexión'}
   }
   throw Error(error);
 }
-function fromFile(q){
-  const k=tokens(q).filter(w=>w.length>3);
-  return doc.split('\n').filter(l=>k.some(w=>l.toLowerCase().includes(w))).slice(0,6).join('\n').slice(0,900);
-}
 async function send(){
-  const q=$('q').value.trim();if(!q||busy)return;
-  if(!key){status();$('key').focus();return}
-  if(/^[\d\s+\-*/().]+$/.test(q)&&/\d\s*[+\-*/]/.test(q)){
-    try{const r=Function('return ('+q+')')();$('q').value='';say(q,'u');say(String(r));return}catch(x){}
-  }
-  busy=true;$('send').disabled=true;
+  const q=$('q').value.trim()||(att?'Describe y resume este archivo.':'');
+  if(!q||busy)return;
+  if(!key){showKey(true);$('key').focus();return}
+  busy=true;$('send').disabled=true;$('q').value='';
+  say(q+(att?'\nAdjunto: '+att.name:''),'u');
+  const out=say('Pensando…');
   try{
-    $('q').value='';say(q,'u');const out=say('Pensando…');
     let pages=[];
-    if(q.includes('?')||/^(qu[eé] (es|son|fue)|qui[eé]n|cu[aá]ndo|d[oó]nde|expl[ií]ca|busca)/i.test(q)){
-      const t=q.replace(/[¿?]/g,'').replace(/^(qu[eé]|qui[eé]n(es)?) (es|son|fue) |^(expl[ií]ca(me)?|busca(me)?) /i,'');
-      try{pages=(await search(t)).slice(0,2)}catch(x){}
+    if(!att&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
+      try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    const info=pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
-    const file=fromFile(q);
-    const system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, de forma clara y breve. Si la información de referencia no tiene que ver con la pregunta, ignórala. Si no sabes algo, dilo. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown.'
-      +(info?'\nInformación de Wikipedia:\n'+info:'')+(file?'\nDel archivo del usuario:\n'+file:'');
-    const text=await ask(system,[...chat.slice(-6),{role:'user',content:q}]);
-    out.textContent=text;
-    math(out);
-    chat.push({role:'user',content:q},{role:'assistant',content:text});
+    let system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
+    if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
+    const contents=chat.slice(-8).map(x=>({role:x.role,parts:[{text:x.text}]}));
+    contents.push({role:'user',parts:att?[att.part,{text:q}]:[{text:q}]});
+    const text=await ask(system,contents,!!att);
+    out.textContent=text;math(out);
+    chat.push({role:'user',text:q},{role:'model',text});
     for(const p of pages){
-      const l=document.createElement('a');l.textContent=p.title;l.target='_blank';
-      l.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(l);
+      const a=document.createElement('a');a.textContent=p.title;a.target='_blank';
+      a.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(a);
     }
-  }catch(e){$('log').lastChild.textContent='No pude responder: '+e.message}
+  }catch(e){out.textContent='No pude responder: '+e.message}
   finally{busy=false;$('send').disabled=false}
 }
 $('send').onclick=send;
 $('q').onkeydown=e=>{if(e.key==='Enter')send()};
-
-function show(){
-  const k=$('find').value.trim().toLowerCase();if(!doc||!k)return;
-  const lines=doc.split('\n').filter(l=>l.toLowerCase().includes(k));
-  $('res').replaceChildren(Object.assign(document.createElement('small'),{textContent:lines.length+' líneas encontradas'}),
-    ...lines.slice(0,50).map(l=>Object.assign(document.createElement('div'),{className:'m',textContent:l})));
-}
-$('find').oninput=show;
-$('file').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  doc=await f.text();$('res').textContent=f.name+' cargado.';show();
-};
-$('img').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  $('out').value='Leyendo la imagen…';
-  try{const r=await Tesseract.recognize(f,'spa');$('out').value=r.data.text}
-  catch(x){$('out').value='No pude leer la imagen. Revisa tu conexión e intenta con una foto más nítida.'}
-};
-$('learn').onclick=()=>{if($('out').value){doc+='\n'+$('out').value;$('learn').textContent='Texto listo para el chat'}};
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));
-  b.classList.add('on');$(b.dataset.t).classList.add('on');
-});
 </script>
 </body>
 </html>
