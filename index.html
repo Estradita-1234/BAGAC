@@ -28,6 +28,7 @@ button.go{background:var(--green);color:#04210f}
 .code{border:1px solid var(--line);border-radius:12px;background:#040a07;margin:8px 0;padding:8px}
 .code button{padding:6px 12px;font-size:14px}
 .code pre{margin:8px 0 0;overflow-x:auto;white-space:pre;font:13px/1.5 monospace}
+.m{line-height:1.7}.m b{color:var(--green)}
 small{color:var(--mut)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
@@ -84,7 +85,11 @@ function render(el,text){
       };
       box.append(btn,pre);el.append(box);
     }else if(part.trim()){
-      const span=document.createElement('span');span.textContent=part.trim();el.append(span);math(span);
+      const span=document.createElement('span');
+      part.trim().split(/\*\*(.+?)\*\*/).forEach((t,j)=>{
+        if(j%2){const b=document.createElement('b');b.textContent=t;span.append(b)}else span.append(t);
+      });
+      el.append(span);math(span);
     }
   });
 }
@@ -163,7 +168,7 @@ async function send(){
     if(!att&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
       try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    let system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo para el código: ponlo siempre completo entre ``` con el nombre del lenguaje. Habla relajado y directo, sin sermones ni advertencias que no vengan al caso; si el usuario usa groserías o jerga, puedes responder igual. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
+    let system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla relajado y directo, sin sermones ni advertencias que no vengan al caso; si el usuario usa groserías o jerga, puedes responder igual. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
     const contents=chat.slice(-8).map(x=>({role:x.role,parts:[{text:x.text}]}));
     contents.push({role:'user',parts:att?[att.part,{text:q}]:[{text:q}]});
