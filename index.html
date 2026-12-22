@@ -157,13 +157,15 @@ async function ask(system,contents,slow,coding){
   throw Error(error);
 }
 async function send(){
-  const q=$('q').value.trim()||(att?'Describe y resume este archivo.':'');
-  if(!q||busy)return;
+  const typed=$('q').value.trim();
+  if((!typed&&!att)||busy)return;
+  const q=typed||'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)';
   if(!key){showKey(true);$('key').focus();return}
   busy=true;$('send').disabled=true;$('q').value='';
-  say(q+(att?'\nAdjunto: '+att.name:''),'u');
+  say([typed,att&&'Adjunto: '+att.name].filter(Boolean).join('\n'),'u');
+  const recent=chat.slice(-4).map(x=>x.text).join(' ');
   if(att){file=att.part;clearAtt()}
-  const coding=/c[oó]dig|programa|html|css|javascript|python|java\b|script|funci[oó]n en|p[aá]gina web|app\b|juego/i.test(q)||(/```/.test(chat.at(-1)?.text||'')&&/error|falla|cambia|agrega|añade|quita|mejora|arregla|corrige|no (sirve|funciona|jala)/i.test(q));
+  const coding=(!typed&&/```|Traceback|Error\b/.test(recent))||/c[oó]dig|programa|html|css|javascript|python|java\b|script|funci[oó]n en|p[aá]gina web|app\b|juego/i.test(q)||(/```/.test(chat.at(-1)?.text||'')&&/error|falla|cambia|agrega|añade|quita|mejora|arregla|corrige|no (sirve|funciona|jala)/i.test(q));
   const out=say('Pensando…');
   if(coding)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
