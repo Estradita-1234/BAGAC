@@ -10,14 +10,16 @@
 :root{color-scheme:dark;--bg:#07120d;--card:#111a16;--line:#24503a;--ink:#e6efea;--mut:#93a89d;--green:#3fd66f}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif}
-main{max-width:640px;margin:auto;padding:16px}
+main{max-width:640px;margin:auto;padding:16px 16px 0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+#log{flex:1}
+#bar{position:sticky;bottom:0;background:var(--bg);padding-bottom:8px}
+#change{position:absolute;top:6px;right:6px;font-size:9px;font-weight:400;padding:2px 5px;border-radius:6px;color:var(--mut)}
 h1{font-size:56px;text-align:center;margin:8px 0 0;letter-spacing:.04em}
 header p{text-align:center;color:var(--green);margin:0 0 16px}
 button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 button{font-weight:600;cursor:pointer}
 button.go{background:var(--green);color:#04210f}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
-#log{min-height:240px}
 .m{border:1px solid var(--line);border-radius:16px;padding:12px;margin:8px 0;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere}
 .u{margin-left:20%;background:#153d27}
 .m a{color:var(--green);display:block}
@@ -35,10 +37,12 @@ small{color:var(--mut)}
 </head>
 <body>
 <main>
+<button type="button" id="change">Cambiar clave</button>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="password" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
 <div id="log" aria-live="polite"></div>
+<div id="bar">
 <div class="row" id="menu" hidden>
 <button type="button" class="pick" data-f="cam">Cámara</button>
 <button type="button" class="pick" data-f="pic">Fotos</button>
@@ -49,7 +53,8 @@ small{color:var(--mut)}
 <input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*" hidden>
 <div class="row" id="chip" hidden><small id="name"></small></div>
 <div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
-<p><button type="button" id="change">Cambiar clave</button></p>
+
+</div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
