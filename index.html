@@ -181,26 +181,60 @@ async function search(q){
   const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
-async function ask(system,contents,slow,coding){
+async function ask(system,contents,slow,coding,onText){
   let error;const start=Date.now();
   const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
   if(coding)models.reverse();
   for(const m of models){
-    const lite=m.includes('lite');
+    const lite=m.includes('lite'),stop=new AbortController();
+    const wait=coding&&!lite?120000:slow?60000:lite?15000:25000;
+    let timer=setTimeout(()=>stop.abort(),wait),text='';
     try{
-      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
-        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-        signal:AbortSignal.timeout(coding&&!lite?120000:slow?60000:lite?15000:25000),
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`,{
+        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:stop.signal,
         body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,
           ...(!lite&&{generationConfig:{thinkingConfig:{thinkingLevel:coding?'high':'low'}}})})
       });
-      const j=await r.json();
-      const t=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('');
-      if(t){$('status').textContent=`Respondió en ${Math.round((Date.now()-start)/1000)} s.`;return t}
-      error=r.status===429?'llegaste al límite de mensajes, espera un poco':r.ok?'respuesta vacía':r.status===400||r.status===403?'revisa tu clave o el archivo':'el servidor falló, intenta otra vez';
-    }catch(e){error=e.name==='TimeoutError'?'el servidor tardó demasiado':'revisa tu conexión'}
+      if(!r.ok){
+        error=r.status===429?'llegaste al límite de mensajes, espera un poco':r.status===400||r.status===403?'revisa tu clave o el archivo':'el servidor falló, intenta otra vez';
+      }else{
+        const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='';
+        for(;;){
+          const{value,done}=await reader.read();
+          clearTimeout(timer);timer=setTimeout(()=>stop.abort(),wait);
+          buffer+=decoder.decode(value,{stream:!done});
+          const rows=buffer.split('\n');buffer=done?'':rows.pop();
+          for(const row of rows){
+            if(!row.startsWith('data:'))continue;
+            const j=JSON.parse(row.slice(5));
+            text+=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('')||'';
+          }
+          if(text)onText(text);
+          if(done)break;
+        }
+        if(text){$('status').textContent=`Respondió en ${Math.round((Date.now()-start)/1000)} s.`;return text}
+        error='respuesta vacía';
+      }
+    }catch(e){error=stop.signal.aborted?'el servidor tardó demasiado':'revisa tu conexión'}
+    finally{clearTimeout(timer)}
   }
   throw Error(error);
+}
+function typer(el){
+  let target='',shown=0,done=null;
+  const timer=setInterval(()=>{
+    if(shown<target.length){
+      const step=Math.max(1,Math.ceil((target.length-shown)/400));
+      for(let i=0;i<step&&shown<target.length;i++){
+        const next=target.slice(shown).search(/\s\S/);
+        shown=next<0?target.length:shown+next+1;
+      }
+      el.textContent=target.slice(0,shown);
+      if(innerHeight+scrollY>document.body.scrollHeight-160)scrollTo(0,document.body.scrollHeight);
+    }else if(done){clearInterval(timer);done()}
+  },40);
+  return{add:t=>{if(!t.startsWith(target.slice(0,shown)))shown=0;target=t},
+    finish:()=>new Promise(ok=>done=ok),stop:()=>clearInterval(timer)};
 }
 async function send(){
   const typed=$('q').value.trim();
@@ -224,13 +258,15 @@ async function send(){
     if(!file&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
       try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    let system=(/pdf|word|docx/i.test(typed)?'La aplicación convierte tu respuesta en PDF o Word con botones de descarga: nunca digas que no puedes crear archivos, escribe directamente el contenido completo del documento. ':'')+(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla relajado y directo, sin sermones ni advertencias que no vengan al caso; si el usuario usa groserías o jerga, puedes responder igual. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
+    let system=(/pdf|word|docx/i.test(typed)?'La aplicación convierte tu respuesta en PDF o Word con botones de descarga: nunca digas que no puedes crear archivos, escribe directamente el contenido completo del documento. ':'')+(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla de forma amable, natural y bien redactada, sin groserías ni modismos vulgares, aunque el usuario los use. Sin sermones ni advertencias que no vengan al caso. No te presentes ni menciones a tu creador salvo que te pregunten quién eres o quién te creó. Si preguntan qué modelo o tecnología usas, di la verdad: eres BAGAC, una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
     const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
-    const text=await ask(system,contents,!!file,coding);
+    const writer=typer(out);let text;
+    try{text=await ask(system,contents,!!file,coding,writer.add);await writer.finish()}
+    finally{writer.stop()}
     render(out,text);
-    if(text.length>150||/pdf|word|docx/i.test(typed))exports(out,text);
+    if(/\b(pdf|word|docx)\b/i.test(typed))exports(out,text);
     if(file)chat.forEach(x=>delete x.file);
     chat.push({role:'user',text:q,file},{role:'model',text});
     for(const p of pages){
