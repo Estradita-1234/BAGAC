@@ -56,7 +56,7 @@ small{color:var(--mut)}
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let busy=false,chat=[],key='',att=null,file=null;
+let busy=false,chat=[],key='',att=null;
 try{key=localStorage.getItem('bagac_key')||'';localStorage.removeItem('bagac')}catch(e){}
 function showKey(open){$('keybox').hidden=!open;$('change').hidden=open}
 showKey(!key);
@@ -164,22 +164,25 @@ async function send(){
   busy=true;$('send').disabled=true;$('q').value='';
   say([typed,att&&'Adjunto: '+att.name].filter(Boolean).join('\n'),'u');
   const recent=chat.slice(-4).map(x=>x.text).join(' ');
-  if(att){file=att.part;clearAtt()}
-  const coding=(!typed&&/```|Traceback|Error\b/.test(recent))||/c[oó]dig|programa|html|css|javascript|python|java\b|script|funci[oó]n en|p[aá]gina web|app\b|juego/i.test(q)||(/```/.test(chat.at(-1)?.text||'')&&/error|falla|cambia|agrega|añade|quita|mejora|arregla|corrige|no (sirve|funciona|jala)/i.test(q));
+  const file=att&&att.part;clearAtt();
+  const prev=chat.at(-1)?.text||'';
+  const coding=/(dame|haz|hazme|crea|escribe|genera|programa|arregla|corrige|mejora)\b.*(c[oó]digo|p[aá]gina|programa|script|html|juego|\bapp\b|funci[oó]n)/i.test(typed)
+    ||(prev.includes('```')&&(!typed&&!!file||/error|falla|arregla|corrige|cambia|agrega|añade|quita|mejora|no (sirve|funciona|jala)/i.test(typed)));
   const out=say('Pensando…');
-  if(coding)out.textContent='Escribiendo el código, puede tardar un poco…';
+  if(coding&&typed)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
     let pages=[];
     if(!file&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
       try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    let system=(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla relajado y directo, sin sermones ni advertencias que no vengan al caso; si el usuario usa groserías o jerga, puedes responder igual. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
+    let system=(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla relajado y directo, sin sermones ni advertencias que no vengan al caso; si el usuario usa groserías o jerga, puedes responder igual. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
-    const contents=chat.slice(-8).map(x=>({role:x.role,parts:[{text:x.text}]}));
+    const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
     const text=await ask(system,contents,!!file,coding);
     render(out,text);
-    chat.push({role:'user',text:q},{role:'model',text});
+    if(file)chat.forEach(x=>delete x.file);
+    chat.push({role:'user',text:q,file},{role:'model',text});
     for(const p of pages){
       const a=document.createElement('a');a.textContent=p.title;a.target='_blank';
       a.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(a);
