@@ -25,6 +25,9 @@ button.go{background:var(--green);color:#04210f}
 #plus{min-width:48px;font-size:22px;line-height:1}
 #q,#key{flex:1;min-width:0}
 .pick{flex:1}
+.code{border:1px solid var(--line);border-radius:12px;background:#040a07;margin:8px 0;padding:8px}
+.code button{padding:6px 12px;font-size:14px}
+.code pre{margin:8px 0 0;overflow-x:auto;white-space:pre;font:13px/1.5 monospace}
 small{color:var(--mut)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
@@ -66,6 +69,24 @@ $('change').onclick=()=>showKey(true);
 function say(text,cls=''){
   const d=document.createElement('div');d.className='m '+cls;d.textContent=text;
   $('log').append(d);d.scrollIntoView({block:'nearest'});return d;
+}
+function render(el,text){
+  el.textContent='';
+  text.split(/^[ \t]*```/m).forEach((part,i)=>{
+    if(i%2){
+      const code=part.replace(/^[^\n]*\n/,'').replace(/\n$/,'');
+      const box=document.createElement('div'),btn=document.createElement('button'),pre=document.createElement('pre');
+      box.className='code';btn.type='button';btn.textContent='Copiar código';pre.textContent=code;
+      btn.onclick=async()=>{
+        try{await navigator.clipboard.writeText(code);btn.textContent='Copiado'}
+        catch(e){btn.textContent='No se pudo copiar'}
+        setTimeout(()=>btn.textContent='Copiar código',2000);
+      };
+      box.append(btn,pre);el.append(box);
+    }else if(part.trim()){
+      const span=document.createElement('span');span.textContent=part.trim();el.append(span);math(span);
+    }
+  });
 }
 function math(el){
   if(!window.renderMathInElement)return;
@@ -142,12 +163,12 @@ async function send(){
     if(!att&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
       try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    let system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
+    let system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo para el código: ponlo siempre completo entre ``` con el nombre del lenguaje. Habla relajado y directo, sin sermones ni advertencias que no vengan al caso; si el usuario usa groserías o jerga, puedes responder igual. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
     const contents=chat.slice(-8).map(x=>({role:x.role,parts:[{text:x.text}]}));
     contents.push({role:'user',parts:att?[att.part,{text:q}]:[{text:q}]});
     const text=await ask(system,contents,!!att);
-    out.textContent=text;math(out);
+    render(out,text);
     chat.push({role:'user',text:q},{role:'model',text});
     for(const p of pages){
       const a=document.createElement('a');a.textContent=p.title;a.target='_blank';
