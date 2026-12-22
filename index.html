@@ -47,7 +47,7 @@ small{color:var(--mut)}
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pic" accept="image/*" hidden>
 <input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*" hidden>
-<div class="row" id="chip" hidden><small id="name"></small><button type="button" id="resume">Resumir</button><button type="button" id="drop" >Quitar</button></div>
+<div class="row" id="chip" hidden><small id="name"></small></div>
 <div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
 <p><button type="button" id="change">Cambiar clave</button></p>
 </main>
@@ -56,7 +56,7 @@ small{color:var(--mut)}
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let busy=false,chat=[],key='',att=null;
+let busy=false,chat=[],key='',att=null,file=null;
 try{key=localStorage.getItem('bagac_key')||'';localStorage.removeItem('bagac')}catch(e){}
 function showKey(open){$('keybox').hidden=!open;$('change').hidden=open}
 showKey(!key);
@@ -129,24 +129,24 @@ document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dat
     $('name').textContent='Adjunto: '+f.name;$('chip').hidden=false;$('status').textContent='Listo. Pregúntame algo sobre él.';
   }catch(x){$('status').textContent=x.message||'No pude abrir el archivo.'}
 });
-$('drop').onclick=clearAtt;
-$('resume').onclick=()=>{$('q').value='Resume lo más importante de este archivo.';send()};
 
 async function search(q){
   const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrlimit:2,prop:'extracts',exintro:1,explaintext:1,exlimit:2,format:'json',origin:'*'});
   const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
-async function ask(system,contents,slow){
+async function ask(system,contents,slow,coding){
   let error;const start=Date.now();
-  for(const m of ['gemini-3.5-flash-lite','gemini-3.8-flash']){
+  const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
+  if(coding)models.reverse();
+  for(const m of models){
     const lite=m.includes('lite');
     try{
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
         method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-        signal:AbortSignal.timeout(slow?60000:lite?15000:25000),
+        signal:AbortSignal.timeout(coding&&!lite?120000:slow?60000:lite?15000:25000),
         body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,
-          ...(!lite&&{generationConfig:{thinkingConfig:{thinkingLevel:'low'}}})})
+          ...(!lite&&{generationConfig:{thinkingConfig:{thinkingLevel:coding?'high':'low'}}})})
       });
       const j=await r.json();
       const t=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('');
@@ -162,17 +162,20 @@ async function send(){
   if(!key){showKey(true);$('key').focus();return}
   busy=true;$('send').disabled=true;$('q').value='';
   say(q+(att?'\nAdjunto: '+att.name:''),'u');
+  if(att){file=att.part;clearAtt()}
+  const coding=/c[oó]dig|programa|html|css|javascript|python|java\b|script|funci[oó]n en|p[aá]gina web|app\b|juego/i.test(q)||(/```/.test(chat.at(-1)?.text||'')&&/error|falla|cambia|agrega|añade|quita|mejora|arregla|corrige|no (sirve|funciona|jala)/i.test(q));
   const out=say('Pensando…');
+  if(coding)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
     let pages=[];
-    if(!att&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
+    if(!file&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
       try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    let system='Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla relajado y directo, sin sermones ni advertencias que no vengan al caso; si el usuario usa groserías o jerga, puedes responder igual. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
+    let system=(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla relajado y directo, sin sermones ni advertencias que no vengan al caso; si el usuario usa groserías o jerga, puedes responder igual. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
     const contents=chat.slice(-8).map(x=>({role:x.role,parts:[{text:x.text}]}));
-    contents.push({role:'user',parts:att?[att.part,{text:q}]:[{text:q}]});
-    const text=await ask(system,contents,!!att);
+    contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
+    const text=await ask(system,contents,!!file,coding);
     render(out,text);
     chat.push({role:'user',text:q},{role:'model',text});
     for(const p of pages){
