@@ -303,10 +303,27 @@ $('voice').onclick=async()=>{
 async function toPart(f){
   if(f.type.startsWith('audio/'))return toWav(f);
   if(f.type.startsWith('image/')){
-    const img=await createImageBitmap(f),k=Math.min(1,1600/Math.max(img.width,img.height));
-    const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-    return{inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}};
+    let img;
+    try { img=await createImageBitmap(f); }
+    catch (e) {
+      // Fallback for browsers/formats that cannot be decoded by createImageBitmap.
+      const url=URL.createObjectURL(f);
+      try {
+        img=await new Promise((resolve,reject)=>{
+          const el=new Image(); el.onload=()=>resolve(el); el.onerror=()=>reject(new Error('El navegador no pudo leer esta imagen. Prueba guardarla como JPG o PNG.'));
+          el.src=url;
+        });
+      } finally { URL.revokeObjectURL(url); }
+    }
+    const maxSide=2048,k=Math.min(1,maxSide/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*k));c.height=Math.max(1,Math.round(img.height*k));
+    const ctx=c.getContext('2d');
+    if(!ctx)throw Error('No pude preparar la imagen en este navegador.');
+    ctx.drawImage(img,0,0,c.width,c.height);
+    if(img.close)img.close();
+    const blob=await new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(new Error('No pude convertir la imagen.')),'image/jpeg',.9));
+    if(!blob.size)throw Error('La imagen quedó vacía al prepararla.');
+    return{inlineData:{mimeType:'image/jpeg',data:await base64(blob)}};
   }
   const n=f.name.toLowerCase();
   if(n.endsWith('.pdf')){
@@ -376,12 +393,19 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
       if(!response.ok){
         let detail='';
         try{detail=(await response.json()).error?.message||''}catch(e){}
-        if(response.status===400||response.status===401||response.status===403){
-          throw Error(response.status===400?'La solicitud fue rechazada. Revisa el formato del archivo o la consulta.':'La clave API no es válida o no tiene permiso para usar este modelo.');
+        if(response.status===401||response.status===403){
+          throw Error('La clave API no es válida o no tiene permiso para usar este modelo.');
         }
-        lastError=response.status===429?'Se alcanzó el límite de solicitudes. Espera un momento e inténtalo de nuevo.':
-          response.status===404?'El modelo no está disponible para esta clave o proyecto.':
-          `El servicio respondió con error ${response.status}. ${detail}`.trim();
+        if(response.status===400){
+          lastError=`Google rechazó el formato enviado${detail?': '+detail:'.'}`;
+        }else if(response.status===429){
+          lastError='Se alcanzó el límite de solicitudes. Espera un momento e inténtalo de nuevo.';
+        }else if(response.status===404){
+          lastError=`El modelo ${model} no está disponible para esta clave o proyecto.`;
+        }else{
+          lastError=`El servicio respondió con error ${response.status}${detail?': '+detail:'.'}`;
+        }
+        // A 400 from one model may be model/config-specific: try the fallback before failing.
         if(index===models.length-1||Date.now()>=deadline)throw Error(lastError);
         continue;
       }
@@ -481,6 +505,7 @@ async function send(){
   busy=true;$('send').disabled=true;$('q').value='';
   const bubble=say(typed,'u');if(att)preview(bubble,att);
   const recent=chat.slice(-4).map(x=>x.text).join(' ');
+  const hasAttachment=!!att;
   const file=att&&att.part;clearAtt();
   const prev=chat.at(-1)?.text||'';
   const coding=/(dame|haz|hazme|crea|escribe|genera|programa|arregla|corrige|mejora)\b.*(c[oó]digo|p[aá]gina|programa|script|html|juego|\bapp\b|funci[oó]n)/i.test(typed)
@@ -491,13 +516,13 @@ async function send(){
   lastMath=math;
   // Los mensajes breves consultan al modelo ligero; si la red no responde pronto, se evita dejar al usuario sin respuesta.
   const normalized=typed.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-  const greeting=!!typed&&!att&&typed.length<=100&&!math&&!coding&&
+  const greeting=!!typed&&!hasAttachment&&typed.length<=100&&!math&&!coding&&
     /^(hola+|holi+|hey+|hi+|hello+|buenas|buenos dias|buenas tardes|buenas noches|que tal|que onda|como estas|como andas|gracias|muchas gracias|adios|hasta luego|nos vemos|bye|chao)(\s+bagac)?[.!? ]*$/i.test(normalized);
-  const quickMath=!!typed&&!att&&math&&typed.length<=100&&!coding&&
+  const quickMath=!!typed&&!hasAttachment&&math&&typed.length<=100&&!coding&&
     /^(?:cuanto es |cuanto vale |calcula |resultado de )?[0-9\s.,()+\-*/×÷^π²³pi]+(?:\s+de\s+[0-9\s.,()+\-*/×÷^π²³pi]+)?[?!. ]*$/i.test(normalized);
-  const shortConversation=!!typed&&!att&&!math&&!coding&&typed.length<=110&&
+  const shortConversation=!!typed&&!hasAttachment&&!math&&!coding&&typed.length<=110&&
     !/(\d|palabras|caracteres|traduce|traducci[oó]n|escribe|redacta|dame|haz|explica|calcula|resuelve|define|qu[eé] es|qui[eé]n|cu[aá]ndo|d[oó]nde|por qu[eé]|c[oó]mo se)/i.test(normalized);
-  const simple=greeting||quickMath||shortConversation;
+  const simple=!hasAttachment&&(greeting||quickMath||shortConversation);
   const out=say('');
   out.hidden=true;
   // No se muestran mensajes de conexión ni tarjetas de progreso; la respuesta aparece al llegar el primer fragmento.
@@ -518,13 +543,18 @@ async function send(){
       try{sources=await findSources(typed)}catch(e){}
       system+=sources.length?'Escribe una revisión documental, no un estudio con datos propios. Cita en el texto como (Apellido, año) usando solo estas fuentes, descarta las que no sean del tema y no atribuyas a ninguna algo que no aparezca en su título o resumen. No escribas la sección de referencias, la agrega la aplicación.\n'+sources.map(x=>`- ${x.family} (${x.year}). ${x.title}. ${x.abstract}`).join('\n'):'No se encontraron fuentes verificables: no incluyas citas ni referencias y dilo en el resumen.';
     }
-    const contents=chat.slice(simple?-4:-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
-    contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
+    const historyLimit=hasAttachment?6:(simple?4:12);
+    const contents=chat.slice(-historyLimit).map(x=>({
+      role:x.role,
+      parts:x.file&&!hasAttachment?[x.file,{text:x.text}]:[{text:x.text}]
+    }));
+    contents.push({role:'user',parts:file?[{text:q},file]:[{text:q}]});
     const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding&&!math;
     if(math&&simple)system+=' Es una operación aritmética breve: calcula con exactitud, muestra la operación y el resultado, sin una explicación extensa. ';
     if(math&&!simple)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
-    if(simple)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
+    if(simple&&!hasAttachment)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
+    if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     const writer=typer(out);let text;
     try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
