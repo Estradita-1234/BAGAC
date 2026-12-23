@@ -377,9 +377,11 @@ async function send(){
     }
     const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
+    const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding;
+    if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     const writer=typer(out);let text;
     if(wants)out.textContent='Preparando tu documento…';
-    try{text=await ask(system,contents,!!file,coding,wants?()=>{}:writer.add);if(!wants)await writer.finish()}
+    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:writer.add);if(!wants)await writer.finish()}
     finally{writer.stop()}
     if(wants){
       let[body,note='']=text.replace(/<\/?documento>/gi,'').split(/\**RESUMEN_BAGAC\**:?\**/);
