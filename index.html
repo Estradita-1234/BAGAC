@@ -53,6 +53,7 @@ html,body{overflow-x:hidden}
 @media(prefers-reduced-motion:reduce){#menu,#menu.open{transition:none}}
 small{color:var(--mut)}
 .think{display:block;font-size:12px;color:var(--mut);margin:5px 0 10px}
+.process{border:1px solid #24503a;border-radius:14px;background:#0c1711;margin:8px 0;padding:10px 12px;color:var(--mut);font-size:13px}.process summary{color:var(--green);font-weight:700;cursor:pointer}.process .steps{padding-top:7px}.process .steps p{margin:5px 0}.process .steps p:last-child{color:var(--ink)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
 </head>
@@ -402,6 +403,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   system+=`\nFecha y hora actual del dispositivo del usuario: ${now} (zona horaria ${zone}). Úsala cuando pregunte la hora o la fecha, o la necesites para calcular; no la menciones si no viene al caso.`;
 
   // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
+  const hasAudioInput=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('audio/')));
   const models=simple?['gemini-3.5-flash-lite','gemini-3.8-flash']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
   const totalBudget=simple?7500:(slow?60000:(math||coding?55000:22000));
   const deadline=started+totalBudget;
@@ -409,6 +411,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
 
   for(let index=0;index<models.length;index++){
     const model=models[index];
+    onProgress(index===0?'BAGAC: Estoy organizando la consulta.':'BAGAC: Estoy usando una alternativa compatible.');
     const remaining=deadline-Date.now();
     if(remaining<=0)break;
     const timeoutMs=Math.min(simple?(index===0?3500:4000):(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
@@ -424,7 +427,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         body:JSON.stringify({
           systemInstruction:{parts:[{text:system}]},
           contents,
-          ...(math&&!simple?{tools:[{codeExecution:{}}]}:{}),
+          ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
             maxOutputTokens:simple?160:(math||coding?4096:1200),
             thinkingConfig:{thinkingLevel:simple?'MINIMAL':(math||coding?'HIGH':'LOW')}
@@ -468,7 +471,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
           if(part.codeExecutionResult)ranCode=true;
           if(part.text&&!part.thought)text+=part.text;
         }
-        if(text)onText(text);
+        if(text){onProgress('BAGAC: Estoy redactando la respuesta.');onText(text);}
       };
 
       for(;;){
@@ -482,6 +485,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
 
       if(text){
         $('status').textContent='';
+        onProgress('BAGAC: Respuesta preparada.');
         return text;
       }
       lastError='La solicitud terminó sin devolver texto.';
@@ -567,8 +571,20 @@ async function send(){
   const simple=!hasAttachment&&(greeting||quickMath||shortConversation);
   const out=say('');
   out.hidden=true;
-  // No se muestran mensajes de conexión ni tarjetas de progreso; la respuesta aparece al llegar el primer fragmento.
-  const progress=()=>{};
+  // Panel separado con avances observables; no muestra razonamiento privado literal.
+  const process=document.createElement('details');
+  process.className='process';
+  process.open=true;
+  process.innerHTML='<summary>Proceso de BAGAC</summary><div class="steps" aria-live="polite"></div>';
+  $('log').append(process);
+  process.hidden=simple;
+  const progress=message=>{
+    if(simple||!message)return;
+    const steps=process.querySelector('.steps');
+    const line=document.createElement('p');line.textContent=message;steps.append(line);
+    while(steps.children.length>4)steps.removeChild(steps.firstChild);
+  };
+  if(!simple)progress('BAGAC: Estoy identificando qué necesitas y qué datos debo usar.');
   try{
     let pages=[];
     if(!file&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
@@ -613,6 +629,7 @@ async function send(){
       try{if(!body)throw Error('vacío');await(format==='txt'?toTXT:format==='pdf'?(apa?apaPDF:toPDF):(apa?apaWord:toWord))(body)}catch(e){out.textContent='No se pudo crear el archivo. Recarga e intenta otra vez.'}
     }else render(out,text);
     
+    if(!simple)progress('BAGAC: Estoy comprobando que la respuesta esté completa.');
     if(file)chat.forEach(x=>delete x.file);
     chat.push({role:'user',text:q,file},{role:'model',text});
     saveHistory();
@@ -622,6 +639,7 @@ async function send(){
     }
   }catch(e){
     out.hidden=false;
+    if(!simple)progress('BAGAC: No pude completar la respuesta; revisa el mensaje de error.');
     if(quickMath){
       try{
         const value=evaluateQuickMath(typed);
@@ -629,7 +647,7 @@ async function send(){
         out.textContent=fallback;chat.push({role:'user',text:q},{role:'model',text:fallback});saveHistory();
       }catch(x){out.textContent='No pude completar el cálculo: '+e.message;}
     }else{
-      out.textContent='No pude obtener respuesta del modelo: '+e.message;chat.push({role:'user',text:q},{role:'model',text:out.textContent});saveHistory();
+      out.textContent='No pude completar la respuesta: '+e.message;chat.push({role:'user',text:q},{role:'model',text:out.textContent});saveHistory();
     }
   }
   finally{busy=false;$('send').disabled=false}
