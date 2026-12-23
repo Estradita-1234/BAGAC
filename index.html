@@ -34,6 +34,9 @@ button.go{background:var(--green);color:#04210f}
 #call{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
 #state{color:var(--green);font-size:20px;margin:0}
 #hang{background:#c93434;color:#fff;padding:14px 36px}
+#key{-webkit-text-security:disc}
+#q{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px;max-height:120px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#q:empty::before{content:attr(data-hint);color:var(--mut);pointer-events:none}
 small{color:var(--mut)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
@@ -42,7 +45,7 @@ small{color:var(--mut)}
 <main>
 <button type="button" id="change">Cambiar clave</button>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
-<div class="row" id="keybox"><input id="key" type="password" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
+<div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
 <div id="log" aria-live="polite"></div>
 <div id="bar">
@@ -58,7 +61,7 @@ small{color:var(--mut)}
 <input type="file" id="pic" accept="image/*" hidden>
 <input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*,audio/*" hidden>
 <div class="row" id="chip" hidden><small id="name"></small></div>
-<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
+<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe tu consulta" enterkeyhint="send"></div><button type="button" class="go" id="send">Enviar</button></div>
 
 </div>
 </main>
@@ -316,6 +319,8 @@ async function send(){
   }catch(e){out.textContent='No pude responder: '+e.message}
   finally{busy=false;$('send').disabled=false}
 }
+Object.defineProperty($('q'),'value',{get(){return this.textContent},set(v){this.textContent=v}});
+$('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
 $('send').onclick=send;
 
 let call=0,ear,awake;
@@ -367,7 +372,7 @@ $('phone').onclick=async()=>{
   try{awake=await navigator.wakeLock?.request('screen')}catch(e){}
 };
 $('hang').onclick=hang;
-$('q').onkeydown=e=>{if(e.key==='Enter')send()};
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
 </script>
 </body>
 </html>
