@@ -87,13 +87,13 @@ small{color:var(--mut)}
 <script>
 const $=id=>document.getElementById(id);
 let busy=false,chat=[],key='',att=null,lastMath=false;
-try{key=localStorage.getItem('bagac_key')||'';localStorage.removeItem('bagac')}catch(e){}
+try{key=sessionStorage.getItem('bagac_key')||localStorage.getItem('bagac_key')||'';if(key)sessionStorage.setItem('bagac_key',key);localStorage.removeItem('bagac_key');localStorage.removeItem('bagac')}catch(e){}
 function showKey(open){$('keybox').hidden=!open;$('change').hidden=open}
 showKey(!key);
 $('save').onclick=()=>{
   const v=$('key').value.trim();$('key').value='';if(!v)return;
-  key=v;try{localStorage.setItem('bagac_key',v)}catch(e){}
-  showKey(false);$('status').textContent='Clave guardada en este teléfono.';
+  key=v;try{sessionStorage.setItem('bagac_key',v)}catch(e){}
+  showKey(false);$('status').textContent='Clave guardada temporalmente en esta sesión. No la compartas.';
 };
 $('change').onclick=()=>showKey(true);
 
@@ -335,52 +335,114 @@ async function search(q){
   const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
-async function ask(system,contents,slow,coding,onText,math=false,onThink=()=>{}){
-  let error;const start=Date.now();
+async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>{}){
+  const started=Date.now();
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now=new Date().toLocaleString('es-MX',{dateStyle:'full',timeStyle:'short'});
   system+=`\nFecha y hora actual del dispositivo del usuario: ${now} (zona horaria ${zone}). Úsala cuando pregunte la hora o la fecha, o la necesites para calcular; no la menciones si no viene al caso.`;
-  const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
-  if(coding||math)models.reverse();
-  for(const m of models){
-    const lite=m.includes('lite'),stop=new AbortController();
-    const wait=math||(coding&&!lite)?120000:slow?60000:lite?15000:25000;
-    let timer=setTimeout(()=>stop.abort(),wait),text='',ran=false,thought='';
+
+  // Modelo principal y respaldo ligero con un límite total de espera.
+  const models=['gemini-3.8-flash','gemini-3.5-flash-lite'];
+  const totalBudget=slow?60000:(math||coding?55000:42000);
+  const deadline=started+totalBudget;
+  let lastError='el servidor no respondió';
+
+  for(let index=0;index<models.length;index++){
+    const model=models[index];
+    const remaining=deadline-Date.now();
+    if(remaining<=0)break;
+    const timeoutMs=Math.min(index===0?(math||coding?42000:30000):16000,remaining);
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),timeoutMs);
+    let text='',ranCode=false,reader;
+    onProgress(index===0?'Conectando con Gemini 3.8 Flash…':'Activando el modelo de respaldo…');
     try{
-      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`,{
-        method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:stop.signal,
-        body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,
-          ...(math&&{tools:[{codeExecution:{}}]}),
-          generationConfig:{thinkingConfig:{includeThoughts:true,...((!lite||math)&&{thinkingLevel:coding||math?'high':'low'})}}})
+      const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json','x-goog-api-key':key},
+        signal:controller.signal,
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:system}]},
+          contents,
+          ...(math?{tools:[{codeExecution:{}}]}:{}),
+          generationConfig:{thinkingConfig:{thinkingLevel:(math||coding)?'high':'medium'}}
+        })
       });
-      if(!r.ok){
-        error=r.status===429?'llegaste al límite de mensajes, espera un poco':r.status===400||r.status===403?'revisa tu clave o el archivo':'el servidor falló, intenta otra vez';
-      }else{
-        const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='';
-        for(;;){
-          const{value,done}=await reader.read();
-          clearTimeout(timer);timer=setTimeout(()=>stop.abort(),wait);
-          buffer+=decoder.decode(value,{stream:!done});
-          const rows=buffer.split('\n');buffer=done?'':rows.pop();
-          for(const row of rows){
-            if(!row.startsWith('data:'))continue;
-            const j=JSON.parse(row.slice(5));
-            const parts=j.candidates?.[0]?.content?.parts||[];
-            if(parts.some(p=>p.codeExecutionResult?.outcome==='OUTCOME_OK'))ran=true;
-            for(const p of parts){if(p.thought)thought+=p.text||'';else if(p.executableCode)thought+='\n▶ Ejecutando Python:\n'+p.executableCode.code+'\n'}
-            text+=parts.map(p=>p.thought?'':p.text||'').join('');
-          }
-          if(thought)onThink(thought);
-          if(text)onText(text);
-          if(done)break;
+
+      if(!response.ok){
+        let detail='';
+        try{detail=(await response.json()).error?.message||''}catch(e){}
+        if(response.status===400||response.status===401||response.status===403){
+          throw Error(response.status===400?'La solicitud fue rechazada. Revisa el formato del archivo o la consulta.':'La clave API no es válida o no tiene permiso para usar este modelo.');
         }
-        if(text){$('status').textContent=`Respondió en ${Math.round((Date.now()-start)/1000)} s.`+(ran?' Usó Python para calcular.':'')+(math&&lite?' Ojo: respondió el modelo ligero, revisa el resultado.':'');return text}
-        error='respuesta vacía';
+        lastError=response.status===429?'Se alcanzó el límite de solicitudes de Gemini. Espera un momento e inténtalo de nuevo.':
+          response.status===404?'El modelo no está disponible para esta clave o proyecto.':
+          `Gemini respondió con error ${response.status}. ${detail}`.trim();
+        if(index===models.length-1||Date.now()>=deadline)throw Error(lastError);
+        continue;
       }
-    }catch(e){error=stop.signal.aborted?'el servidor tardó demasiado':'revisa tu conexión'}
-    finally{clearTimeout(timer)}
+
+      onProgress('Gemini aceptó la consulta. Generando la respuesta…');
+      reader=response.body.getReader();
+      const decoder=new TextDecoder();
+      let buffer='';
+      const processLine=(line)=>{
+        if(!line.startsWith('data:'))return;
+        const raw=line.slice(5).trim();
+        if(!raw||raw==='[DONE]')return;
+        let payload;
+        try{payload=JSON.parse(raw)}catch(e){return}
+        const parts=payload.candidates?.[0]?.content?.parts||[];
+        for(const part of parts){
+          // No se muestran pensamientos privados; solo acciones observables.
+          if(part.codeExecutionResult){
+            ranCode=true;
+            onProgress('Se recibió el resultado de una comprobación de código…');
+          }
+          if(part.executableCode)onProgress('El modelo está ejecutando una comprobación de código…');
+          if(part.text&&!part.thought)text+=part.text;
+        }
+        if(text)onText(text);
+      };
+
+      for(;;){
+        const {value,done}=await reader.read();
+        buffer+=decoder.decode(value||new Uint8Array(),{stream:!done});
+        const lines=buffer.split(/\r?\n/);
+        buffer=lines.pop()||'';
+        for(const line of lines)processLine(line);
+        if(done){if(buffer.trim())processLine(buffer);break;}
+      }
+
+      if(text){
+        const seconds=Math.round((Date.now()-started)/1000);
+        $('status').textContent=`Respondió en ${seconds} s.`+(ranCode?' Se ejecutó una comprobación de código.':'');
+        onProgress(ranCode?'Respuesta terminada; se recibió el resultado de la comprobación.':'Respuesta terminada.');
+        return text;
+      }
+      lastError='Gemini terminó la solicitud sin devolver texto.';
+      if(index===models.length-1)throw Error(lastError);
+    }catch(error){
+      if(text){
+        const partial=text+'\n\n[La conexión se interrumpió antes de completar la respuesta.]';
+        onText(partial);
+        $('status').textContent='La conexión se interrumpió; se muestra la respuesta parcial.';
+        return partial;
+      }
+      if(error.name==='AbortError'||controller.signal.aborted){
+        lastError='Gemini tardó demasiado en responder.';
+      }else if(error.message){
+        lastError=error.message;
+        if(/clave API|solicitud fue rechazada/.test(lastError))throw error;
+      }else lastError='No se pudo conectar con Gemini. Revisa tu conexión.';
+      if(index===models.length-1||Date.now()>=deadline)throw Error(lastError);
+      onProgress('El primer intento no terminó; probando el modelo de respaldo…');
+    }finally{
+      clearTimeout(timer);
+      try{await reader?.cancel()}catch(e){}
+    }
   }
-  throw Error(error);
+  throw Error(lastError==='el servidor no respondió'?'Se agotó el tiempo de espera. Inténtalo otra vez.':lastError);
 }
 function typer(el){
   let target='',shown=0,done=null;
@@ -412,9 +474,12 @@ async function send(){
   lastMath=math;
   const out=say('…');
   const box=document.createElement('details'),head=document.createElement('summary'),mind=document.createElement('div');
-  box.className='m think';box.open=true;box.append(head,mind);out.before(box);
-  const t0=Date.now(),secs=()=>Math.round((Date.now()-t0)/1000),count=()=>head.textContent='Pensando… '+secs()+' s';
-  count();const tick=setInterval(count,250);
+  box.className='m think';box.open=true;head.textContent='Estado de la solicitud · 0 s';
+  mind.textContent=math?'Se solicitó una derivación matemática y una revisión de signos, unidades y casos límite.':coding?'Se está revisando la solicitud de programación y preparando la respuesta.':'Conectando con el modelo y preparando la respuesta.';
+  box.append(head,mind);out.before(box);
+  const t0=Date.now(),secs=()=>Math.round((Date.now()-t0)/1000);
+  const tick=setInterval(()=>head.textContent='Estado de la solicitud · '+secs()+' s',1000);
+  const progress=message=>{mind.textContent=message;mind.scrollTop=mind.scrollHeight};
   if(coding&&typed)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
     let pages=[];
@@ -435,11 +500,11 @@ async function send(){
     const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
     const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding&&!math;
-    if(math)system+=' Modo matemático: piensa y razona en español. En física, comprueba con Python cada ecuación derivada, sustituye la solución en la ecuación original y revisa unidades y casos límite. antes de calcular, copia el problema tal como lo entiendes. Revisa simetrías, dominio y convergencia. Usa la herramienta de ejecución de código (sympy, mpmath, scipy) para calcular y comprobar el resultado, también numéricamente, antes de responder. Muestra un procedimiento claro y justificado. En demostraciones, probar valores con código no demuestra nada: da un argumento riguroso, o nombra el teorema conocido que usas y di qué parte no demuestras. Nunca afirmes haber demostrado algo si falta un paso. Si el usuario dice que está mal, vuelve a resolver desde cero y no le des la razón sin comprobarlo. ';
+    if(math)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     const writer=typer(out);let text;
     if(wants)out.textContent='Preparando tu documento…';
-    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:writer.add,math,t=>{mind.textContent=t;mind.scrollTop=mind.scrollHeight});if(!wants)await writer.finish()}
+    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:writer.add,math,progress);if(!wants)await writer.finish()}
     finally{writer.stop()}
     if(wants){
       const label=text.match(/NOMBRE_BAGAC\**:?\**[ \t]*(.+)/)?.[1]||'';
@@ -460,7 +525,7 @@ async function send(){
       a.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(a);
     }
   }catch(e){out.textContent='No pude responder: '+e.message}
-  finally{clearInterval(tick);head.textContent='Tardó '+secs()+' s'+(mind.textContent?' · toca para ver cómo pensó':'');box.open=false;busy=false;$('send').disabled=false}
+  finally{clearInterval(tick);head.textContent='Estado de la solicitud · '+secs()+' s · toca para ver el resumen';box.open=false;busy=false;$('send').disabled=false}
 }
 Object.defineProperty($('q'),'value',{get(){return this.textContent},set(v){this.textContent=v}});
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
