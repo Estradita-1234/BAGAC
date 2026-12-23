@@ -16,7 +16,7 @@ main{max-width:640px;margin:auto;padding:16px 16px 0;min-height:100vh;min-height
 @media(prefers-reduced-motion:reduce){#drawer{transition:none}}
 #log{flex:1}
 #bar{position:sticky;bottom:0;background:var(--bg);padding-bottom:8px}
-#change{position:absolute;top:6px;right:6px;font-size:9px;font-weight:400;padding:2px 5px;border-radius:6px;color:var(--mut)}
+#change{width:100%;margin:0 0 8px;font-size:14px;color:var(--mut);background:transparent}
 h1{font-size:56px;text-align:center;margin:8px 0 0;letter-spacing:.04em}
 header p{text-align:center;color:var(--green);margin:0 0 16px}
 button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -58,7 +58,6 @@ small{color:var(--mut)}
 </head>
 <body>
 <main>
-<button type="button" id="change">Cambiar clave</button>
 <div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial">☰</button><button type="button" class="newchat" id="newChat">＋ Nuevo chat</button></div>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
@@ -81,7 +80,7 @@ small{color:var(--mut)}
 
 </div>
 </main>
-<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong>Historial</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
+<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong>Historial</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="tools"><button type="button" id="less" aria-label="Alejar">−</button><button type="button" id="more" aria-label="Acercar">+</button><button type="button" id="close">Cerrar</button></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -101,7 +100,7 @@ $('save').onclick=()=>{
   key=v;try{sessionStorage.setItem('bagac_key',v)}catch(e){}
   showKey(false);$('status').textContent='Clave guardada temporalmente en esta sesión. No la compartas.';
 };
-$('change').onclick=()=>showKey(true);
+$('change').onclick=()=>{showHistory(false);showKey(true);$('key').focus()};
 
 function say(text,cls=''){
   const d=document.createElement('div');d.className='m '+cls;d.textContent=text;
