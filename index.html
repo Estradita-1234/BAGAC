@@ -39,6 +39,11 @@ button.go{background:var(--green);color:#04210f}
 #q:empty::before{content:attr(data-hint);color:var(--mut);pointer-events:none}
 html,body{overflow-x:hidden}
 #menu{flex-wrap:wrap}#menu button{flex:1 1 28%;min-width:0;padding:10px 4px}
+.thumb{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-top:6px;cursor:zoom-in}
+.m audio{display:block;width:100%;margin-top:6px}
+#viewer{position:fixed;inset:0;z-index:6;background:#000;display:flex;flex-direction:column}
+#tools{display:flex;gap:8px;justify-content:flex-end;padding:8px}#tools button{min-width:48px}
+#stage{flex:1;overflow:auto;touch-action:pan-x pan-y}#big{display:block;width:100%;max-width:none}
 small{color:var(--mut)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
@@ -67,6 +72,7 @@ small{color:var(--mut)}
 
 </div>
 </main>
+<div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="tools"><button type="button" id="less" aria-label="Alejar">−</button><button type="button" id="more" aria-label="Acercar">+</button><button type="button" id="close">Cerrar</button></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -210,6 +216,37 @@ async function findSources(topic){
       ref:`${who.replace(/\.$/,'')}. (${year}). ${x.title[0].replace(/<[^>]+>|\*/g,'').replace(/\.$/,'')}.${where} https://doi.org/${x.DOI}`};
   });
 }
+function preview(el,a){
+  let node;
+  if(a.type.startsWith('image/')){
+    node=document.createElement('img');node.className='thumb';node.src=a.url;node.alt=a.name;node.onclick=()=>view(a.url);
+  }else if(a.type.startsWith('audio/')){
+    node=document.createElement('audio');node.controls=true;node.src=a.url;
+  }else{
+    node=document.createElement('a');node.href=a.url;node.target='_blank';node.textContent='Abrir '+a.name;
+    if(!a.type.includes('pdf'))node.download=a.name;
+  }
+  el.append(node);
+}
+let zoom=1;
+function setZoom(z){
+  const box=$('stage'),next=Math.min(6,Math.max(1,z)),k=next/zoom;
+  const x=(box.scrollLeft+box.clientWidth/2)*k,y=(box.scrollTop+box.clientHeight/2)*k;
+  zoom=next;$('big').style.width=zoom*100+'%';
+  box.scrollLeft=x-box.clientWidth/2;box.scrollTop=y-box.clientHeight/2;
+}
+function view(url){$('big').src=url;$('viewer').hidden=false;setZoom(1);$('stage').scrollTo(0,0)}
+$('close').onclick=()=>$('viewer').hidden=true;
+$('more').onclick=()=>setZoom(zoom*1.5);
+$('less').onclick=()=>setZoom(zoom/1.5);
+$('big').ondblclick=()=>setZoom(zoom>1?1:2.5);
+let pinch=0;
+const gap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+$('stage').addEventListener('touchmove',e=>{
+  if(e.touches.length!==2)return;
+  e.preventDefault();const d=gap(e.touches);if(pinch)setZoom(zoom*d/pinch);pinch=d;
+},{passive:false});
+$('stage').addEventListener('touchend',()=>pinch=0);
 function math(el){
   if(!window.renderMathInElement)return;
   renderMathInElement(el,{throwOnError:false,delimiters:[
@@ -243,7 +280,7 @@ $('voice').onclick=async()=>{
       clearInterval(clock);stream.getTracks().forEach(t=>t.stop());recorder=null;$('rec').hidden=true;
       if(!keep)return;
       $('status').textContent='Preparando audio…';
-      try{att={part:await toWav(new Blob(parts)),name:'Mensaje de voz'};send()}
+      try{const clip=new Blob(parts,{type:parts[0]?.type});att={part:await toWav(clip),name:'Mensaje de voz',type:'audio/',url:URL.createObjectURL(clip)};send()}
       catch(e){$('status').textContent='No pude procesar el audio.'}
     };
     const end=ok=>{keep=ok;if(recorder?.state==='recording')recorder.stop()};
@@ -280,7 +317,7 @@ document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dat
   const f=e.target.files[0];e.target.value='';if(!f)return;
   clearAtt();$('status').textContent='Preparando archivo…';
   try{
-    att={part:await toPart(f),name:f.name};
+    att={part:await toPart(f),name:f.name,type:f.type,url:URL.createObjectURL(f)};
     $('name').textContent='Adjunto: '+f.name;$('chip').hidden=false;$('status').textContent='Listo. Pregúntame algo sobre él.';
   }catch(x){$('status').textContent=x.message||'No pude abrir el archivo.'}
 });
@@ -351,7 +388,7 @@ async function send(){
   const q=typed||(att.part.inlineData?.mimeType==='audio/wav'?'(Te envié un audio. Si es un mensaje mío hablándote, responde a lo que digo como si lo hubiera escrito, sin transcribirlo. Si es otra grabación, haz lo que venga al caso según la conversación.)':'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)');
   if(!key){showKey(true);$('key').focus();return}
   busy=true;$('send').disabled=true;$('q').value='';
-  say([typed,att&&'Adjunto: '+att.name].filter(Boolean).join('\n'),'u');
+  const bubble=say(typed,'u');if(att)preview(bubble,att);
   const recent=chat.slice(-4).map(x=>x.text).join(' ');
   const file=att&&att.part;clearAtt();
   const prev=chat.at(-1)?.text||'';
