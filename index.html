@@ -343,8 +343,8 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   system+=`\nFecha y hora actual del dispositivo del usuario: ${now} (zona horaria ${zone}). Úsala cuando pregunte la hora o la fecha, o la necesites para calcular; no la menciones si no viene al caso.`;
 
   // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
-  const models=simple?['gemini-3.5-flash-lite']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
-  const totalBudget=simple?4800:(slow?60000:(math||coding?55000:22000));
+  const models=simple?['gemini-3.5-flash-lite','gemini-3.8-flash']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
+  const totalBudget=simple?7500:(slow?60000:(math||coding?55000:22000));
   const deadline=started+totalBudget;
   let lastError='el servidor no respondió';
 
@@ -352,11 +352,11 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     const model=models[index];
     const remaining=deadline-Date.now();
     if(remaining<=0)break;
-    const timeoutMs=Math.min(simple?4500:(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
+    const timeoutMs=Math.min(simple?(index===0?3500:4000):(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
-    onProgress(simple?'Consultando el modelo ligero…':index===0?(math?'Analizando las ecuaciones y los datos…':coding?'Revisando la estructura y los requisitos…':'Interpretando tu consulta…'):'Cambiando al modelo de respaldo…');
+    // El progreso interno no se muestra como texto de interfaz.
     try{
       const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{
         method:'POST',
@@ -386,7 +386,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         continue;
       }
 
-      onProgress(simple?'El modelo está redactando tu respuesta…':math?'Modelo conectado. Desarrollando la solución paso a paso…':coding?'Modelo conectado. Preparando y revisando el código…':'Modelo conectado. Elaborando la respuesta…');
+
       reader=response.body.getReader();
       const decoder=new TextDecoder();
       let buffer='';
@@ -399,12 +399,8 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         const parts=payload.candidates?.[0]?.content?.parts||[];
         for(const part of parts){
           // No se muestran pensamientos privados; solo acciones observables.
-          if(part.codeExecutionResult){
-            ranCode=true;
-            onProgress('Se recibió el resultado de una comprobación de código…');
-          }
-          if(part.executableCode)onProgress('El modelo está ejecutando una comprobación de código…');
-          if(part.text&&!part.thought){text+=part.text;if(text.length<80)onProgress(simple?'Redactando una respuesta breve…':math?'Desarrollando el procedimiento matemático…':coding?'Construyendo la solución de código…':'Redactando la explicación…');}
+          if(part.codeExecutionResult)ranCode=true;
+          if(part.text&&!part.thought)text+=part.text;
         }
         if(text)onText(text);
       };
@@ -419,9 +415,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
       }
 
       if(text){
-        const seconds=Math.round((Date.now()-started)/1000);
-        $('status').textContent=`Respondió en ${seconds} s.`+(ranCode?' Se ejecutó una comprobación de código.':'');
-        onProgress(ranCode?'Respuesta terminada; se recibió el resultado de la comprobación.':'Respuesta terminada.');
+        $('status').textContent='';
         return text;
       }
       lastError='La solicitud terminó sin devolver texto.';
@@ -440,7 +434,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         if(/clave API|solicitud fue rechazada/.test(lastError))throw error;
       }else lastError='No se pudo completar la conexión. Revisa tu conexión.';
       if(index===models.length-1||Date.now()>=deadline)throw Error(lastError);
-      onProgress('El primer intento no terminó; probando el modelo de respaldo…');
+
     }finally{
       clearTimeout(timer);
       try{await reader?.cancel()}catch(e){}
@@ -504,13 +498,10 @@ async function send(){
   const shortConversation=!!typed&&!att&&!math&&!coding&&typed.length<=110&&
     !/(\d|palabras|caracteres|traduce|traducci[oó]n|escribe|redacta|dame|haz|explica|calcula|resuelve|define|qu[eé] es|qui[eé]n|cu[aá]ndo|d[oó]nde|por qu[eé]|c[oó]mo se)/i.test(normalized);
   const simple=greeting||quickMath||shortConversation;
-  const out=say('Preparando respuesta…');
-  const progressLine=document.createElement('small');
-  progressLine.className='think';progressLine.textContent=simple?'Preparando una respuesta…':math?'Identificando datos y ecuaciones…':coding?'Revisando los requisitos…':'Entendiendo tu consulta…';
-  progressLine.hidden=true;out.before(progressLine);
-  const revealProgress=setTimeout(()=>{progressLine.hidden=false},700);
-  const progress=message=>{progressLine.textContent=message;progressLine.hidden=false};
-  if(coding&&typed)out.textContent='Escribiendo el código, puede tardar un poco…';
+  const out=say('');
+  out.hidden=true;
+  // No se muestran mensajes de conexión ni tarjetas de progreso; la respuesta aparece al llegar el primer fragmento.
+  const progress=()=>{};
   try{
     let pages=[];
     if(!file&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
@@ -535,10 +526,10 @@ async function send(){
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     if(simple)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     const writer=typer(out);let text;
-    if(wants)out.textContent='Preparando tu documento…';
-    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{progress('Recibiendo la respuesta del modelo…');writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
+    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
     if(wants){
+      out.hidden=false;
       const label=text.match(/NOMBRE_BAGAC\**:?\**[ \t]*(.+)/)?.[1]||'';
       let[body,note='']=text.replace(/^.*NOMBRE_BAGAC.*$/gm,'').replace(/<\/?documento>/gi,'').split(/\**RESUMEN_BAGAC\**:?\**/);
       body=body.trim();
@@ -557,6 +548,7 @@ async function send(){
       a.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(a);
     }
   }catch(e){
+    out.hidden=false;
     if(quickMath){
       try{
         const value=evaluateQuickMath(typed);
@@ -567,7 +559,7 @@ async function send(){
       out.textContent='No pude obtener respuesta del modelo: '+e.message;
     }
   }
-  finally{clearTimeout(revealProgress);progressLine.remove();busy=false;$('send').disabled=false}
+  finally{busy=false;$('send').disabled=false}
 }
 Object.defineProperty($('q'),'value',{get(){return this.textContent},set(v){this.textContent=v}});
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
