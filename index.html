@@ -356,7 +356,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
-    onProgress(index===0?'Preparando la respuesta…':'Intentando una alternativa…');
+    onProgress(simple?'Consultando el modelo ligero…':index===0?(math?'Analizando las ecuaciones y los datos…':coding?'Revisando la estructura y los requisitos…':'Interpretando tu consulta…'):'Cambiando al modelo de respaldo…');
     try{
       const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{
         method:'POST',
@@ -365,7 +365,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         body:JSON.stringify({
           systemInstruction:{parts:[{text:system}]},
           contents,
-          ...(math?{tools:[{codeExecution:{}}]}:{}),
+          ...(math&&!simple?{tools:[{codeExecution:{}}]}:{}),
           ...(!simple?{generationConfig:{thinkingConfig:{thinkingLevel:(math||coding)?'high':'medium'}}}:{})
         })
       });
@@ -383,7 +383,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         continue;
       }
 
-      onProgress('Solicitud recibida. Generando la respuesta…');
+      onProgress(simple?'El modelo está redactando tu respuesta…':math?'Modelo conectado. Desarrollando la solución paso a paso…':coding?'Modelo conectado. Preparando y revisando el código…':'Modelo conectado. Elaborando la respuesta…');
       reader=response.body.getReader();
       const decoder=new TextDecoder();
       let buffer='';
@@ -401,7 +401,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
             onProgress('Se recibió el resultado de una comprobación de código…');
           }
           if(part.executableCode)onProgress('El modelo está ejecutando una comprobación de código…');
-          if(part.text&&!part.thought)text+=part.text;
+          if(part.text&&!part.thought){text+=part.text;if(text.length<80)onProgress(simple?'Redactando una respuesta breve…':math?'Desarrollando el procedimiento matemático…':coding?'Construyendo la solución de código…':'Redactando la explicación…');}
         }
         if(text)onText(text);
       };
@@ -457,6 +457,24 @@ function typer(el){
   return{add:t=>{if(!t.startsWith(target.slice(0,shown)))shown=0;target=t},
     finish:()=>new Promise(ok=>done=ok),stop:()=>clearInterval(timer)};
 }
+function evaluateQuickMath(input){
+  let expr=input.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    .replace(/^\s*(cuanto es|cuanto vale|calcula|resultado de)\s*/,'')
+    .replace(/π|\bpi\b/g,'pi').replace(/²/g,'^2').replace(/³/g,'^3')
+    .replace(/\bde\b/g,'*').replace(/[×]/g,'*').replace(/[÷]/g,'/').replace(/,/g,'.').replace(/\s+/g,'')
+    .replace(/(\d|\))(?=pi|\()/g,'$1*').replace(/(pi|\))(?=\d|\()/g,'$1*');
+  const tokens=expr.match(/pi|(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/^]/g)||[];
+  if(tokens.join('')!==expr||!tokens.length)throw Error('expresión no compatible');
+  let i=0;
+  const peek=()=>tokens[i];
+  const eat=t=>{if(peek()===t){i++;return true}return false};
+  function primary(){if(eat('+'))return primary();if(eat('-'))return -primary();if(eat('(')){const v=add();if(!eat(')'))throw Error('paréntesis');return v}const t=peek();if(t==='pi'){i++;return Math.PI}if(t&&/^(?:\d|\.)/.test(t)){i++;return Number(t)}throw Error('valor');}
+  function power(){let v=primary();if(eat('^'))v=Math.pow(v,power());return v}
+  function mul(){let v=power();while(peek()==='*'||peek()==='/'){const op=tokens[i++],w=power();v=op==='*'?v*w:v/w}return v}
+  function add(){let v=mul();while(peek()==='+'||peek()==='-'){const op=tokens[i++],w=mul();v=op==='+'?v+w:v-w}return v}
+  const value=add();if(i!==tokens.length||!Number.isFinite(value))throw Error('resultado');return value;
+}
+
 async function send(){
   const typed=$('q').value.trim();
   if((!typed&&!att)||busy)return;
@@ -474,17 +492,20 @@ async function send(){
     ||(!typed&&!!bubble.querySelector('img'))
     ||(lastMath&&/mal|error|incorrect|equivoc|corrige|revisa|procedimiento|paso|otra vez|de nuevo|explica|seguro/i.test(typed)));
   lastMath=math;
-  // Conversación breve: usa IA real, modelo ligero y tope de 3 segundos.
+  // Los mensajes breves consultan al modelo ligero; si la red no responde pronto, se evita dejar al usuario sin respuesta.
   const normalized=typed.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-  const simple=!!typed&&!att&&typed.length<=100&&!math&&!coding&&
+  const greeting=!!typed&&!att&&typed.length<=100&&!math&&!coding&&
     /^(hola+|holi+|hey+|hi+|hello+|buenas|buenos dias|buenas tardes|buenas noches|que tal|que onda|como estas|como andas|gracias|muchas gracias|adios|hasta luego|nos vemos|bye|chao)(\s+bagac)?[.!? ]*$/i.test(normalized);
+  const quickMath=!!typed&&!att&&math&&typed.length<=100&&!coding&&
+    /^(?:cuanto es |cuanto vale |calcula |resultado de )?[0-9\s.,()+\-*/×÷^π²³pi]+(?:\s+de\s+[0-9\s.,()+\-*/×÷^π²³pi]+)?[?!. ]*$/i.test(normalized);
+  const simple=greeting||quickMath;
   const out=say('Preparando respuesta…');
   const box=document.createElement('details'),head=document.createElement('summary'),mind=document.createElement('div');
-  box.className='m think';box.open=true;head.textContent='Progreso de BAGAC · 0 s';
-  mind.textContent=simple?'Preparando una respuesta conversacional…':math?'Preparando la revisión de datos y ecuaciones…':coding?'Preparando el análisis del código…':'Preparando el análisis de tu consulta…';
+  box.className='m think';box.open=true;head.textContent='BAGAC está trabajando · 0 s';
+  mind.textContent=simple?'Consultando el modelo ligero para responderte…':math?'Identificando datos, variables y ecuaciones…':coding?'Identificando requisitos y estructura del código…':'Interpretando tu consulta y seleccionando el método…';
   box.append(head,mind);out.before(box);
   const t0=Date.now(),secs=()=>Math.round((Date.now()-t0)/1000);
-  const tick=setInterval(()=>head.textContent='Progreso de BAGAC · '+secs()+' s',350);
+  const tick=setInterval(()=>head.textContent='BAGAC está trabajando · '+secs()+' s',350);
   const progress=message=>{mind.textContent=message;mind.scrollTop=mind.scrollHeight};
   if(coding&&typed)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
@@ -494,7 +515,7 @@ async function send(){
     }
     const wants=/(\b(haz|hazlo|hazme|crea|genera|dame|quiero|necesito|exporta|ponlo)|vu[eé]lv|convi[eé]rt|p[aá]sa|desc[aá]rg|gu[aá]rda)[^.?]{0,80}\b(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b|\b(en|como) (un )?(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b/i.test(typed);
     const format=/\bpdf\b/i.test(typed)?'pdf':/\btxt\b|archivo de texto|formato de texto|texto plano/i.test(typed)?'txt':'word';
-    let system=(wants?'La aplicación convierte tu respuesta en el archivo PDF, Word o TXT que pide el usuario: nunca digas que no puedes. Tu respuesta completa será el contenido del archivo, así que escribe directamente el texto pedido, completo, sin saludos previos, anuncios, comentarios sobre el archivo ni preguntas al usuario, y sin etiquetas. Nunca inventes datos, estudios, muestras, resultados, citas ni referencias. Al final, en un renglón aparte, escribe RESUMEN_BAGAC: seguido de una frase breve, hablándole de tú, sobre de qué trata el documento; agrega qué revisar solo si hay datos o citas que comprobar. En el último renglón escribe NOMBRE_BAGAC: seguido de un nombre de archivo corto, de 2 a 6 palabras, que describa el contenido, sin extensión. Si se refiere a algo anterior, copia ese contenido completo sin las partes de conversación. Escribe las fórmulas con texto normal, sin LaTeX. ':'')+(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla de forma amable, natural y bien redactada, sin groserías ni modismos vulgares, aunque el usuario los use. Sin sermones ni advertencias que no vengan al caso. No te presentes ni menciones a tu creador salvo que te pregunten quién eres o quién te creó. Si preguntan qué modelo o tecnología usas, di la verdad: eres BAGAC, una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
+    let system=(wants?'La aplicación convierte tu respuesta en el archivo PDF, Word o TXT que pide el usuario: nunca digas que no puedes. Tu respuesta completa será el contenido del archivo, así que escribe directamente el texto pedido, completo, sin saludos previos, anuncios, comentarios sobre el archivo ni preguntas al usuario, y sin etiquetas. Nunca inventes datos, estudios, muestras, resultados, citas ni referencias. Al final, en un renglón aparte, escribe RESUMEN_BAGAC: seguido de una frase breve, hablándole de tú, sobre de qué trata el documento; agrega qué revisar solo si hay datos o citas que comprobar. En el último renglón escribe NOMBRE_BAGAC: seguido de un nombre de archivo corto, de 2 a 6 palabras, que describa el contenido, sin extensión. Si se refiere a algo anterior, copia ese contenido completo sin las partes de conversación. Escribe las fórmulas con texto normal, sin LaTeX. ':'')+(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. En consultas que requieran explicación, muestra un resumen del método y los pasos verificables que llevan a la respuesta; separa datos, operaciones, comprobaciones y conclusión cuando sea útil. No presentes monólogo interno ni afirmes mostrar pensamientos privados; explica el procedimiento de forma didáctica y comprobable. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla de forma amable, natural y bien redactada, sin groserías ni modismos vulgares, aunque el usuario los use. Sin sermones ni advertencias que no vengan al caso. No te presentes ni menciones a tu creador salvo que te pregunten quién eres o quién te creó. Si preguntan qué modelo o tecnología usas, di la verdad: eres BAGAC, una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
     const apa=wants&&/\bapa\b/i.test(typed);let sources=[];
     if(apa)system+='Formato APA 7: el título empieza con "# ", los apartados con "## " y los subapartados con "### "; las cursivas van entre asteriscos simples. No escribas portada. ';
@@ -506,7 +527,8 @@ async function send(){
     const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
     const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding&&!math;
-    if(math)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; expon el razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
+    if(math&&simple)system+=' Es una operación aritmética breve: calcula con exactitud, muestra la operación y el resultado, sin una explicación extensa. ';
+    if(math&&!simple)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     const writer=typer(out);let text;
     if(wants)out.textContent='Preparando tu documento…';
@@ -530,8 +552,17 @@ async function send(){
       const a=document.createElement('a');a.textContent=p.title;a.target='_blank';
       a.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(a);
     }
-  }catch(e){out.textContent=simple?'No llegó respuesta en 3 segundos. Inténtalo otra vez.':'No pude responder: '+e.message}
-  finally{clearInterval(tick);head.textContent='Proceso finalizado · '+secs()+' s · toca para ver el resumen';box.open=false;busy=false;$('send').disabled=false}
+  }catch(e){
+    const slowSimple=simple&&(/tardó demasiado|tiempo de espera|conexión|servidor no respondió/i.test(e.message||''));
+    if(slowSimple){
+      let fallback;
+      if(quickMath){try{const value=evaluateQuickMath(typed);fallback=`La conexión tardó, así que calculé la operación directamente.\n\nResultado: ${Number(value.toPrecision(12))}`;}catch(x){fallback='No llegó una respuesta del modelo dentro del límite breve. Puedes repetir la operación o pedirme que la desarrolle paso a paso.';}}
+      else fallback=/^(gracias|muchas gracias)/i.test(normalized)?'¡De nada! ¿En qué más te ayudo?':/^(adios|hasta luego|nos vemos|bye|chao)/i.test(normalized)?'¡Hasta luego! Aquí estaré cuando necesites ayuda.':/^(como estas|como andas)/i.test(normalized)?'¡Muy bien, gracias! ¿Qué te gustaría hacer hoy?':'¡Hola! ¿Qué te gustaría consultar?';
+      out.textContent=fallback;chat.push({role:'user',text:q},{role:'model',text:fallback});
+      progress('La conexión tardó; te dejo una respuesta breve mientras puedes continuar.');
+    }else out.textContent='No pude responder: '+e.message;
+  }
+  finally{clearInterval(tick);head.textContent='Proceso terminado · '+secs()+' s · toca para ver el resumen';box.open=false;busy=false;$('send').disabled=false}
 }
 Object.defineProperty($('q'),'value',{get(){return this.textContent},set(v){this.textContent=v}});
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
