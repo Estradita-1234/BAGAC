@@ -44,6 +44,10 @@ html,body{overflow-x:hidden}
 #viewer{position:fixed;inset:0;z-index:6;background:#000;display:flex;flex-direction:column}
 #tools{display:flex;gap:8px;justify-content:flex-end;padding:8px}#tools button{min-width:48px}
 #stage{flex:1;overflow:auto;touch-action:pan-x pan-y}#big{display:block;width:100%;max-width:none}
+#menu{max-height:0;margin:0;overflow:hidden;opacity:0;transform:translateY(16px);visibility:hidden;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease,visibility 0s .25s}
+#menu.open{max-height:170px;margin:8px 0;opacity:1;transform:none;visibility:visible;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease}
+#menu button:focus-visible{outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){#menu,#menu.open{transition:none}}
 small{color:var(--mut)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
@@ -56,7 +60,7 @@ small{color:var(--mut)}
 <small id="status"></small>
 <div id="log" aria-live="polite"></div>
 <div id="bar">
-<div class="row" id="menu" hidden>
+<div class="row" id="menu">
 <button type="button" class="pick" data-f="cam">Cámara</button>
 <button type="button" class="pick" data-f="pic">Fotos</button>
 <button type="button" class="pick" data-f="doc">Archivo</button>
@@ -310,8 +314,9 @@ async function toPart(f){
   throw Error('Ese tipo de archivo no lo puedo leer. Usa foto, PDF, Word (.docx) o TXT.');
 }
 function clearAtt(){att=null;$('chip').hidden=true}
-function menu(open){$('menu').hidden=!open;$('plus').setAttribute('aria-expanded',open)}
-$('plus').onclick=()=>menu($('menu').hidden);
+function menu(open){$('menu').classList.toggle('open',open);$('plus').setAttribute('aria-expanded',open)}
+document.addEventListener('click',e=>{if(!e.target.closest('#menu,#plus'))menu(false)});
+$('plus').onclick=()=>menu(!$('menu').classList.contains('open'));
 document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dataset.f).click()});
 ['cam','pic','doc'].forEach(id=>$(id).onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
