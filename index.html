@@ -11,6 +11,9 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif}
 main{max-width:640px;margin:auto;padding:16px 16px 0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+.topline{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.topline button{padding:8px 12px;font-size:18px}.topline .newchat{margin-left:auto;font-size:14px}
+#drawerShade{position:fixed;inset:0;background:#0009;z-index:19}#drawer{position:fixed;z-index:20;inset:0 auto 0 0;width:min(84vw,330px);background:#101713;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;transform:translateX(-105%);transition:transform .22s ease}#drawer.open{transform:translateX(0)}#drawerHead{display:flex;align-items:center;gap:8px;margin-bottom:12px}#drawerHead strong{font-size:21px}#historyList{overflow:auto;flex:1}#historyList button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#historyList button.active{background:#19452c;border-color:var(--green)}#drawerFoot{padding-top:10px;border-top:1px solid var(--line)}#drawerFoot button{width:100%}
+@media(prefers-reduced-motion:reduce){#drawer{transition:none}}
 #log{flex:1}
 #bar{position:sticky;bottom:0;background:var(--bg);padding-bottom:8px}
 #change{position:absolute;top:6px;right:6px;font-size:9px;font-weight:400;padding:2px 5px;border-radius:6px;color:var(--mut)}
@@ -56,6 +59,7 @@ small{color:var(--mut)}
 <body>
 <main>
 <button type="button" id="change">Cambiar clave</button>
+<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial">☰</button><button type="button" class="newchat" id="newChat">＋ Nuevo chat</button></div>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
@@ -77,6 +81,7 @@ small{color:var(--mut)}
 
 </div>
 </main>
+<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong>Historial</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="tools"><button type="button" id="less" aria-label="Alejar">−</button><button type="button" id="more" aria-label="Acercar">+</button><button type="button" id="close">Cerrar</button></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -87,6 +92,7 @@ small{color:var(--mut)}
 <script>
 const $=id=>document.getElementById(id);
 let busy=false,chat=[],key='',att=null,lastMath=false;
+const HISTORY_KEY='bagac_conversations_v1';let conversations=[],currentConversationId='';
 try{key=sessionStorage.getItem('bagac_key')||localStorage.getItem('bagac_key')||'';if(key)sessionStorage.setItem('bagac_key',key);localStorage.removeItem('bagac_key');localStorage.removeItem('bagac')}catch(e){}
 function showKey(open){$('keybox').hidden=!open;$('change').hidden=open}
 showKey(!key);
@@ -101,6 +107,43 @@ function say(text,cls=''){
   const d=document.createElement('div');d.className='m '+cls;d.textContent=text;
   $('log').append(d);d.scrollIntoView({block:'nearest'});return d;
 }
+
+function makeId(){return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function saveHistory(){
+  if(!currentConversationId)return;
+  const first=chat.find(x=>x.role==='user'&&x.text?.trim());
+  let item=conversations.find(x=>x.id===currentConversationId);
+  if(!item){item={id:currentConversationId,title:'Nueva conversación',updated:Date.now(),messages:[]};conversations.unshift(item)}
+  if(first&&(!item.title||item.title==='Nueva conversación'))item.title=first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación';
+  item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||'')}));
+  conversations.sort((a,b)=>b.updated-a.updated);
+  try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){$('status').textContent='No se pudo guardar el historial; quizá el almacenamiento está lleno.'}
+  drawHistory();
+}
+function drawHistory(){
+  const list=$('historyList');if(!list)return;list.textContent='';
+  if(!conversations.length){const empty=document.createElement('small');empty.textContent='Tus conversaciones aparecerán aquí.';list.append(empty);return}
+  for(const c of conversations){
+    const b=document.createElement('button');b.type='button';b.textContent=c.title||'Nueva conversación';b.className=c.id===currentConversationId?'active':'';b.title=c.title||'';
+    b.onclick=()=>openConversation(c.id);list.append(b);
+  }
+}
+function showHistory(open){$('drawer').classList.toggle('open',open);$('drawer').setAttribute('aria-hidden',String(!open));$('drawerShade').hidden=!open;if(open)drawHistory()}
+function openConversation(id){
+  const item=conversations.find(x=>x.id===id);if(!item)return;
+  currentConversationId=id;chat=(item.messages||[]).map(x=>({role:x.role,text:x.text}));$('log').textContent='';
+  for(const m of chat){const el=say(m.text,m.role==='user'?'u':'');if(m.role!=='user')render(el,m.text)}
+  $('status').textContent='';showHistory(false);drawHistory();
+}
+function newConversation(){
+  if(busy)return;currentConversationId=makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';showHistory(false);saveHistory();$('q').focus();
+}
+function initHistory(){
+  try{const raw=localStorage.getItem(HISTORY_KEY);conversations=raw?JSON.parse(raw):[];if(!Array.isArray(conversations))conversations=[]}catch(e){conversations=[]}
+  conversations=conversations.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages));
+  if(conversations.length)openConversation(conversations.sort((a,b)=>b.updated-a.updated)[0].id);else{currentConversationId=makeId();saveHistory()}
+}
+$('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChat').onclick=newConversation;$('newChatSide').onclick=newConversation;
 
 function render(el,text){
   el.textContent='';
@@ -573,6 +616,7 @@ async function send(){
     
     if(file)chat.forEach(x=>delete x.file);
     chat.push({role:'user',text:q,file},{role:'model',text});
+    saveHistory();
     for(const p of pages){
       const a=document.createElement('a');a.textContent=p.title;a.target='_blank';
       a.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(a);
@@ -583,14 +627,15 @@ async function send(){
       try{
         const value=evaluateQuickMath(typed);
         const fallback=`Resultado calculado: ${Number(value.toPrecision(12))}.\n\nLa conexión con el modelo no respondió a tiempo; este valor se obtuvo con el calculador local.`;
-        out.textContent=fallback;chat.push({role:'user',text:q},{role:'model',text:fallback});
+        out.textContent=fallback;chat.push({role:'user',text:q},{role:'model',text:fallback});saveHistory();
       }catch(x){out.textContent='No pude completar el cálculo: '+e.message;}
     }else{
-      out.textContent='No pude obtener respuesta del modelo: '+e.message;
+      out.textContent='No pude obtener respuesta del modelo: '+e.message;chat.push({role:'user',text:q},{role:'model',text:out.textContent});saveHistory();
     }
   }
   finally{busy=false;$('send').disabled=false}
 }
+initHistory();
 Object.defineProperty($('q'),'value',{get(){return this.textContent},set(v){this.textContent=v}});
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
 $('send').onclick=send;
@@ -617,7 +662,7 @@ async function answer(id,q){
   const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
   let text;
-  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q},{role:'model',text});out.textContent=text}
+  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q},{role:'model',text});saveHistory();out.textContent=text}
   catch(e){text='No pude responder: '+e.message;out.textContent=text}
   if(id!==call)return;
   phase('Hablando…');$('skip').hidden=false;
