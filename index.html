@@ -31,7 +31,6 @@ button.go{background:var(--green);color:#04210f}
 .code button{padding:6px 12px;font-size:14px}
 .code pre{margin:8px 0 0;overflow-x:auto;white-space:pre;font:13px/1.5 monospace}
 .m{line-height:1.7}.m b{color:var(--green)}
-.exp{padding:4px 10px;font-size:12px}
 small{color:var(--mut)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
@@ -110,9 +109,10 @@ function lines(text){
   }
   return out;
 }
+let saveTarget;
 function save(blob,name){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
-  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  a.textContent='Abrir '+name;saveTarget.append(a);a.click();
 }
 function toPDF(text){
   const pdf=new jspdf.jsPDF();let y=18;
@@ -129,15 +129,6 @@ function toPDF(text){
 async function toWord(text){
   const children=lines(text).map(l=>new docx.Paragraph({children:[new docx.TextRun({text:l.t,bold:l.title,font:l.code?'Courier New':'Calibri',size:l.code?18:22})]}));
   save(await docx.Packer.toBlob(new docx.Document({sections:[{children}]})),'bagac.docx');
-}
-function exports(el,text){
-  const row=document.createElement('div');row.className='row';
-  for(const[name,make]of[['Descargar PDF',toPDF],['Descargar Word',toWord]]){
-    const b=document.createElement('button');b.type='button';b.className='exp';b.textContent=name;
-    b.onclick=async()=>{try{await make(text)}catch(e){$('status').textContent='No se pudo crear el archivo. Revisa tu conexión y recarga.'}};
-    row.append(b);
-  }
-  el.append(row);
 }
 function math(el){
   if(!window.renderMathInElement)return;
@@ -248,9 +239,6 @@ async function send(){
   const prev=chat.at(-1)?.text||'';
   const coding=/(dame|haz|hazme|crea|escribe|genera|programa|arregla|corrige|mejora)\b.*(c[oó]digo|p[aá]gina|programa|script|html|juego|\bapp\b|funci[oó]n)/i.test(typed)
     ||(prev.includes('```')&&(!typed&&!!file||/error|falla|arregla|corrige|cambia|agrega|añade|quita|mejora|no (sirve|funciona|jala)/i.test(typed)));
-  if(!file&&prev&&/^(ahora |por favor |porfa )?(vu[eé]lv|convi[eé]rt|p[aá]sa|gu[aá]rda|desc[aá]rga|hazlo|ponlo)\S*( \S+){0,3} (pdf|word|docx)\W*$/i.test(typed)){
-    exports(say('Tu archivo:'),prev);busy=false;$('send').disabled=false;return;
-  }
   const out=say('Pensando…');
   if(coding&&typed)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
@@ -258,15 +246,22 @@ async function send(){
     if(!file&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
       try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    let system=(/pdf|word|docx/i.test(typed)?'La aplicación convierte tu respuesta en PDF o Word con botones de descarga: nunca digas que no puedes crear archivos, escribe directamente el contenido completo del documento. ':'')+(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla de forma amable, natural y bien redactada, sin groserías ni modismos vulgares, aunque el usuario los use. Sin sermones ni advertencias que no vengan al caso. No te presentes ni menciones a tu creador salvo que te pregunten quién eres o quién te creó. Si preguntan qué modelo o tecnología usas, di la verdad: eres BAGAC, una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
+    const wants=/(\b(haz|hazlo|hazme|crea|genera|dame|quiero|necesito|exporta|ponlo)|vu[eé]lv|convi[eé]rt|p[aá]sa|desc[aá]rg|gu[aá]rda)[^.?]{0,80}\b(pdf|word|docx)\b|\b(en|como) (un )?(pdf|word|docx)\b/i.test(typed);
+    const format=/\bpdf\b/i.test(typed)?'pdf':'word';
+    let system=(wants?'La aplicación crea el archivo PDF o Word: nunca digas que no puedes. Pon entre <documento> y </documento> únicamente el contenido completo del archivo, sin saludos, presentaciones, comentarios ni preguntas dirigidas al usuario. Si se refiere a algo anterior, copia ese contenido completo quitando lo que era conversación. Dentro del documento escribe las fórmulas con texto normal, sin LaTeX. Fuera de las etiquetas no escribas nada. ':'')+(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla de forma amable, natural y bien redactada, sin groserías ni modismos vulgares, aunque el usuario los use. Sin sermones ni advertencias que no vengan al caso. No te presentes ni menciones a tu creador salvo que te pregunten quién eres o quién te creó. Si preguntan qué modelo o tecnología usas, di la verdad: eres BAGAC, una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
     const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
     const writer=typer(out);let text;
-    try{text=await ask(system,contents,!!file,coding,writer.add);await writer.finish()}
+    if(wants)out.textContent='Preparando tu documento…';
+    try{text=await ask(system,contents,!!file,coding,wants?()=>{}:writer.add);if(!wants)await writer.finish()}
     finally{writer.stop()}
-    render(out,text);
-    if(/\b(pdf|word|docx)\b/i.test(typed))exports(out,text);
+    if(wants){
+      const body=(text.match(/<documento>([\s\S]*?)(<\/documento>|$)/i)?.[1]||text).trim();
+      out.textContent='Tu documento está listo. ';saveTarget=out;
+      try{await(format==='pdf'?toPDF:toWord)(body)}catch(e){out.textContent='No se pudo crear el archivo. Recarga e intenta otra vez.'}
+    }else render(out,text);
+    
     if(file)chat.forEach(x=>delete x.file);
     chat.push({role:'user',text:q,file},{role:'model',text});
     for(const p of pages){
