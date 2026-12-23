@@ -13,6 +13,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,syste
 main{max-width:640px;margin:auto;padding:16px 16px 0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 .topline{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.topline button{padding:8px 12px;font-size:18px}.topline .newchat{margin-left:auto;font-size:14px}
 #drawerShade{position:fixed;inset:0;background:#0009;z-index:19}#drawer{position:fixed;z-index:20;inset:0 auto 0 0;width:min(84vw,330px);background:#101713;border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;transform:translateX(-105%);transition:transform .22s ease}#drawer.open{transform:translateX(0)}#drawerHead{display:flex;align-items:center;gap:8px;margin-bottom:12px}#drawerHead strong{font-size:21px}#historyList{overflow:auto;flex:1}#historyList button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#historyList button.active{background:#19452c;border-color:var(--green)}#drawerFoot{padding-top:10px;border-top:1px solid var(--line)}#drawerFoot button{width:100%}
+#historyList button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#drawer{transition:none}}
 #log{flex:1}
 #bar{position:sticky;bottom:0;background:var(--bg);padding-bottom:8px}
@@ -125,7 +126,8 @@ function drawHistory(){
   if(!conversations.length){const empty=document.createElement('small');empty.textContent='Tus conversaciones aparecerán aquí.';list.append(empty);return}
   for(const c of conversations){
     const b=document.createElement('button');b.type='button';b.textContent=c.title||'Nueva conversación';b.className=c.id===currentConversationId?'active':'';b.title=c.title||'';
-    b.onclick=()=>openConversation(c.id);list.append(b);
+    b.onclick=()=>openConversation(c.id);
+    b.oncontextmenu=e=>{e.preventDefault();deleteConversation(c.id)};list.append(b);
   }
 }
 function showHistory(open){$('drawer').classList.toggle('open',open);$('drawer').setAttribute('aria-hidden',String(!open));$('drawerShade').hidden=!open;if(open)drawHistory()}
@@ -137,6 +139,15 @@ function openConversation(id){
 }
 function newConversation(){
   if(busy)return;currentConversationId=makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';showHistory(false);saveHistory();$('q').focus();
+}
+function deleteConversation(id){
+  if(busy||!confirm('¿Borrar este chat? No se puede deshacer.'))return;
+  conversations=conversations.filter(x=>x.id!==id);
+  try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){}
+  if(id===currentConversationId){
+    if(conversations.length)openConversation(conversations[0].id);else newConversation();
+    showHistory(true);
+  }else drawHistory();
 }
 function initHistory(){
   try{const raw=localStorage.getItem(HISTORY_KEY);conversations=raw?JSON.parse(raw):[];if(!Array.isArray(conversations))conversations=[]}catch(e){conversations=[]}
@@ -405,7 +416,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
   const hasAudioInput=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('audio/')));
   const models=simple?['gemini-3.5-flash-lite','gemini-3.8-flash']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
-  const totalBudget=simple?7500:(slow?60000:(math||coding?55000:22000));
+  const totalBudget=simple?18000:(slow?60000:(math||coding?55000:22000));
   const deadline=started+totalBudget;
   let lastError='el servidor no respondió';
 
@@ -414,7 +425,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     onProgress(index===0?'BAGAC: Estoy organizando la consulta.':'BAGAC: Estoy usando una alternativa compatible.');
     const remaining=deadline-Date.now();
     if(remaining<=0)break;
-    const timeoutMs=Math.min(simple?(index===0?3500:4000):(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
+    const timeoutMs=Math.min(simple?(index===0?9000:9000):(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
@@ -429,8 +440,8 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
           contents,
           ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
-            maxOutputTokens:simple?160:(math||coding?4096:1200),
-            thinkingConfig:{thinkingLevel:simple?'MINIMAL':(math||coding?'HIGH':'LOW')}
+            maxOutputTokens:simple?1024:(math||coding?4096:1200),
+            thinkingConfig:{thinkingLevel:math&&!simple||coding?'HIGH':'LOW'}
           }
         })
       });
@@ -612,6 +623,7 @@ async function send(){
     if(math&&!simple)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     if(simple&&!hasAttachment)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
+    if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     const writer=typer(out);let text;
     try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
@@ -675,7 +687,7 @@ function listen(id){
 }
 async function answer(id,q){
   $('heard').textContent=q;phase('Pensando…');say(q,'u');const out=say('…');
-  const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo.';
+  const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Tu tono es cariñoso, cálido y cercano, con empatía.';
   const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
   let text;
