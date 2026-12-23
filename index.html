@@ -49,6 +49,7 @@ html,body{overflow-x:hidden}
 #menu button:focus-visible{outline-offset:-3px}
 @media(prefers-reduced-motion:reduce){#menu,#menu.open{transition:none}}
 small{color:var(--mut)}
+.think{font-size:13px;color:var(--mut)}.think summary{cursor:pointer;color:var(--green);font-weight:600}.think div{max-height:180px;overflow-y:auto;margin-top:6px}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
 </head>
@@ -334,7 +335,7 @@ async function search(q){
   const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
-async function ask(system,contents,slow,coding,onText,math=false){
+async function ask(system,contents,slow,coding,onText,math=false,onThink=()=>{}){
   let error;const start=Date.now();
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now=new Date().toLocaleString('es-MX',{dateStyle:'full',timeStyle:'short'});
@@ -344,13 +345,13 @@ async function ask(system,contents,slow,coding,onText,math=false){
   for(const m of models){
     const lite=m.includes('lite'),stop=new AbortController();
     const wait=math||(coding&&!lite)?120000:slow?60000:lite?15000:25000;
-    let timer=setTimeout(()=>stop.abort(),wait),text='',ran=false;
+    let timer=setTimeout(()=>stop.abort(),wait),text='',ran=false,thought='';
     try{
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`,{
         method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:stop.signal,
         body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,
           ...(math&&{tools:[{codeExecution:{}}]}),
-          ...((!lite||math)&&{generationConfig:{thinkingConfig:{thinkingLevel:coding||math?'high':'low'}}})})
+          generationConfig:{thinkingConfig:{includeThoughts:true,...((!lite||math)&&{thinkingLevel:coding||math?'high':'low'})}}})
       });
       if(!r.ok){
         error=r.status===429?'llegaste al límite de mensajes, espera un poco':r.status===400||r.status===403?'revisa tu clave o el archivo':'el servidor falló, intenta otra vez';
@@ -366,8 +367,10 @@ async function ask(system,contents,slow,coding,onText,math=false){
             const j=JSON.parse(row.slice(5));
             const parts=j.candidates?.[0]?.content?.parts||[];
             if(parts.some(p=>p.codeExecutionResult?.outcome==='OUTCOME_OK'))ran=true;
+            for(const p of parts){if(p.thought)thought+=p.text||'';else if(p.executableCode)thought+='\n▶ Ejecutando Python:\n'+p.executableCode.code+'\n'}
             text+=parts.map(p=>p.thought?'':p.text||'').join('');
           }
+          if(thought)onThink(thought);
           if(text)onText(text);
           if(done)break;
         }
@@ -383,11 +386,7 @@ function typer(el){
   let target='',shown=0,done=null;
   const timer=setInterval(()=>{
     if(shown<target.length){
-      const step=Math.max(1,Math.ceil((target.length-shown)/400));
-      for(let i=0;i<step&&shown<target.length;i++){
-        const next=target.slice(shown).search(/\s\S/);
-        shown=next<0?target.length:shown+next+1;
-      }
+      shown=target.length;
       el.textContent=target.slice(0,shown);
       if(innerHeight+scrollY>document.body.scrollHeight-160)scrollTo(0,document.body.scrollHeight);
     }else if(done){clearInterval(timer);done()}
@@ -407,11 +406,15 @@ async function send(){
   const prev=chat.at(-1)?.text||'';
   const coding=/(dame|haz|hazme|crea|escribe|genera|programa|arregla|corrige|mejora)\b.*(c[oó]digo|p[aá]gina|programa|script|html|juego|\bapp\b|funci[oó]n)/i.test(typed)
     ||(prev.includes('```')&&(!typed&&!!file||/error|falla|arregla|corrige|cambia|agrega|añade|quita|mejora|no (sirve|funciona|jala)/i.test(typed)));
-  const math=!coding&&(/integral|integra\b|deriv|ecuaci|inecuaci|l[ií]mite|demuestr|demostra|teorema|resu[eé]lv|resolver|calcul|matri[zc]|vector|probabilidad|factoriza|serie de|sucesi[oó]n|logaritm|trigonom|geometr|[aá]lgebra|f[ií]sica|n[uú]meros? (primos?|enteros?)|[=∫∑√π^²³]|\d\s*[+*×÷\/]\s*\d/i.test(typed)
+  const math=!coding&&(/integral|integra\b|deriv|ecuaci|inecuaci|l[ií]mite|demuestr|demostra|teorema|resu[eé]lv|resolver|calcul|matri[zc]|vector|probabilidad|factoriza|potencial|momento angular|[oó]rbita|binet|lagrang|hamilton|\\frac|serie de|sucesi[oó]n|logaritm|trigonom|geometr|[aá]lgebra|f[ií]sica|n[uú]meros? (primos?|enteros?)|[=∫∑√π^²³]|\d\s*[+*×÷\/]\s*\d/i.test(typed)
     ||(!typed&&!!bubble.querySelector('img'))
     ||(lastMath&&/mal|error|incorrect|equivoc|corrige|revisa|procedimiento|paso|otra vez|de nuevo|explica|seguro/i.test(typed)));
   lastMath=math;
-  const out=say('Pensando…');
+  const out=say('…');
+  const box=document.createElement('details'),head=document.createElement('summary'),mind=document.createElement('div');
+  box.className='m think';box.open=true;box.append(head,mind);out.before(box);
+  const t0=Date.now(),secs=()=>Math.round((Date.now()-t0)/1000),count=()=>head.textContent='Pensando… '+secs()+' s';
+  count();const tick=setInterval(count,250);
   if(coding&&typed)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
     let pages=[];
@@ -432,11 +435,11 @@ async function send(){
     const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
     const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding&&!math;
-    if(math)system+=' Modo matemático: antes de calcular, copia el problema tal como lo entiendes. Revisa simetrías, dominio y convergencia. Usa la herramienta de ejecución de código (sympy, mpmath, scipy) para calcular y comprobar el resultado, también numéricamente, antes de responder. Muestra un procedimiento claro y justificado. En demostraciones, probar valores con código no demuestra nada: da un argumento riguroso, o nombra el teorema conocido que usas y di qué parte no demuestras. Nunca afirmes haber demostrado algo si falta un paso. Si el usuario dice que está mal, vuelve a resolver desde cero y no le des la razón sin comprobarlo. ';
+    if(math)system+=' Modo matemático: piensa y razona en español. En física, comprueba con Python cada ecuación derivada, sustituye la solución en la ecuación original y revisa unidades y casos límite. antes de calcular, copia el problema tal como lo entiendes. Revisa simetrías, dominio y convergencia. Usa la herramienta de ejecución de código (sympy, mpmath, scipy) para calcular y comprobar el resultado, también numéricamente, antes de responder. Muestra un procedimiento claro y justificado. En demostraciones, probar valores con código no demuestra nada: da un argumento riguroso, o nombra el teorema conocido que usas y di qué parte no demuestras. Nunca afirmes haber demostrado algo si falta un paso. Si el usuario dice que está mal, vuelve a resolver desde cero y no le des la razón sin comprobarlo. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     const writer=typer(out);let text;
     if(wants)out.textContent='Preparando tu documento…';
-    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:writer.add,math);if(!wants)await writer.finish()}
+    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:writer.add,math,t=>{mind.textContent=t;mind.scrollTop=mind.scrollHeight});if(!wants)await writer.finish()}
     finally{writer.stop()}
     if(wants){
       const label=text.match(/NOMBRE_BAGAC\**:?\**[ \t]*(.+)/)?.[1]||'';
@@ -457,7 +460,7 @@ async function send(){
       a.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(a);
     }
   }catch(e){out.textContent='No pude responder: '+e.message}
-  finally{busy=false;$('send').disabled=false}
+  finally{clearInterval(tick);head.textContent='Tardó '+secs()+' s'+(mind.textContent?' · toca para ver cómo pensó':'');box.open=false;busy=false;$('send').disabled=false}
 }
 Object.defineProperty($('q'),'value',{get(){return this.textContent},set(v){this.textContent=v}});
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
