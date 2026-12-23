@@ -85,7 +85,7 @@ small{color:var(--mut)}
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let busy=false,chat=[],key='',att=null;
+let busy=false,chat=[],key='',att=null,lastMath=false;
 try{key=localStorage.getItem('bagac_key')||'';localStorage.removeItem('bagac')}catch(e){}
 function showKey(open){$('keybox').hidden=!open;$('change').hidden=open}
 showKey(!key);
@@ -334,22 +334,23 @@ async function search(q){
   const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
-async function ask(system,contents,slow,coding,onText){
+async function ask(system,contents,slow,coding,onText,math=false){
   let error;const start=Date.now();
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now=new Date().toLocaleString('es-MX',{dateStyle:'full',timeStyle:'short'});
   system+=`\nFecha y hora actual del dispositivo del usuario: ${now} (zona horaria ${zone}). Úsala cuando pregunte la hora o la fecha, o la necesites para calcular; no la menciones si no viene al caso.`;
   const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
-  if(coding)models.reverse();
+  if(coding||math)models.reverse();
   for(const m of models){
     const lite=m.includes('lite'),stop=new AbortController();
-    const wait=coding&&!lite?120000:slow?60000:lite?15000:25000;
-    let timer=setTimeout(()=>stop.abort(),wait),text='';
+    const wait=math||(coding&&!lite)?120000:slow?60000:lite?15000:25000;
+    let timer=setTimeout(()=>stop.abort(),wait),text='',ran=false;
     try{
       const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:streamGenerateContent?alt=sse`,{
         method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:stop.signal,
         body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents,
-          ...(!lite&&{generationConfig:{thinkingConfig:{thinkingLevel:coding?'high':'low'}}})})
+          ...(math&&{tools:[{codeExecution:{}}]}),
+          ...((!lite||math)&&{generationConfig:{thinkingConfig:{thinkingLevel:coding||math?'high':'low'}}})})
       });
       if(!r.ok){
         error=r.status===429?'llegaste al límite de mensajes, espera un poco':r.status===400||r.status===403?'revisa tu clave o el archivo':'el servidor falló, intenta otra vez';
@@ -363,12 +364,14 @@ async function ask(system,contents,slow,coding,onText){
           for(const row of rows){
             if(!row.startsWith('data:'))continue;
             const j=JSON.parse(row.slice(5));
-            text+=j.candidates?.[0]?.content?.parts?.map(p=>p.thought?'':p.text||'').join('')||'';
+            const parts=j.candidates?.[0]?.content?.parts||[];
+            if(parts.some(p=>p.codeExecutionResult?.outcome==='OUTCOME_OK'))ran=true;
+            text+=parts.map(p=>p.thought?'':p.text||'').join('');
           }
           if(text)onText(text);
           if(done)break;
         }
-        if(text){$('status').textContent=`Respondió en ${Math.round((Date.now()-start)/1000)} s.`;return text}
+        if(text){$('status').textContent=`Respondió en ${Math.round((Date.now()-start)/1000)} s.`+(ran?' Usó Python para calcular.':'')+(math&&lite?' Ojo: respondió el modelo ligero, revisa el resultado.':'');return text}
         error='respuesta vacía';
       }
     }catch(e){error=stop.signal.aborted?'el servidor tardó demasiado':'revisa tu conexión'}
@@ -404,6 +407,10 @@ async function send(){
   const prev=chat.at(-1)?.text||'';
   const coding=/(dame|haz|hazme|crea|escribe|genera|programa|arregla|corrige|mejora)\b.*(c[oó]digo|p[aá]gina|programa|script|html|juego|\bapp\b|funci[oó]n)/i.test(typed)
     ||(prev.includes('```')&&(!typed&&!!file||/error|falla|arregla|corrige|cambia|agrega|añade|quita|mejora|no (sirve|funciona|jala)/i.test(typed)));
+  const math=!coding&&(/integral|integra\b|deriv|ecuaci|inecuaci|l[ií]mite|demuestr|demostra|teorema|resu[eé]lv|resolver|calcul|matri[zc]|vector|probabilidad|factoriza|serie de|sucesi[oó]n|logaritm|trigonom|geometr|[aá]lgebra|f[ií]sica|n[uú]meros? (primos?|enteros?)|[=∫∑√π^²³]|\d\s*[+*×÷\/]\s*\d/i.test(typed)
+    ||(!typed&&!!bubble.querySelector('img'))
+    ||(lastMath&&/mal|error|incorrect|equivoc|corrige|revisa|procedimiento|paso|otra vez|de nuevo|explica|seguro/i.test(typed)));
+  lastMath=math;
   const out=say('Pensando…');
   if(coding&&typed)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
@@ -424,11 +431,12 @@ async function send(){
     }
     const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
-    const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding;
+    const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding&&!math;
+    if(math)system+=' Modo matemático: antes de calcular, copia el problema tal como lo entiendes. Revisa simetrías, dominio y convergencia. Usa la herramienta de ejecución de código (sympy, mpmath, scipy) para calcular y comprobar el resultado, también numéricamente, antes de responder. Muestra un procedimiento claro y justificado. En demostraciones, probar valores con código no demuestra nada: da un argumento riguroso, o nombra el teorema conocido que usas y di qué parte no demuestras. Nunca afirmes haber demostrado algo si falta un paso. Si el usuario dice que está mal, vuelve a resolver desde cero y no le des la razón sin comprobarlo. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     const writer=typer(out);let text;
     if(wants)out.textContent='Preparando tu documento…';
-    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:writer.add);if(!wants)await writer.finish()}
+    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:writer.add,math);if(!wants)await writer.finish()}
     finally{writer.stop()}
     if(wants){
       const label=text.match(/NOMBRE_BAGAC\**:?\**[ \t]*(.+)/)?.[1]||'';
