@@ -49,7 +49,7 @@ html,body{overflow-x:hidden}
 #menu button:focus-visible{outline-offset:-3px}
 @media(prefers-reduced-motion:reduce){#menu,#menu.open{transition:none}}
 small{color:var(--mut)}
-.think{font-size:13px;color:var(--mut)}.think summary{cursor:pointer;color:var(--green);font-weight:600}.think div{max-height:180px;overflow-y:auto;margin-top:6px}
+.think{display:block;font-size:12px;color:var(--mut);margin:5px 0 10px}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
 </head>
@@ -342,9 +342,9 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   const now=new Date().toLocaleString('es-MX',{dateStyle:'full',timeStyle:'short'});
   system+=`\nFecha y hora actual del dispositivo del usuario: ${now} (zona horaria ${zone}). Úsala cuando pregunte la hora o la fecha, o la necesites para calcular; no la menciones si no viene al caso.`;
 
-  // Para conversación sencilla se prioriza el modelo ligero y se limita la espera.
-  const models=simple?['gemini-3.5-flash-lite']:['gemini-3.8-flash','gemini-3.5-flash-lite'];
-  const totalBudget=simple?2900:(slow?60000:(math||coding?55000:25000));
+  // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
+  const models=simple?['gemini-3.5-flash-lite']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
+  const totalBudget=simple?4800:(slow?60000:(math||coding?55000:22000));
   const deadline=started+totalBudget;
   let lastError='el servidor no respondió';
 
@@ -352,7 +352,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     const model=models[index];
     const remaining=deadline-Date.now();
     if(remaining<=0)break;
-    const timeoutMs=Math.min(simple?2750:(index===0?(math||coding?38000:18000):(math||coding?17000:7000)),remaining);
+    const timeoutMs=Math.min(simple?4500:(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
@@ -366,7 +366,10 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
           systemInstruction:{parts:[{text:system}]},
           contents,
           ...(math&&!simple?{tools:[{codeExecution:{}}]}:{}),
-          ...(!simple?{generationConfig:{thinkingConfig:{thinkingLevel:(math||coding)?'high':'medium'}}}:{})
+          generationConfig:{
+            maxOutputTokens:simple?160:(math||coding?4096:1200),
+            thinkingConfig:{thinkingLevel:simple?'MINIMAL':(math||coding?'HIGH':'LOW')}
+          }
         })
       });
 
@@ -498,15 +501,15 @@ async function send(){
     /^(hola+|holi+|hey+|hi+|hello+|buenas|buenos dias|buenas tardes|buenas noches|que tal|que onda|como estas|como andas|gracias|muchas gracias|adios|hasta luego|nos vemos|bye|chao)(\s+bagac)?[.!? ]*$/i.test(normalized);
   const quickMath=!!typed&&!att&&math&&typed.length<=100&&!coding&&
     /^(?:cuanto es |cuanto vale |calcula |resultado de )?[0-9\s.,()+\-*/×÷^π²³pi]+(?:\s+de\s+[0-9\s.,()+\-*/×÷^π²³pi]+)?[?!. ]*$/i.test(normalized);
-  const simple=greeting||quickMath;
+  const shortConversation=!!typed&&!att&&!math&&!coding&&typed.length<=110&&
+    !/(\d|palabras|caracteres|traduce|traducci[oó]n|escribe|redacta|dame|haz|explica|calcula|resuelve|define|qu[eé] es|qui[eé]n|cu[aá]ndo|d[oó]nde|por qu[eé]|c[oó]mo se)/i.test(normalized);
+  const simple=greeting||quickMath||shortConversation;
   const out=say('Preparando respuesta…');
-  const box=document.createElement('details'),head=document.createElement('summary'),mind=document.createElement('div');
-  box.className='m think';box.open=true;head.textContent='BAGAC está trabajando · 0 s';
-  mind.textContent=simple?'Consultando el modelo ligero para responderte…':math?'Identificando datos, variables y ecuaciones…':coding?'Identificando requisitos y estructura del código…':'Interpretando tu consulta y seleccionando el método…';
-  box.append(head,mind);out.before(box);
-  const t0=Date.now(),secs=()=>Math.round((Date.now()-t0)/1000);
-  const tick=setInterval(()=>head.textContent='BAGAC está trabajando · '+secs()+' s',350);
-  const progress=message=>{mind.textContent=message;mind.scrollTop=mind.scrollHeight};
+  const progressLine=document.createElement('small');
+  progressLine.className='think';progressLine.textContent=simple?'Preparando una respuesta…':math?'Identificando datos y ecuaciones…':coding?'Revisando los requisitos…':'Entendiendo tu consulta…';
+  progressLine.hidden=true;out.before(progressLine);
+  const revealProgress=setTimeout(()=>{progressLine.hidden=false},700);
+  const progress=message=>{progressLine.textContent=message;progressLine.hidden=false};
   if(coding&&typed)out.textContent='Escribiendo el código, puede tardar un poco…';
   try{
     let pages=[];
@@ -524,12 +527,13 @@ async function send(){
       try{sources=await findSources(typed)}catch(e){}
       system+=sources.length?'Escribe una revisión documental, no un estudio con datos propios. Cita en el texto como (Apellido, año) usando solo estas fuentes, descarta las que no sean del tema y no atribuyas a ninguna algo que no aparezca en su título o resumen. No escribas la sección de referencias, la agrega la aplicación.\n'+sources.map(x=>`- ${x.family} (${x.year}). ${x.title}. ${x.abstract}`).join('\n'):'No se encontraron fuentes verificables: no incluyas citas ni referencias y dilo en el resumen.';
     }
-    const contents=chat.slice(-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
+    const contents=chat.slice(simple?-4:-12).map(x=>({role:x.role,parts:x.file?[x.file,{text:x.text}]:[{text:x.text}]}));
     contents.push({role:'user',parts:file?[file,{text:q}]:[{text:q}]});
     const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding&&!math;
     if(math&&simple)system+=' Es una operación aritmética breve: calcula con exactitud, muestra la operación y el resultado, sin una explicación extensa. ';
     if(math&&!simple)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
+    if(simple)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     const writer=typer(out);let text;
     if(wants)out.textContent='Preparando tu documento…';
     try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{progress('Recibiendo la respuesta del modelo…');writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
@@ -553,16 +557,17 @@ async function send(){
       a.href='https://es.wikipedia.org/?curid='+p.pageid;out.append(a);
     }
   }catch(e){
-    const slowSimple=simple&&(/tardó demasiado|tiempo de espera|conexión|servidor no respondió/i.test(e.message||''));
-    if(slowSimple){
-      let fallback;
-      if(quickMath){try{const value=evaluateQuickMath(typed);fallback=`La conexión tardó, así que calculé la operación directamente.\n\nResultado: ${Number(value.toPrecision(12))}`;}catch(x){fallback='No llegó una respuesta del modelo dentro del límite breve. Puedes repetir la operación o pedirme que la desarrolle paso a paso.';}}
-      else fallback=/^(gracias|muchas gracias)/i.test(normalized)?'¡De nada! ¿En qué más te ayudo?':/^(adios|hasta luego|nos vemos|bye|chao)/i.test(normalized)?'¡Hasta luego! Aquí estaré cuando necesites ayuda.':/^(como estas|como andas)/i.test(normalized)?'¡Muy bien, gracias! ¿Qué te gustaría hacer hoy?':'¡Hola! ¿Qué te gustaría consultar?';
-      out.textContent=fallback;chat.push({role:'user',text:q},{role:'model',text:fallback});
-      progress('La conexión tardó; te dejo una respuesta breve mientras puedes continuar.');
-    }else out.textContent='No pude responder: '+e.message;
+    if(quickMath){
+      try{
+        const value=evaluateQuickMath(typed);
+        const fallback=`Resultado calculado: ${Number(value.toPrecision(12))}.\n\nLa conexión con el modelo no respondió a tiempo; este valor se obtuvo con el calculador local.`;
+        out.textContent=fallback;chat.push({role:'user',text:q},{role:'model',text:fallback});
+      }catch(x){out.textContent='No pude completar el cálculo: '+e.message;}
+    }else{
+      out.textContent='No pude obtener respuesta del modelo: '+e.message;
+    }
   }
-  finally{clearInterval(tick);head.textContent='Proceso terminado · '+secs()+' s · toca para ver el resumen';box.open=false;busy=false;$('send').disabled=false}
+  finally{clearTimeout(revealProgress);progressLine.remove();busy=false;$('send').disabled=false}
 }
 Object.defineProperty($('q'),'value',{get(){return this.textContent},set(v){this.textContent=v}});
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
