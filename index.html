@@ -416,7 +416,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
   const hasAudioInput=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('audio/')));
   const models=simple?['gemini-3.5-flash-lite','gemini-3.8-flash']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
-  const totalBudget=simple?18000:(slow?60000:(math||coding?55000:22000));
+  const totalBudget=simple?40000:(slow?60000:(math||coding?55000:22000));
   const deadline=started+totalBudget;
   let lastError='el servidor no respondió';
 
@@ -425,7 +425,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     onProgress(index===0?'BAGAC: Estoy organizando la consulta.':'BAGAC: Estoy usando una alternativa compatible.');
     const remaining=deadline-Date.now();
     if(remaining<=0)break;
-    const timeoutMs=Math.min(simple?(index===0?9000:9000):(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
+    const timeoutMs=Math.min(simple?(index===0?8000:20000):(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
@@ -441,7 +441,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
           ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
             maxOutputTokens:simple?1024:(math||coding?4096:1200),
-            thinkingConfig:{thinkingLevel:math&&!simple||coding?'HIGH':'LOW'}
+            thinkingConfig:{thinkingLevel:math&&!simple||coding?'HIGH':(model.includes('lite')?'MINIMAL':'LOW')}
           }
         })
       });
