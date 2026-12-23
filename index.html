@@ -31,6 +31,9 @@ button.go{background:var(--green);color:#04210f}
 .code button{padding:6px 12px;font-size:14px}
 .code pre{margin:8px 0 0;overflow-x:auto;white-space:pre;font:13px/1.5 monospace}
 .m{line-height:1.7}.m b{color:var(--green)}
+#call{position:fixed;inset:0;z-index:5;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+#state{color:var(--green);font-size:20px;margin:0}
+#hang{background:#c93434;color:#fff;padding:14px 36px}
 small{color:var(--mut)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
 </style>
@@ -47,15 +50,19 @@ small{color:var(--mut)}
 <button type="button" class="pick" data-f="cam">Cámara</button>
 <button type="button" class="pick" data-f="pic">Fotos</button>
 <button type="button" class="pick" data-f="doc">Archivo</button>
+<button type="button" id="voice">Audio</button>
+<button type="button" id="phone">Llamada</button>
 </div>
+<div class="row" id="rec" hidden><small id="time">Grabando 0:00</small><button type="button" id="cancel">Cancelar</button><button type="button" class="go" id="stop">Enviar audio</button></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pic" accept="image/*" hidden>
-<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*" hidden>
+<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*,audio/*" hidden>
 <div class="row" id="chip" hidden><small id="name"></small></div>
 <div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><input id="q" placeholder="Escribe tu consulta" aria-label="Consulta" autocomplete="off"><button type="button" class="go" id="send">Enviar</button></div>
 
 </div>
 </main>
+<div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
@@ -138,7 +145,45 @@ function math(el){
 }
 
 const base64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+async function toWav(blob){
+  const ctx=new AudioContext(),sound=await ctx.decodeAudioData(await blob.arrayBuffer());ctx.close();
+  if(sound.duration>300)throw Error('El audio dura más de 5 minutos.');
+  const off=new OfflineAudioContext(1,Math.ceil(sound.duration*16000),16000),src=off.createBufferSource();
+  src.buffer=sound;src.connect(off.destination);src.start();
+  const data=(await off.startRendering()).getChannelData(0),view=new DataView(new ArrayBuffer(44+data.length*2));
+  const word=(at,t)=>[...t].forEach((c,i)=>view.setUint8(at+i,c.charCodeAt(0)));
+  word(0,'RIFF');view.setUint32(4,36+data.length*2,true);word(8,'WAVEfmt ');view.setUint32(16,16,true);
+  view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,16000,true);view.setUint32(28,32000,true);
+  view.setUint16(32,2,true);view.setUint16(34,16,true);word(36,'data');view.setUint32(40,data.length*2,true);
+  data.forEach((v,i)=>view.setInt16(44+i*2,Math.max(-1,Math.min(1,v))*32767,true));
+  return{inlineData:{mimeType:'audio/wav',data:await base64(new Blob([view]))}};
+}
+let recorder,clock;
+$('voice').onclick=async()=>{
+  menu(false);if(recorder||busy)return;
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];
+    let secs=0,keep=false;
+    recorder=new MediaRecorder(stream);
+    recorder.ondataavailable=e=>parts.push(e.data);
+    recorder.onstop=async()=>{
+      clearInterval(clock);stream.getTracks().forEach(t=>t.stop());recorder=null;$('rec').hidden=true;
+      if(!keep)return;
+      $('status').textContent='Preparando audio…';
+      try{att={part:await toWav(new Blob(parts)),name:'Mensaje de voz'};send()}
+      catch(e){$('status').textContent='No pude procesar el audio.'}
+    };
+    const end=ok=>{keep=ok;if(recorder?.state==='recording')recorder.stop()};
+    $('stop').onclick=()=>end(true);$('cancel').onclick=()=>end(false);
+    recorder.start();$('rec').hidden=false;$('time').textContent='Grabando 0:00';
+    clock=setInterval(()=>{
+      secs++;$('time').textContent=`Grabando ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;
+      if(secs>=300)end(true);
+    },1000);
+  }catch(e){recorder=null;$('status').textContent='No pude usar el micrófono. Dale permiso a la página en tu navegador.'}
+};
 async function toPart(f){
+  if(f.type.startsWith('audio/'))return toWav(f);
   if(f.type.startsWith('image/')){
     const img=await createImageBitmap(f),k=Math.min(1,1600/Math.max(img.width,img.height));
     const c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;
@@ -230,7 +275,7 @@ function typer(el){
 async function send(){
   const typed=$('q').value.trim();
   if((!typed&&!att)||busy)return;
-  const q=typed||'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)';
+  const q=typed||(att.part.inlineData?.mimeType==='audio/wav'?'(Te envié un audio. Si es un mensaje mío hablándote, responde a lo que digo como si lo hubiera escrito, sin transcribirlo. Si es otra grabación, haz lo que venga al caso según la conversación.)':'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)');
   if(!key){showKey(true);$('key').focus();return}
   busy=true;$('send').disabled=true;$('q').value='';
   say([typed,att&&'Adjunto: '+att.name].filter(Boolean).join('\n'),'u');
@@ -272,6 +317,56 @@ async function send(){
   finally{busy=false;$('send').disabled=false}
 }
 $('send').onclick=send;
+
+let call=0,ear,awake;
+const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+const phase=t=>$('state').textContent=t;
+function listen(id){
+  if(id!==call)return;
+  let got=false,fatal='';
+  phase('Te escucho…');$('skip').hidden=true;
+  ear=new Recognition();ear.lang='es-MX';
+  ear.onresult=e=>{got=true;answer(id,e.results[0][0].transcript)};
+  ear.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed')fatal='Dale permiso de micrófono a la página.';
+    else if(e.error==='network'||e.error==='audio-capture')fatal='No pude usar el reconocimiento de voz.';
+  };
+  ear.onend=()=>{if(id!==call||got)return;if(fatal)phase(fatal);else setTimeout(()=>listen(id),300)};
+  ear.start();
+}
+async function answer(id,q){
+  $('heard').textContent=q;phase('Pensando…');say(q,'u');const out=say('…');
+  const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo.';
+  const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
+  contents.push({role:'user',parts:[{text:q}]});
+  let text;
+  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q},{role:'model',text});out.textContent=text}
+  catch(e){text='No pude responder: '+e.message;out.textContent=text}
+  if(id!==call)return;
+  phase('Hablando…');$('skip').hidden=false;
+  const pieces=text.replace(/[*#`$_]/g,'').match(/[^.!?\n]+[.!?]*/g)||[text];
+  let turn=true;
+  const next=()=>{if(turn&&id===call){turn=false;listen(id)}};
+  $('skip').onclick=()=>{speechSynthesis.cancel();next()};
+  pieces.forEach((piece,i)=>{
+    const u=new SpeechSynthesisUtterance(piece);u.lang='es-MX';
+    if(i===pieces.length-1)u.onend=u.onerror=()=>setTimeout(next,300);
+    speechSynthesis.speak(u);
+  });
+}
+function hang(){
+  call++;ear?.abort();speechSynthesis?.cancel();awake?.release();awake=null;$('call').hidden=true;
+}
+$('phone').onclick=async()=>{
+  menu(false);
+  if(!key){showKey(true);return}
+  if(!Recognition||!window.speechSynthesis){$('status').textContent='Este navegador no permite llamadas. Prueba en Chrome.';return}
+  if(busy||recorder)return;
+  speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
+  $('call').hidden=false;$('heard').textContent='';listen(++call);
+  try{awake=await navigator.wakeLock?.request('screen')}catch(e){}
+};
+$('hang').onclick=hang;
 $('q').onkeydown=e=>{if(e.key==='Enter')send()};
 </script>
 </body>
