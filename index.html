@@ -329,6 +329,9 @@ async function search(q){
 }
 async function ask(system,contents,slow,coding,onText){
   let error;const start=Date.now();
+  const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const now=new Date().toLocaleString('es-MX',{dateStyle:'full',timeStyle:'short'});
+  system+=`\nFecha y hora actual del dispositivo del usuario: ${now} (zona horaria ${zone}). Úsala cuando pregunte la hora o la fecha, o la necesites para calcular; no la menciones si no viene al caso.`;
   const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
   if(coding)models.reverse();
   for(const m of models){
