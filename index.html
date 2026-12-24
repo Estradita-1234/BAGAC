@@ -161,7 +161,7 @@ function saveHistory(){
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){$('status').textContent='No se pudo guardar el historial; quizá el almacenamiento está lleno.'}
   drawHistory();
 }
-const GRAPH_RULE=' GRÁFICAS: la aplicación dibuja gráficas y figuras interactivas. Responde con una frase breve y un bloque que empiece con ```grafica y termine con ```, con solo JSON válido (sin comentarios). Hay dos tipos. 1) FUNCIONES: {"dim":2,"variables":["t"],"ejes":["t","h"],"funciones":["h0 - g*t^2/2"],"parametros":{"h0":{"valor":150,"min":0,"max":500},"g":{"valor":9.8,"min":1,"max":20}},"rango":{"x":[0,6],"y":[0,160]}}. Para superficies usa "dim":3 y dos variables. Sintaxis de math.js, sin signo igual. Cada dato del problema del usuario (altura, velocidad, masa, coeficientes, etc.) debe ser un parámetro que aparezca en la función, con su valor; nunca escribas esos números fijos ni pongas parámetros que no se usen. 2) FIGURAS, para formas, objetos, animales, dibujos o imágenes (nunca uses funciones para esto): {"dim":3,"parametros":{"r":{"valor":1,"min":0.5,"max":3}},"figuras":[{"tipo":"esfera","centro":[0,0,0],"radio":"r","color":"#c98a4b"},{"tipo":"esfera","centro":[0,0,2],"radios":[1,0.8,0.6],"color":"#c98a4b"},{"tipo":"cilindro","de":[0,0,0],"a":[0,0,-2],"radio":0.3,"color":"#c98a4b"},{"tipo":"cono","de":[0,0,2],"a":[0,0,3],"radio":0.4,"color":"#8b5a2b"},{"tipo":"caja","centro":[0,0,0],"tam":[1,1,1],"color":"#36b6ff"},{"tipo":"rubik","centro":[0,0,0],"tam":3}]}. También está el tipo tubo, una forma suave y orgánica que sigue puntos [x,y,z,radio] con radio variable: {"tipo":"tubo","color":"#f2f2f2","puntos":[[-2,0,2,0.3],[-1.6,0,2,0.9],[0,0,1.9,1],[1.6,0,2.1,0.85],[2,0,2.2,0.3]],"manchas":[{"centro":[0,-0.9,2.2],"radio":0.8,"color":"#1c1c1c"}]}. manchas pinta zonas irregulares sobre tubo o esfera (pelaje, manchas de vaca, rayas). PARECIDO, lo más importante: antes de escribir, fíjate en proporciones, postura, hacia dónde mira y colores reales de cada parte. Para animales y personas usa tubo para tronco, cuello, cabeza, hocico, patas y cola (nunca cajas), con radios que se afinen; agrega ojos, fosas, orejas, cuernos, pezuñas y todo rasgo distintivo; usa entre 20 y 60 figuras. Un animal mide de largo en el eje x, con la cabeza hacia x negativa. El negro escríbelo como #1c1c1c. Un cubo mezclado o desordenado es {"tipo":"rubik","tam":3,"mezclado":true}. No pongas parametros en figuras salvo que el usuario los pida. Herramientas extra: {"tipo":"agujero_negro","radio":1} dibuja completo el agujero negro con horizonte, halo de lente gravitacional, disco de acreción y estrellas (úsalo siempre que pidan un agujero negro); {"tipo":"anillo","centro":[0,0,0],"interior":1.5,"exterior":2.5,"color":"#e8c98a","color2":"#7a5a30","inclinacion":15} para anillos planetarios, discos u órbitas; {"tipo":"estrellas","radio":8,"cantidad":100} para fondo espacial; "brillo":true en una esfera la hace de color puro sin sombras (soles, luces). Más herramientas para dar detalle: {"tipo":"toro","centro":[0,0,0],"radio":1,"grosor":0.25,"color":"#222222"} para llantas, aros y donas (yace horizontal); {"tipo":"extrusion","puntos":[[x,z],...],"grosor":0.3,"color":"#cc2233"} da volumen a un contorno visto de frente (alas, aletas, carrocerías, letras, corazones, techos). Cualquier figura admite "rotar":[gx,gy,gz] en grados, "espejo":"y" para duplicar simétricamente (ojos, orejas, patas, ruedas: define solo un lado) y "repetir":{"veces":8,"giro":45,"paso":[0,0,0]} para pétalos, rayos, ventanas o dientes. Usa estas herramientas y agrega detalles pequeños con color propio. ANIMALES: usa siempre primero {"tipo":"animal","especie":"vaca","color":"#f2f2f2","color2":"#1c1c1c","patron":"manchas"}, que ya trae anatomía completa (cuerpo, cuello, cabeza, ojos, orejas, patas, pezuñas y cola); no la construyas a mano. Especies: vaca, caballo, perro, gato, leon, cerdo, oveja, conejo, elefante, jirafa, oso. Si el animal no está, elige el más parecido (tigre: gato con "patron":"rayas" y "tamano":1.6; lobo o zorro: perro; cebra: caballo blanco con rayas). Ajusta según la foto: color (principal), color2 (manchas o rayas), patron (manchas, rayas o liso), largo, grosor, patas, cuello y tamano (1 es normal), cuernos, ubre y melena (true o false). Puedes añadir figuras aparte para accesorios como collar o arete. PERSONAS: usa siempre {"tipo":"persona",...}, que ya trae anatomía; nunca armes una persona con figuras sueltas. Antes de escribir, examina la foto como un escáner, parte por parte: forma de la cara, peinado y color, cejas, nariz, labios, expresión, vello facial, lentes, cada prenda, su cuello, botones, cierre, estampado, logotipo y cada accesorio. Luego llena TODOS los campos que apliquen, con los colores reales (#rrggbb): piel, cabello, ojos; cara (ovalada, redonda, cuadrada o alargada); complexion (delgado, medio o robusto); peinado (rapado, degradado, corto, flequillo, medio para pelo despeinado o tipo hongo que tapa las orejas, cortina, lado, atras, copete, rizado, afro, largo, cola, chongo o calvo; fíjate en el largo y hacia dónde cae); cejas (delgadas, medias o gruesas); nariz (delgada, media o ancha); labios_grosor (delgados, medios o gruesos); sonrisa (false, true o "dientes"); barba (completa, sombra, candado, bigote o false); lentes (color o false), armazon (redondo o cuadrado), armazon_grosor (delgado, medio o grueso); prenda (playera, polo, camisa, saco, sudadera, sueter o vestido), playera (color principal de la prenda), playera2 (segundo color, o camisa bajo el saco), cuello_color, botones, estampado (liso, horizontal, vertical o cuadros), bolsillo, cierre, logo (color), corbata, manga (corta o larga); gorra, aretes, collar, reloj, audifonos (color o false); pantalon, zapatos, short; cuerpo ("busto" para selfie o medio cuerpo, "completo" si se ven las piernas); brazo_izq y brazo_der (abajo, arriba, saludo, cabeza, frente o cintura; izq es el lado izquierdo de la imagen). Si la foto es en blanco y negro, usa colores naturales y respeta los tonos claros y oscuros de la ropa. Para algo que no esté en los campos añade figuras: cara al frente en y=-0.9, cabeza de radio 1 centrada en [0,0,0], pecho al frente en y=-0.8 y z=-2.2. Responde solo con una frase corta y el bloque; nunca escribas apartados como Datos, Operaciones, Comprobación o Conclusión para una figura. Al modelar, identifica el objeto y sus componentes, construye primero la silueta y los volúmenes principales con sus proporciones, añade después los detalles que lo distinguen y comprueba que se reconozca de frente, de lado y desde arriba. En modelos científicos di en una frase que es una representación visual aproximada. Los planetas son esferas con manchas; las moléculas, esferas unidas por cilindros delgados. El eje z apunta hacia arriba y el frente es y negativo. En "dim":2 usa puntos [x,y] y los tipos circulo (centro, radio, relleno), linea (puntos) y poligono (puntos, color). Los números pueden ser expresiones entre comillas con los parámetros. Los colores son #rrggbb. Un cubo Rubik es el tipo rubik; un círculo es circulo en dim 2. Un animal u objeto se arma con muchas partes bien proporcionadas (cabeza, cuerpo, orejas, ojos, hocico, patas, cola). Si el usuario envía una imagen y pide graficarla, constrúyela en 3D con sus partes (usa 2D solo si lo pide). En animales con manchas, pon de color base del tronco el claro y pinta las zonas oscuras con manchas amplias, como se ven en la foto. PLANTILLAS (úsalas siempre antes que figuras sueltas; admiten color, color2, centro y tamano): {"tipo":"mueble","clase":"silla|mesa|cama|sofa"}, {"tipo":"vehiculo","clase":"sedan|coupe|deportivo|hatchback|suv|camioneta|moto|bicicleta|camion|autobus","color":"#...","color2":"#... (molduras)","rines":"#...","faros":"redondos|alargados","parrilla":"doble|simple","aleron":false}. Elige cada campo mirando la foto (ejemplo: un BMW lleva "parrilla":"doble" y "faros":"redondos"). Otro ejemplo: {"tipo":"vehiculo","clase":"suv"}, {"tipo":"arbol","clase":"roble|pino"}, {"tipo":"casa"}, {"tipo":"flor"}, {"tipo":"revolucion","perfil":[[radio,altura],...]} para vasos, jarrones, botellas, copas y lámparas. Persona sentada en silla: persona con "cuerpo":"completo","pose":"sentado" (ya incluye la silla; "silla" es su color). Perros pug o bulldog: animal perro con "raza":"pug", color claro y color2 oscuro para la cara. COLOR, obligatorio: en cada figura y plantilla escribe todos los campos de color como #rrggbb, nunca los omitas; indica el color real del objeto, descontando la luz o el filtro de la foto (un auto blanco de noche sigue siendo blanco). En autos escribe siempre color, faros y parrilla. Respeta los colores de la foto, también en el agujero negro (campo color). No escribas código en otro lenguaje ni dibujes con texto.';
+const GRAPH_RULE=' GRÁFICAS: la aplicación dibuja gráficas y figuras interactivas. Responde con una frase breve y un bloque que empiece con ```grafica y termine con ```, con solo JSON válido (sin comentarios). Hay dos tipos. 1) FUNCIONES: {"dim":2,"variables":["t"],"ejes":["t","h"],"funciones":["h0 - g*t^2/2"],"parametros":{"h0":{"valor":150,"min":0,"max":500},"g":{"valor":9.8,"min":1,"max":20}},"rango":{"x":[0,6],"y":[0,160]}}. Para superficies usa "dim":3 y dos variables. Sintaxis de math.js, sin signo igual. Cada dato del problema del usuario (altura, velocidad, masa, coeficientes, etc.) debe ser un parámetro que aparezca en la función, con su valor; nunca escribas esos números fijos ni pongas parámetros que no se usen. 2) FIGURAS, para formas, objetos, animales, dibujos o imágenes (nunca uses funciones para esto): {"dim":3,"parametros":{"r":{"valor":1,"min":0.5,"max":3}},"figuras":[{"tipo":"esfera","centro":[0,0,0],"radio":"r","color":"#c98a4b"},{"tipo":"esfera","centro":[0,0,2],"radios":[1,0.8,0.6],"color":"#c98a4b"},{"tipo":"cilindro","de":[0,0,0],"a":[0,0,-2],"radio":0.3,"color":"#c98a4b"},{"tipo":"cono","de":[0,0,2],"a":[0,0,3],"radio":0.4,"color":"#8b5a2b"},{"tipo":"caja","centro":[0,0,0],"tam":[1,1,1],"color":"#36b6ff"},{"tipo":"rubik","centro":[0,0,0],"tam":3}]}. También está el tipo tubo, una forma suave y orgánica que sigue puntos [x,y,z,radio] con radio variable: {"tipo":"tubo","color":"#f2f2f2","puntos":[[-2,0,2,0.3],[-1.6,0,2,0.9],[0,0,1.9,1],[1.6,0,2.1,0.85],[2,0,2.2,0.3]],"manchas":[{"centro":[0,-0.9,2.2],"radio":0.8,"color":"#1c1c1c"}]}. manchas pinta zonas irregulares sobre tubo o esfera (pelaje, manchas de vaca, rayas). PARECIDO, lo más importante: antes de escribir, fíjate en proporciones, postura, hacia dónde mira y colores reales de cada parte. Para animales y personas usa tubo para tronco, cuello, cabeza, hocico, patas y cola (nunca cajas), con radios que se afinen; agrega ojos, fosas, orejas, cuernos, pezuñas y todo rasgo distintivo; usa entre 20 y 60 figuras. Un animal mide de largo en el eje x, con la cabeza hacia x negativa. El negro escríbelo como #1c1c1c. Un cubo mezclado o desordenado es {"tipo":"rubik","tam":3,"mezclado":true}. No pongas parametros en figuras salvo que el usuario los pida. Herramientas extra: {"tipo":"agujero_negro","radio":1} dibuja completo el agujero negro con horizonte, halo de lente gravitacional, disco de acreción y estrellas (úsalo siempre que pidan un agujero negro); {"tipo":"anillo","centro":[0,0,0],"interior":1.5,"exterior":2.5,"color":"#e8c98a","color2":"#7a5a30","inclinacion":15} para anillos planetarios, discos u órbitas; {"tipo":"estrellas","radio":8,"cantidad":100} para fondo espacial; "brillo":true en una esfera la hace de color puro sin sombras (soles, luces). Más herramientas para dar detalle: {"tipo":"toro","centro":[0,0,0],"radio":1,"grosor":0.25,"color":"#222222"} para llantas, aros y donas (yace horizontal); {"tipo":"extrusion","puntos":[[x,z],...],"grosor":0.3,"color":"#cc2233"} da volumen a un contorno visto de frente (alas, aletas, carrocerías, letras, corazones, techos). Cualquier figura admite "rotar":[gx,gy,gz] en grados, "espejo":"y" para duplicar simétricamente (ojos, orejas, patas, ruedas: define solo un lado) y "repetir":{"veces":8,"giro":45,"paso":[0,0,0]} para pétalos, rayos, ventanas o dientes. Usa estas herramientas y agrega detalles pequeños con color propio. ANIMALES: usa siempre primero {"tipo":"animal","especie":"vaca","color":"#f2f2f2","color2":"#1c1c1c","patron":"manchas"}, que ya trae anatomía completa (cuerpo, cuello, cabeza, ojos, orejas, patas, pezuñas y cola); no la construyas a mano. Especies: vaca, caballo, perro, gato, leon, cerdo, oveja, conejo, elefante, jirafa, oso. Si el animal no está, elige el más parecido (tigre: gato con "patron":"rayas" y "tamano":1.6; lobo o zorro: perro; cebra: caballo blanco con rayas). Ajusta según la foto: color (principal), color2 (manchas o rayas), patron (manchas, rayas o liso), largo, grosor, patas, cuello y tamano (1 es normal), cuernos, ubre y melena (true o false). Puedes añadir figuras aparte para accesorios como collar o arete. PERSONAS: usa siempre {"tipo":"persona",...}, que ya trae anatomía; nunca armes una persona con figuras sueltas. Antes de escribir, examina la foto como un escáner, parte por parte: forma de la cara, peinado y color, cejas, nariz, labios, expresión, vello facial, lentes, cada prenda, su cuello, botones, cierre, estampado, logotipo y cada accesorio. Luego llena TODOS los campos que apliquen, con los colores reales (#rrggbb): piel, cabello, ojos; cara (ovalada, redonda, cuadrada o alargada); complexion (delgado, medio o robusto); peinado (rapado, degradado, corto, flequillo, medio para pelo despeinado o tipo hongo que tapa las orejas, cortina, lado, atras, copete, rizado, afro, largo, cola, chongo o calvo; fíjate en el largo y hacia dónde cae); cejas (delgadas, medias o gruesas); nariz (delgada, media o ancha); labios_grosor (delgados, medios o gruesos); sonrisa (false, true o "dientes"); barba (completa, sombra, candado, bigote o false); lentes (color o false), armazon (redondo o cuadrado), armazon_grosor (delgado, medio o grueso); prenda (playera, polo, camisa, saco, sudadera, sueter, toga o vestido), playera (color principal de la prenda), playera2 (segundo color, o camisa bajo el saco), cuello_color, botones, estampado (liso, horizontal, vertical o cuadros), bolsillo, cierre, logo (color), corbata, manga (corta o larga); gorra, aretes, collar, reloj, audifonos (color o false); pantalon, zapatos, short; cuerpo ("busto" para selfie o medio cuerpo, "completo" si se ven las piernas); brazo_izq y brazo_der (abajo, arriba, saludo, cabeza, frente o cintura; izq es el lado izquierdo de la imagen). Si la foto es en blanco y negro, usa colores naturales y respeta los tonos claros y oscuros de la ropa. Para algo que no esté en los campos añade figuras: cara al frente en y=-0.9, cabeza de radio 1 centrada en [0,0,0], pecho al frente en y=-0.8 y z=-2.2. Responde solo con una frase corta y el bloque; nunca escribas apartados como Datos, Operaciones, Comprobación o Conclusión para una figura. Al modelar, identifica el objeto y sus componentes, construye primero la silueta y los volúmenes principales con sus proporciones, añade después los detalles que lo distinguen y comprueba que se reconozca de frente, de lado y desde arriba. En modelos científicos di en una frase que es una representación visual aproximada. Los planetas son esferas con manchas; las moléculas, esferas unidas por cilindros delgados. El eje z apunta hacia arriba y el frente es y negativo. En "dim":2 usa puntos [x,y] y los tipos circulo (centro, radio, relleno), linea (puntos) y poligono (puntos, color). Los números pueden ser expresiones entre comillas con los parámetros. Los colores son #rrggbb. Un cubo Rubik es el tipo rubik; un círculo es circulo en dim 2. Un animal u objeto se arma con muchas partes bien proporcionadas (cabeza, cuerpo, orejas, ojos, hocico, patas, cola). Si el usuario envía una imagen y pide graficarla, constrúyela en 3D con sus partes (usa 2D solo si lo pide). En animales con manchas, pon de color base del tronco el claro y pinta las zonas oscuras con manchas amplias, como se ven en la foto. PLANTILLAS (úsalas siempre antes que figuras sueltas; admiten color, color2, centro y tamano): {"tipo":"mueble","clase":"silla|mesa|cama|sofa"}, {"tipo":"vehiculo","clase":"sedan|coupe|deportivo|hatchback|suv|camioneta|moto|bicicleta|camion|autobus","color":"#...","color2":"#... (molduras)","rines":"#...","faros":"redondos|alargados","parrilla":"doble|simple","aleron":false}. Elige cada campo mirando la foto (ejemplo: un BMW lleva "parrilla":"doble" y "faros":"redondos"). Otro ejemplo: {"tipo":"vehiculo","clase":"suv"}, {"tipo":"arbol","clase":"roble|pino"}, {"tipo":"casa"}, {"tipo":"flor"}, {"tipo":"revolucion","perfil":[[radio,altura],...]} para vasos, jarrones, botellas, copas y lámparas. Persona sentada en silla: persona con "cuerpo":"completo","pose":"sentado" (ya incluye la silla; "silla" es su color). Perros pug o bulldog: animal perro con "raza":"pug", color claro y color2 oscuro para la cara. LOGOS: si el usuario envió la imagen de un logo, ícono, emblema o dibujo plano, usa solo {"dim":3,"figuras":[{"tipo":"logo","grosor":0.5}]}: la aplicación lo calca de la imagen con su forma y colores exactos; no lo construyas a mano. Sin imagen, arma el logo con extrusion (contornos con muchos puntos), toro y cilindro, de frente. ESQUELETO humano o huesos completos: usa {"tipo":"esqueleto"}. ESTATUAS y bustos de piedra o metal: persona con "estatua":"#color del material", barba "rizada" o "larga" si la tiene, y "prenda":"toga" en figuras clásicas; no añadas figuras sueltas encima. COLOR, obligatorio: en cada figura y plantilla escribe todos los campos de color como #rrggbb, nunca los omitas; indica el color real del objeto, descontando la luz o el filtro de la foto (un auto blanco de noche sigue siendo blanco). En autos escribe siempre color, faros y parrilla. Respeta los colores de la foto, también en el agujero negro (campo color). No escribas código en otro lenguaje ni dibujes con texto.';
 function drawTitle(){
   const item=conversations.find(x=>x.id===currentConversationId);
   $('toptitle').textContent=item&&(item.renamed||item.messages.length)?item.title:'';
@@ -294,6 +294,7 @@ function animalParts(f){
 }
 
 function personParts(f){
+  if(f.estatua){const m=colorHex(f.estatua,'#dcd8cf');f={...f,piel:m,cabello:colorHex(f.cabello,'#c9c4b8'),ojos:'#b9b4a8',labios:m,playera:colorHex(f.playera,m),playera2:m,lentes:false}}
   const hex=colorHex,is=(v,x)=>String(v||'').toLowerCase()===x;
   const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
   const skin=hex(f.piel,'#d9a47e'),shadow=mix(skin,'#3a1c10',.28),eyes=hex(f.ojos,'#3b2416'),shirt=hex(f.playera,'#3f6fb5'),shirt2=hex(f.playera2,'#f1ede4'),pants=hex(f.pantalon,'#34425c'),shoes=hex(f.zapatos,'#e8e8e8');
@@ -305,20 +306,24 @@ function personParts(f){
   const style=String(f.peinado||'corto').toLowerCase(),beard=String(f.barba===true?'completa':f.barba||'').toLowerCase(),patches=[];
   if(beard==='completa'||beard==='sombra'){const c=beard==='sombra'?mix(skin,hair,.45):hair;
     for(const [x,y,z,r] of [[0,-.82,-.92,.3],[-.35,-.74,-.78,.3],[.35,-.74,-.78,.3],[-.62,-.55,-.62,.3],[.62,-.55,-.62,.3],[-.8,-.3,-.42,.27],[.8,-.3,-.42,.27],[0,-.9,-.43,.17],[-.2,-.88,-.45,.14],[.2,-.88,-.45,.14]])patches.push({centro:[x*w,y,z],radio:r,color:c})}
-  tube([[0,0,chin,.18],[0,-.07,-.96,.46*jaw],[0,-.02,-.58,.73*jaw],[0,0,-.05,.89*w],[0,0,.48,.9*w],[0,0,.9,.66],[0,0,1.1,.12]],skin,{manchas:patches,lados:72,pasos:22});
+  const nw=is(f.nariz,'ancha')?1.45:is(f.nariz,'delgada')?.75:1,surf=headSurface(w,jaw,chin,nw);
+  {const NZ=64,NA=80,at=(i,j)=>surf(-1.15+2.29*i/NZ,j/NA*2*Math.PI);
+    for(let i=0;i<NZ;i++)for(let j=0;j<NA;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)],m=[0,1,2].map(k=>(q[0][k]+q[2][k])/2);
+      const hit=patches.find(p=>Math.hypot(...m.map((v,k)=>v-p.centro[k]))*(1+.12*Math.sin(23*m[0]+9*m[2])*Math.sin(19*m[2]))<p.radio);
+      out.push({tipo:'poligono',color:hit?hit.color:skin,puntos:q})}}
+  if(['completa','rizada','larga'].includes(beard)&&(f.estatua||beard!=='completa'))for(let i=0;i<260;i++){const z=-1.14+rnd()*.66,t=(rnd()*2-1)*1.45,p=surf(z,t);if(z>-.68&&Math.abs(p[0])<.34)continue;
+    ball([p[0]*1.02,p[1]-.025,p[2]-(beard==='larga'?rnd()*.45:0)],.055+rnd()*.05,mix(hair,'#000000',rnd()*.14),{baja:true})}
   tube([[0,.08,-.7,.4],[0,.11,-1.7,.46]],mix(skin,shadow,.35));
   ball([.89*w,.06,-.05],[.09,.16,.25],skin,{espejo:'x'});ball([.945*w,.02,-.06],[.04,.08,.13],shadow,{espejo:'x',baja:true});
   // ojos con párpados y cejas
   const gap=.33*w;
-  ball([gap,-.855,.07],[.135,.05,.062],'#eee6e0',{espejo:'x',baja:true});ball([gap,-.9,.068],.056,eyes,{espejo:'x',baja:true});ball([gap,-.95,.068],.026,'#0b0806',{espejo:'x',baja:true});ball([gap-.018,-.977,.085],.01,'#ffffff',{espejo:'x',baja:true,brillo:true});
+  ball([gap,-.855,.07],[.135,.05,.062],f.estatua?skin:'#eee6e0',{espejo:'x',baja:true});ball([gap,-.9,.068],.056,eyes,{espejo:'x',baja:true});ball([gap,-.95,.068],.026,f.estatua?mix(skin,'#000000',.3):'#0b0806',{espejo:'x',baja:true});if(!f.estatua)ball([gap-.018,-.977,.085],.01,'#ffffff',{espejo:'x',baja:true,brillo:true});
   tube([[gap-.15,-.87,.08,.014],[gap,-.95,.15,.028],[gap+.15,-.86,.09,.014]],mix(skin,'#000000',.55),{espejo:'x'});
   tube([[gap-.13,-.87,.03,.012],[gap,-.92,-.005,.018],[gap+.13,-.86,.035,.01]],shadow,{espejo:'x'});
   const brow=is(f.cejas,'gruesas')?.052:is(f.cejas,'delgadas')?.022:.036;
   tube([[.13,-.94,.27,brow*.8],[gap,-.955,.34,brow],[gap+.23,-.82,.28,brow*.35]],hair,{espejo:'x'});
-  // nariz y boca
-  const nose=is(f.nariz,'ancha')?1.45:is(f.nariz,'delgada')?.75:1;
-  tube([[0,-.89,.17,.035],[0,-.98,-.08,.055],[0,-1.045,-.24,.085],[0,-.91,-.31,.04]],mix(skin,shadow,.12));
-  ball([.085*nose,-.955,-.265],[.065*nose,.065,.055],mix(skin,shadow,.18),{espejo:'x'});
+  // fosas nasales
+  ball([.075*nw,-1.005,-.285],[.04*nw,.03,.022],mix(skin,'#2a120c',.55),{espejo:'x',baja:true});
   const lip=hex(f.labios,mix(skin,'#b0353c',.45)),full=is(f.labios_grosor,'gruesos')?1.4:is(f.labios_grosor,'delgados')?.65:1,grin=is(f.sonrisa,'dientes'),lift=f.sonrisa===false?0:grin?.1:.06,drop=grin?.09:0;
   if(grin){ball([0,-.855,-.56],[.21,.05,.075],'#f6f3ee');}
   tube([[-.27,-.82,-.55+lift,.012],[-.12,-.9,-.51,.033*full],[0,-.9,-.525,.025*full],[.12,-.9,-.51,.033*full],[.27,-.82,-.55+lift,.012]],lip);
@@ -362,7 +367,7 @@ function personParts(f){
   const front=z=>{const i=Math.max(1,prof.findIndex(q=>q[0]<=z)),[z0,r0]=prof[i-1],[z1,r1]=prof[i]||prof.at(-1);return .08-(r0+(r1-r0)*(z-z0)/(z1-z0||1))*.56-.05};
   const cloth=f.estampado&&f.estampado!=='liso'?{rayas:f.estampado,color2:shirt2}:{};
   tube(prof.map(([z,r])=>[0,.08,z,r]),shirt,{achatar:.56,...cloth});
-  const line=(pts,r,color,extra={})=>tube(pts.map(([x,z])=>[x,front(z),z,r]),color,extra),collar=hex(f.cuello_color,mix(shirt,'#000000',.12));
+  const line=(pts,r,color,extra={})=>tube(pts.map(([x,z])=>[x,front(z),Math.max(z,-3.85),r]),color,extra),collar=hex(f.cuello_color,mix(shirt,'#000000',.12));
   const buttons=(z0,n,color)=>{for(let i=0;i<n;i++)ball([0,front(z0-i*.36)-.05,z0-i*.36],[.055,.03,.055],color,{baja:true})};
   if(kind==='polo'||kind==='camisa'){
     for(const s of [-1,1])out.push({tipo:'poligono',color:collar,puntos:[[s*.04,front(-1.62)-.07,-1.6],[s*.34,-.34,-1.4],[s*.66,front(-1.85)-.09,-1.82],[s*.34,front(-2.1)-.09,-2.06]]});
@@ -372,6 +377,11 @@ function personParts(f){
     for(const s of [-1,1])line([[s*.34,-1.45],[s*.55,-1.95],[s*.08,-2.95]],.12,mix(shirt,'#000000',.2));
     if(f.corbata){line([[0,-1.62],[0,-2.2],[0,-2.85]],.1,hex(f.corbata,'#8b1e2d'))}
     buttons(-3.15,2,hex(f.botones,'#111111'));
+  }else if(kind==='toga'){
+    const fold=mix(shirt,'#000000',.14),lite=mix(shirt,'#ffffff',.12);
+    for(let i=0;i<4;i++)line([[1.05*b-i*.04,-1.75-i*.14],[.35,-2.2-i*.3],[-.35,-2.75-i*.33],[-.95*b,-2.9-i*.36]],.09+(i%2)*.035,i%2?fold:lite);
+    for(let i=0;i<3;i++)line([[-1.15*b+i*.12,-1.8],[-.75+i*.2,-2.4-i*.2],[-.25+i*.25,-2.9-i*.25]],.08,i%2?lite:fold);
+    ball([1*b,front(-1.85)-.14,-1.85],[.3,.08,.3],fold);ball([1*b,front(-1.85)-.23,-1.85],[.12,.06,.12],lite);
   }else{
     tube(Array.from({length:15},(_,i)=>{const a=i/14*2*Math.PI;return[.47*Math.cos(a),.09+.45*Math.sin(a),-1.47,kind==='sueter'?.11:.06]}),collar);
     if(kind==='sudadera'){tube([[-.8,.3,-1.4,.14],[-.5,.75,-1.55,.34],[0,.9,-1.6,.42],[.5,.75,-1.55,.34],[.8,.3,-1.4,.14]],shirt);
@@ -385,7 +395,7 @@ function personParts(f){
   if(f.audifonos){const c=hex(f.audifonos,'#222222');ball([1.02*w,.05,-.02],[.16,.27,.36],c,{espejo:'x'});tube([[-1.05*w,.05,.2,.07],[-.8,.05,1.15,.07],[0,.05,1.42,.07],[.8,.05,1.15,.07],[1.05*w,.05,.2,.07]],c)}
   // brazos
   const poses={abajo:[[1.66,.05,-3],[1.7,-.1,-4.15]],arriba:[[2.15,0,-1.1],[2.35,0,.2]],saludo:[[2.3,-.05,-2.25],[2.4,-.3,-.75]],cabeza:[[2.45,0,-1],[1.15,0,.25]],frente:[[1.7,-.65,-2.95],[1.55,-1.9,-2.75]],cintura:[[2.15,.1,-2.85],[1.2,-.35,-3.55]]};
-  const sleeves=f.manga==='larga'||['saco','sudadera','sueter'].includes(kind);
+  const sleeves=f.manga==='larga'||['saco','sudadera','sueter','toga'].includes(kind);
   for(const side of [-1,1]){
     const name=side<0?f.brazo_izq:f.brazo_der,[elbow,hand]=(poses[name]||poses.abajo).map(q=>[q[0]*side*b,q[1],q[2]]),top=[1.18*side*b,.08,-1.96],resting=!name||name==='abajo';
     const mid=top.map((v,i)=>v+(elbow[i]-v)*.65),low=bust&&resting?[1.55*side*b,.06,-4]:null;
@@ -436,6 +446,17 @@ function gl3d(){
   }catch(e){GL3D=null}
   return GL3D;
 }
+function triangles(pts,n){
+  if(pts.length<5)return pts.slice(2).map((_,i)=>[0,i+1,i+2]);
+  const drop=[0,1,2].reduce((a,k)=>Math.abs(n[k])>Math.abs(n[a])?k:a,0),P=pts.map(p=>p.filter((_,k)=>k!==drop));
+  const cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]),sign=Math.sign(P.reduce((s,p,i)=>{const q=P[(i+1)%P.length];return s+p[0]*q[1]-q[0]*p[1]},0))||1;
+  const ids=P.map((_,i)=>i),out=[];
+  for(let guard=0;ids.length>3&&guard<2000;guard++){const i=guard%ids.length,a=ids[(i+ids.length-1)%ids.length],b=ids[i],c=ids[(i+1)%ids.length];
+    if(cr(P[a],P[b],P[c])*sign<=0||ids.some(m=>m!==a&&m!==b&&m!==c&&[[a,b],[b,c],[c,a]].every(([u,v])=>cr(P[u],P[v],P[m])*sign>=0)))continue;
+    out.push([a,b,c]);ids.splice(i,1)}
+  for(let i=1;i<ids.length-1;i++)out.push([ids[0],ids[i],ids[i+1]]);
+  return out;
+}
 // Malla con normales promediadas (bordes duros donde el ángulo es grande)
 function mesh(faces){
   const solid=faces.filter(f=>f.fill&&f.edge!=='star'&&f.edge!=='halo'&&f.pts.length>2),sum=new Map(),key=p=>p.map(v=>Math.round(v*500)).join();
@@ -445,8 +466,8 @@ function mesh(faces){
     return u});
   const data=[];
   solid.forEach((f,i)=>{const u=normals[i];if(!u)return;const col=[1,3,5].map(j=>parseInt(f.color.slice(j,j+2),16)/255),unlit=f.edge==='unlit'?1:0;
-    const vert=p=>{const s=sum.get(key(p)),l=Math.hypot(...s)||1,dot=(s[0]*u[0]+s[1]*u[1]+s[2]*u[2])/l;data.push(...p,...(Math.abs(dot)>.6?s.map(v=>v/l*Math.sign(dot)):u),...col,unlit)};
-    for(let j=1;j<f.pts.length-1;j++){vert(f.pts[0]);vert(f.pts[j]);vert(f.pts[j+1])}});
+    const vert=p=>{const s=sum.get(key(p)),l=Math.hypot(...s)||1,dot=(s[0]*u[0]+s[1]*u[1]+s[2]*u[2])/l;data.push(...p,...(Math.abs(dot)>.76?s.map(v=>v/l*Math.sign(dot)):u),...col,unlit)};
+    for(const t of triangles(f.pts,u))for(const n of t)vert(f.pts[n]);});
   return new Float32Array(data);
 }
 
@@ -557,9 +578,103 @@ function objectParts(f){
     if(q.tam)r.tam=q.tam.map(v=>v*k);if(q.radios)r.radios=q.radios.map(v=>v*k);for(const key of ['radio','grosor'])if(q[key])r[key]=q[key]*k;return r});
 }
 
+// ---- Cabeza esculpida: mandíbula, pómulos, cuencas y nariz en una sola superficie ----
+function headSurface(w,jaw,chin,nose){
+  const S=[[-1.15,.14,.74,.2],[-1.07,.36,.87,.36],[-.9,.57,.9,.52],[-.65,.71,.885,.68],[-.4,.79,.88,.82],[-.1,.85,.87,.93],[.15,.87,.87,.99],[.4,.9,.91,1],[.66,.86,.86,.97],[.9,.69,.69,.83],[1.06,.42,.44,.55],[1.14,.02,.02,.05]];
+  const g=(x,z,x0,z0,sx,sz)=>Math.exp(-(((x-x0)/sx)**2)-(((z-z0)/sz)**2));
+  return (z0,t)=>{
+    let i=1;while(i<S.length-1&&S[i][0]<z0)i++;
+    const p=S[Math.max(0,i-2)],a=S[i-1],b=S[i],q=S[Math.min(S.length-1,i+1)],u=Math.min(1,Math.max(0,(z0-a[0])/(b[0]-a[0])));
+    const [,W,F,B]=[0,1,2,3].map(k=>.5*(2*a[k]+(b[k]-p[k])*u+(2*p[k]-5*a[k]+4*b[k]-q[k])*u*u+(3*a[k]-p[k]-3*b[k]+q[k])*u*u*u));
+    const s=Math.sin(t),c=Math.cos(t),pw=(v,e)=>Math.sign(v)*Math.abs(v)**e,low=Math.min(1,Math.max(0,(-z0-.3)/.5));
+    const x=pw(s,.92)*W*w*(1+(jaw-1)*low),z=z0<-.4?-.4+(z0+.4)*(-chin-.4)/.73:z0;
+    let y=-pw(c,c>0?.78:1)*(c>0?F:B);
+    if(c>0){
+      const ridge=z0<.24&&z0>-.24?(.24-z0)/.48:0,under=z0<=-.24?Math.exp(-(((z0+.24)/.06)**2)):ridge;
+      y-=.2*under*Math.exp(-((x/(.07*nose+.05*ridge))**2));
+      for(const sd of [-1,1])y+=.075*g(x,z0,sd*.33,.08,.19,.13)-.045*g(x,z0,sd*.33,.33,.26,.08)-.035*g(x,z0,sd*.5,-.22,.2,.18);
+      y-=.045*g(x,z0,0,-.95,.22,.11)-.025*g(x,z0,0,-.56,.3,.16);
+    }
+    return [x,y,z];
+  };
+}
+
+// ---- Esqueleto humano ----
+function skeletonParts(f){
+  const out=[],bone=colorHex(f.color,'#e9e0c9'),dark='#1b1512',cart=colorHex(f.color2,'#c9bfa4');
+  const tube=(puntos,color=bone,extra={})=>out.push({tipo:'tubo',puntos,color,fino:true,lados:14,...extra}),ball=(centro,radios,color=bone,extra={})=>out.push({tipo:'esfera',centro,radios:Array.isArray(radios)?radios:[radios,radios,radios],color,baja:true,...extra});
+  const long=(a,b,r)=>{const m=a.map((v,i)=>(v+b[i])/2),n=t=>a.map((v,i)=>v+(b[i]-v)*t);tube([[...a,r*1.7],[...n(.12),r],[...m,r*.75],[...n(.88),r],[...b,r*1.6]])};
+  // cráneo
+  ball([0,0,7.35],[.46,.52,.46],bone,{baja:false});tube([[0,-.12,7.25,.38],[0,-.2,7,.3],[0,-.22,6.85,.22]]);
+  for(const s of [-1,1]){ball([s*.17,-.47,7.26],[.125,.075,.11],dark);out.push({tipo:'toro',centro:[s*.17,-.5,7.26],radio:.135,grosor:.028,color:bone,rotar:[90,0,0]});tube([[s*.37,-.25,7.12,.07],[s*.43,0,7.14,.05]]);tube([[s*.36,0,6.98,.06],[s*.3,-.18,6.68,.07],[s*.14,-.42,6.62,.075],[0,-.46,6.61,.08]])}
+  tube([[0,-.51,7.17,.02],[0,-.52,7.07,.06]],dark);
+  for(let i=0;i<9;i++){const x=(i-4)*.052,y=-.45+x*x*1.6;for(const z of [6.86,6.76])ball([x,y,z],[.024,.022,.042],'#fbf7e8')}
+  // columna
+  for(let i=0;i<24;i++){const t=i/23,z=6.65-t*2.55,y=.18+.14*Math.sin(t*Math.PI*2.1-.4),r=.1+.08*t;ball([0,y,z],[r,r,.045]);ball([0,y+r+.03,z-.02],[.035,.1,.03]);ball([0,y,z-.053],[r*.8,r*.8,.015],cart);if(i>6)for(const s of [-1,1])tube([[0,y,z,.035],[s*(r+.1),y+.03,z,.025]])}
+  // costillas y esternón
+  for(let i=0;i<11;i++){const z=6-i*.13,wide=.42+.45*Math.sin((i+1.5)/13*Math.PI),floating=i>8;
+    for(const s of [-1,1]){const pts=[];for(let j=0;j<=10;j++){const u=j/10*(floating?.55:1)*Math.PI;pts.push([s*wide*Math.sin(u)*(j?1:.15),.12+.55*(-1+Math.cos(u))*.62*(wide+.2),z-.32*Math.sin(u/2)**2,.036])}tube(pts);
+      if(!floating&&i<7)tube([[...pts[10].slice(0,3),.03],[s*.07,-.55-.02*i,5.62-i*.13,.028]],cart)}}
+  tube([[0,-.5,5.85,.11],[0,-.6,5.35,.075],[0,-.66,4.9,.06],[0,-.66,4.75,.02]],bone,{achatar:.5});
+  for(const s of [-1,1]){
+    tube([[s*.06,-.46,5.95,.07],[s*.45,-.42,6.02,.055],[s*.8,-.12,6.07,.05],[s*1.02,.1,6.02,.07]]);
+    tube([[s*.95,.25,6,.09],[s*.7,.42,5.85,.14],[s*.5,.45,5.45,.09],[s*.4,.42,5.1,.03]],bone,{achatar:.4});
+    // brazo y mano
+    long([s*1.08,.08,5.88],[s*1.32,.12,4.5],.085);long([s*1.3,.08,4.4],[s*1.5,-.08,3.18],.05);long([s*1.4,.2,4.4],[s*1.34,.04,3.18],.047);
+    for(let n=0;n<8;n++)ball([s*(1.36+(n%4)*.05),-.02,3.08-Math.floor(n/4)*.08],.045);
+    for(let n=0;n<4;n++){let p=[s*(1.34+n*.075),-.03,2.95];for(const [len,r] of [[.3,.028],[.17,.025],[.13,.022],[.1,.019]]){const q=[p[0]+s*(n-1.5)*.016,p[1]-.012,p[2]-len*(n===0||n===3?.85:1)];long(p,q,r);p=q}}
+    let p=[s*1.3,-.05,3.05];for(const len of [.24,.18,.13]){const q=[p[0]-s*.11,p[1]-.07,p[2]-len];long(p,q,.028);p=q}
+    // pelvis
+    tube([[s*.1,.3,4.2,.11],[s*.55,.28,4.38,.13],[s*.82,.05,4.18,.12],[s*.72,-.2,3.9,.1],[s*.45,-.22,3.6,.09],[s*.08,-.3,3.5,.09]]);
+    out.push({tipo:'poligono',color:cart,puntos:[[s*.12,.3,4.15],[s*.55,.27,4.33],[s*.78,.06,4.14],[s*.65,-.1,3.88],[s*.3,.12,3.82]]});
+    tube([[s*.72,-.1,3.9,.1],[s*.45,.2,3.45,.09],[s*.14,-.24,3.45,.07]]);
+    // pierna y pie
+    ball([s*.5,-.02,3.7],.17);tube([[s*.5,-.02,3.7,.11],[s*.74,.02,3.55,.14]]);long([s*.74,.02,3.55],[s*.45,-.04,1.85],.105);
+    ball([s*.45,-.22,1.82],[.13,.08,.14]);long([s*.43,-.03,1.7],[s*.4,.02,.28],.09);long([s*.62,.05,1.62],[s*.54,.08,.22],.045);
+    ball([s*.45,.12,.15],[.14,.22,.12]);ball([s*.45,-.08,.19],[.15,.14,.09]);
+    for(let n=0;n<5;n++){const x=s*(.3+n*.075);long([x,-.15,.17],[x+s*(n-2)*.02,-.48,.07],.026);long([x+s*(n-2)*.02,-.5,.065],[x+s*(n-2)*.03,-.66+n*.025,.045],.02)}
+  }
+  tube([[0,.32,4.2,.19],[0,.36,3.9,.12],[0,.22,3.65,.03]]);
+  return place(out,f);
+}
+
+// ---- Logo calcado de la imagen que envió el usuario ----
+function traceImage(img,depth){
+  const W=220,H=Math.max(8,Math.min(300,Math.round(W*img.naturalHeight/img.naturalWidth))),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const g=cv.getContext('2d',{willReadFrequently:true});g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data;
+  const count=new Map();for(let i=0;i<d.length;i+=4){const k=(d[i]>>5)<<6|(d[i+1]>>5)<<3|d[i+2]>>5,e=count.get(k)||[0,0,0,0];e[0]++;e[1]+=d[i];e[2]+=d[i+1];e[3]+=d[i+2];count.set(k,e)}
+  const pal=[];for(const e of [...count.values()].sort((a,b)=>b[0]-a[0])){const c=[1,2,3].map(j=>e[j]/e[0]);if(e[0]>W*H*.006&&pal.every(p=>Math.hypot(...c.map((v,j)=>v-p[j]))>70))pal.push(c);if(pal.length===7)break}
+  const cell=Array.from({length:W*H},(_,n)=>{let best=0,bd=1e9;pal.forEach((p,k)=>{const q=(d[n*4]-p[0])**2+(d[n*4+1]-p[1])**2+(d[n*4+2]-p[2])**2;if(q<bd){bd=q;best=k}});return best});
+  // el fondo son las zonas que tocan el borde con un color abundante en él
+  const edge=[];for(let x=0;x<W;x++)edge.push(x,(H-1)*W+x);for(let y=0;y<H;y++)edge.push(y*W,y*W+W-1);
+  const freq={};for(const n of edge)freq[cell[n]]=(freq[cell[n]]||0)+1;const main=+Object.keys(freq).sort((a,b)=>freq[b]-freq[a])[0];
+  const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+  const stack=edge.slice(),bg=new Uint8Array(W*H);
+  while(stack.length){const n=stack.pop();if(bg[n])continue;bg[n]=1;const x=n%W,y=n/W|0;for(const [a,b] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]])if(a>=0&&b>=0&&a<W&&b<H&&!bg[b*W+a]&&cell[b*W+a]===cell[n])stack.push(b*W+a)}
+  // quita restos pegados a los márgenes (marcos y recortes de captura)
+  const seen=new Uint8Array(W*H);
+  for(let n=0;n<W*H;n++){if(bg[n]||seen[n])continue;const part=[n];seen[n]=1;let x0=W,x1=0,y0=H,y1=0;
+    for(let i=0;i<part.length;i++){const x=part[i]%W,y=part[i]/W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+      for(const [a,b] of [[x-1,y],[x+1,y],[x,y-1],[x,y+1]]){const m=b*W+a;if(a>=0&&b>=0&&a<W&&b<H&&!bg[m]&&!seen[m]){seen[m]=1;part.push(m)}}}
+    if(part.length<6||x1<W*.07||x0>W*.93||y1<H*.05||y0>H*.95)for(const m of part)bg[m]=1}
+  const at=(x,y)=>x<0||y<0||x>=W||y>=H||bg[y*W+x]?-1:cell[y*W+x];
+  const out=[],S=6/Math.max(W,H),X=x=>(x-W/2)*S,Z=y=>(H/2-y)*S,dp=Math.min(2,Math.max(.1,+depth||.55)),poly=(puntos,color,brillo)=>out.push({tipo:'poligono',puntos,color,brillo});
+  const used=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c<0||used[y*W+x])continue;
+    let x2=x;while(at(x2,y)===c&&!used[y*W+x2])x2++;let y2=y+1;
+    const row=()=>{for(let i=x;i<x2;i++)if(at(i,y2)!==c||used[y2*W+i])return false;return true};while(y2<H&&row())y2++;
+    for(let j=y;j<y2;j++)for(let i=x;i<x2;i++)used[j*W+i]=1;
+    for(const yy of [-dp/2,dp/2])poly([[X(x),yy,Z(y)],[X(x2),yy,Z(y)],[X(x2),yy,Z(y2)],[X(x),yy,Z(y2)]],hex(pal[c]),true)}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=at(x,y);if(c<0)continue;
+    for(const [dx,dy,a,b] of [[-1,0,[x,y],[x,y+1]],[1,0,[x+1,y],[x+1,y+1]],[0,-1,[x,y],[x+1,y]],[0,1,[x,y+1],[x+1,y+1]]])
+      if(at(x+dx,y+dy)<0)poly([[X(a[0]),-dp/2,Z(a[1])],[X(b[0]),-dp/2,Z(b[1])],[X(b[0]),dp/2,Z(b[1])],[X(a[0]),dp/2,Z(a[1])]],hex(pal[c].map(v=>v*.82)))}
+  out.push({tipo:'caja',centro:[0,dp/2+.12,0],tam:[W*S+.3,.16,H*S+.3],color:hex(pal[main])});
+  return out;
+}
+
 function figure(spec){
   const flat=spec.dim!==3,params={},box=document.createElement('div'),cv=document.createElement('canvas');box.className='graph';box.append(cv);
-  const low=spec.figuras.some(f=>f.tipo==='agujero_negro'),space=low||spec.figuras.some(f=>f.tipo==='estrellas'),person=spec.figuras.find(f=>f.tipo==='persona'),yaw0=person?(person.pose==='sentado'?.85:.3):spec.figuras.some(f=>f.tipo==='animal')?.55:spec.figuras.some(f=>f.tipo==='vehiculo')?.75:-.6,pitch0=person?.12:.45;
+  const low=spec.figuras.some(f=>f.tipo==='agujero_negro'),space=low||spec.figuras.some(f=>f.tipo==='estrellas'),person=spec.figuras.find(f=>f.tipo==='persona'),yaw0=spec.figuras.some(f=>f.tipo==='logo')?.3:spec.figuras.some(f=>f.tipo==='esqueleto')?.35:person?(person.pose==='sentado'?.85:.3):spec.figuras.some(f=>f.tipo==='animal')?.55:spec.figuras.some(f=>f.tipo==='vehiculo')?.75:-.6,pitch0=person||spec.figuras.some(f=>f.tipo==='logo'||f.tipo==='esqueleto')?.12:.45;
   let yaw=flat?0:yaw0,pitch=flat?0:low?.2:pitch0,zoom=low?1.35:spec.figuras.some(f=>f.tipo==='vehiculo')?1.3:1,panX=0,panY=0,frame=0,faces=null,view,meshData=null,meshFaces=null;
   const num=v=>{if(typeof v==='number')return v;try{const r=+window.math_.evaluate(String(v),{...params});return isFinite(r)?r:0}catch(e){return 0}};
   const used=JSON.stringify(spec.figuras);
@@ -577,6 +692,8 @@ function figure(spec){
     const parts=spec.figuras.flatMap(f=>{
       if(f.tipo==='animal')return animalParts(f);
       if(f.tipo==='persona')return personParts(f);
+      if(f.tipo==='esqueleto')return skeletonParts(f);
+      if(f.tipo==='logo')return f._parts||[];
       if(['mueble','vehiculo','arbol','casa','flor','revolucion'].includes(f.tipo))return objectParts(f);
       if(f.tipo!=='agujero_negro')return[f];
       const c=(f.centro||[0,0,0]).map(num),r=num(f.radio??1),color=f.color||'#ff7b32';
@@ -636,7 +753,7 @@ function figure(spec){
         for(let i=0;i<rings.length-1;i++)for(let j=0,size=rings[i].length;j<size;j++){const n=(j+1)%size,q=[rings[i][j],rings[i][n],rings[i+1][n],rings[i+1][j]];add(q,spot(q),true)}
         add(rings[0],spot(rings[0]),true);add(rings.at(-1),spot(rings.at(-1)),true);
       }else if(f.tipo==='circulo'){const pts=ring(c,[1,0,0],[0,0,1],R[0],R[1],60);add(f.relleno?pts:[...pts,pts[0]],color,!!f.relleno,!f.relleno)}
-      else if(f.tipo==='linea'||f.tipo==='poligono'){const pts=(f.puntos||[]).map(P);if(f.tipo==='poligono'||f.relleno)add(pts,color,true);else add(pts,color,false,true)}
+      else if(f.tipo==='linea'||f.tipo==='poligono'){const pts=(f.puntos||[]).map(P);if(f.tipo==='poligono'||f.relleno)add(pts,color,true,f.brillo?'unlit':false);else add(pts,color,false,true)}
       else if(f.tipo==='esfera'){
         const ns=f.baja?6:16,nm=f.baja?10:24,at=(i,j)=>{const a=i/ns*Math.PI-Math.PI/2,b=j/nm*2*Math.PI;return[c[0]+R[0]*Math.cos(a)*Math.cos(b),c[1]+R[1]*Math.cos(a)*Math.sin(b),c[2]+R[2]*Math.sin(a)]};
         for(let i=0;i<ns;i++)for(let j=0;j<nm;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)];if(f.corte){const [y,z]=[1,2].map(k=>q.reduce((a,p)=>a+p[k],0)/4),dy=y-c[1],lim=f.corte[dy<-.45*R[1]?0:dy>.3*R[1]?2:1];if(f.arriba?z>lim:z<lim)continue}
@@ -664,13 +781,14 @@ function figure(spec){
     }
     modify();
     const all=out.filter(f=>f.edge!=='star').flatMap(f=>f.ext||f.pts),lo=[0,1,2].map(k=>all.reduce((m,p)=>Math.min(m,p[k]),Infinity)),hi=[0,1,2].map(k=>all.reduce((m,p)=>Math.max(m,p[k]),-Infinity));
+    if(!all.length)return out;
     if(!view)view={mid:lo.map((q,k)=>(q+hi[k])/2),size:Math.max(...hi.map((q,k)=>q-lo[k]))||1,floor:lo[2]};
     return out;
   }
   function paint(){
     frame=0;const W=cv.clientWidth,H=320,d=Math.min(2,devicePixelRatio||1);if(!W)return;
     cv.width=W*d;cv.height=H*d;const g=cv.getContext('2d');g.scale(d,d);if(flat||space){g.fillStyle='#000'}else{const bg=g.createRadialGradient(W/2,H*.38,10,W/2,H*.5,W*.85);bg.addColorStop(0,'#3a4a5c');bg.addColorStop(.55,'#18222d');bg.addColorStop(1,'#080d12');g.fillStyle=bg}g.fillRect(0,0,W,H);g.lineJoin='round';
-    faces=faces||build();const k=Math.min(W,H)*(flat?.8:.55)/view.size*zoom;
+    faces=faces||build();if(!view)return;const k=Math.min(W,H)*(flat?.8:.55)/view.size*zoom;
     const project=p=>{const [a,b,c]=p.map((q,i)=>q-view.mid[i]),x=a*Math.cos(yaw)-b*Math.sin(yaw),y=a*Math.sin(yaw)+b*Math.cos(yaw);
       const depth=y*Math.cos(pitch)-c*Math.sin(pitch),far=view.size*3.5,f=flat?1:far/Math.max(far*.3,far+depth);
       return[W/2+panX+x*k*f,H/2+panY-(c*Math.cos(pitch)+y*Math.sin(pitch))*k*f,depth]};
@@ -678,7 +796,7 @@ function figure(spec){
     const seen=f=>{if(flat||!f.nor)return true;const n=turn(f.nor),o=turn([0,1,2].map(i=>f.pts.reduce((a,p)=>a+p[i],0)/f.pts.length-view.mid[i]));return -n[0]*o[0]-n[1]*(o[1]+view.size*3.5)-n[2]*o[2]>0};
     const line=(pts,color,width,close,fill)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(close)g.closePath();if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=width;g.stroke()};
     const m=view.size*.75,mid=view.mid;
-    if(!flat&&!space&&pitch>=0&&person?.cuerpo!=='busto'){
+    if(!flat&&!space&&!spec.figuras.some(f=>f.tipo==='logo')&&pitch>=0&&person?.cuerpo!=='busto'){
       const disc=(rad,fill,stroke)=>{g.beginPath();for(let i=0;i<=48;i++){const t=i/48*2*Math.PI,q=project([mid[0]+rad*Math.cos(t),mid[1]+rad*Math.sin(t),view.floor]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])}if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=1.5;g.stroke()}};
       disc(view.size*.72,'rgba(150,175,200,.13)','rgba(80,220,130,.55)');for(let i=6;i>0;i--)disc(view.size*(.2+i*.055),'rgba(0,0,0,.09)')}
     for(let i=0;i<=12&&(flat||false&&pitch>=0&&!space&&person?.cuerpo!=='busto');i++){const t=(i/6-1)*m,u=flat?[[mid[0]+t,0,mid[2]-m],[mid[0]+t,0,mid[2]+m]]:[[mid[0]+t,mid[1]-m,view.floor],[mid[0]+t,mid[1]+m,view.floor]],v=flat?[[mid[0]-m,0,mid[2]+t],[mid[0]+m,0,mid[2]+t]]:[[mid[0]-m,mid[1]+t,view.floor],[mid[0]+m,mid[1]+t,view.floor]];
@@ -730,6 +848,12 @@ function figure(spec){
   };
   cv.ondblclick=()=>{yaw=flat?0:yaw0;pitch=flat?0:low?.2:pitch0;zoom=low?1.35:spec.figuras.some(f=>f.tipo==='vehiculo')?1.3:1;panX=panY=0;draw()};
   faces=build();new ResizeObserver(draw).observe(cv);
+  const logo=spec.figuras.find(f=>f.tipo==='logo');
+  if(logo){let tries=0;const find=()=>{
+    const img=box.isConnected&&[...document.querySelectorAll('img')].filter(i=>i.compareDocumentPosition(box)&Node.DOCUMENT_POSITION_FOLLOWING&&!i.closest('#viewer')&&i.complete&&i.naturalWidth>40).pop();
+    if(!img){if(++tries<40)setTimeout(find,250);return}
+    try{logo._parts=traceImage(img,logo.grosor);faces=null;view=null;draw()}catch(e){}
+  };setTimeout(find,0)}
   return box;
 }
 
@@ -1293,7 +1417,7 @@ async function send(){
     !/(\d|palabras|caracteres|traduce|traducci[oó]n|escribe|redacta|dame|haz|explica|calcula|resuelve|define|qu[eé] es|qui[eé]n|cu[aá]ndo|d[oó]nde|por qu[eé]|c[oó]mo se)/i.test(normalized);
   const praise=!hasAttachment&&/^(?:[\s,.!¡?❤️😍👏🥰]*(?:w+o+w+|a+w+|gu+a+u+|genial|incre[ií]ble|hermos[oa]|bonit[oa]|padr[ií]simo|excelente|perfecto|(?:me )?(?:ha )?(?:encant(?:[óoa]|ado)|gust(?:[óoa]|ado))(?: mucho| much[ií]simo)?|(?:muchas )?gracias|muy bien|est[aá] (?:genial|muy bien|padre)|qu[eé] (?:bonito|padre|chido|genial)|vale)[\s,.!¡?❤️😍👏🥰]*)+$/i.test(typed);
   const followUp=/^(ahora|hazl[oa]|haz|ponl[eo]|pon|a[ñn]ade|agrega|quita|cambia|que sea|m[aá]s|menos|otr[oa]|con|sin|mej[oó]ra|no\b)|color|grande|peque[ñn]|detalle|tama[ñn]o|mezcl|orden/i.test(typed.trim());
-  const wantsGraph=!praise&&(/gr[aá]fi|model[ao]|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
+  const wantsGraph=!praise&&(/gr[aá]fi|model[ao]|logo|esqueleto|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
   const simple=praise||!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation);
   const out=say('');
   out.hidden=true;
