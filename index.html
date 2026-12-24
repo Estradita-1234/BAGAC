@@ -45,6 +45,11 @@ html,body{overflow-x:hidden}
 #menu{flex-wrap:wrap}#menu button{flex:1 1 28%;min-width:0;padding:10px 4px}
 .thumb{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-top:6px;cursor:zoom-in}
 .m audio{display:block;width:100%;margin-top:6px}
+.album{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:min(70vw,420px);max-width:100%;margin-top:6px;border-radius:10px;overflow:hidden}
+.album>*{width:100%;height:100%;min-width:0;aspect-ratio:1;object-fit:cover;box-sizing:border-box}
+.album img{cursor:zoom-in}.album a{display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;background:#0c1711;overflow:hidden;word-break:break-all;font-size:13px}
+.album>:first-child:nth-last-child(odd){grid-column:span 2;aspect-ratio:3/2}
+.album>:only-child{aspect-ratio:auto;max-height:340px;min-height:80px}
 #viewer{position:fixed;inset:0;z-index:6;background:#000;display:flex;flex-direction:column}
 #stage{flex:1;min-height:0;display:flex;overflow:auto;padding:56px 24px;box-sizing:border-box;touch-action:pan-x pan-y}#big{display:block;flex:none;margin:auto;max-width:none;height:auto}
 #chip{gap:10px;overflow-x:auto;padding-top:4px}#chip[hidden]{display:none}.att{position:relative;flex:none}.att img,.att span{display:block;width:72px;height:72px;border-radius:10px;object-fit:cover;box-sizing:border-box}.att img{cursor:zoom-in}.att span{overflow:hidden;font-size:11px;padding:6px;border:1px solid #24503a;word-break:break-all}.att button{position:absolute;top:2px;right:2px;width:26px;height:26px;min-width:0;min-height:0;padding:0;border-radius:50%;background:#000c;color:#fff;font-size:13px}
@@ -282,16 +287,19 @@ async function findSources(topic){
   });
 }
 function preview(el,a){
+  if(a.type.startsWith('audio/')){
+    const node=document.createElement('audio');node.controls=true;node.src=a.url;el.append(node);return;
+  }
+  let album=el.querySelector('.album');
+  if(!album){album=document.createElement('div');album.className='album';el.append(album)}
   let node;
   if(a.type.startsWith('image/')){
-    node=document.createElement('img');node.className='thumb';node.src=a.url;node.alt=a.name;node.onclick=()=>view(a.url);
-  }else if(a.type.startsWith('audio/')){
-    node=document.createElement('audio');node.controls=true;node.src=a.url;
+    node=document.createElement('img');node.src=a.url;node.alt=a.name;node.onclick=()=>view(a.url);
   }else{
-    node=document.createElement('a');node.href=a.url;node.target='_blank';node.textContent='Abrir '+a.name;
+    node=document.createElement('a');node.href=a.url;node.target='_blank';node.textContent='📄 '+a.name;
     if(!a.type.includes('pdf'))node.download=a.name;
   }
-  el.append(node);
+  album.append(node);
 }
 let zoom=1;
 function setZoom(z){
@@ -649,6 +657,7 @@ async function send(){
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     if(math&&!simple&&!wants)system+='\nFORMATO OBLIGATORIO (tiene prioridad sobre cualquier otra indicación de formato): escribe para una pantalla de celular. Usa apartados cortos y pasos numerados, con una sola idea por paso en una o dos frases. Toda ecuación o fracción va sola en su propia línea entre $$ y $$, con una línea en blanco antes y después; nunca la metas dentro de un párrafo. Dentro del texto solo símbolos cortos como $x$. Parte las cadenas largas de igualdades en varias ecuaciones. Termina con el apartado Resultado y la respuesta final sola en su línea.';
     if(simple&&!hasAttachment)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
+    if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     const writer=typer(out);let text;
