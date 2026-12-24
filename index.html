@@ -47,7 +47,7 @@ html,body{overflow-x:hidden}
 .m audio{display:block;width:100%;margin-top:6px}
 #viewer{position:fixed;inset:0;z-index:6;background:#000;display:flex;flex-direction:column}
 #stage{flex:1;min-height:0;display:flex;overflow:auto;padding:56px 24px;box-sizing:border-box;touch-action:pan-x pan-y}#big{display:block;flex:none;margin:auto;max-width:none;height:auto}
-#chip{align-items:center;gap:8px}#chip[hidden]{display:none}#chipImg{width:64px;height:64px;object-fit:cover;border-radius:10px;cursor:zoom-in}#chip small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#chipDel{width:40px;flex:none;padding:8px 0}
+#chip{gap:10px;overflow-x:auto;padding-top:4px}#chip[hidden]{display:none}.att{position:relative;flex:none}.att img,.att span{display:block;width:72px;height:72px;border-radius:10px;object-fit:cover;box-sizing:border-box}.att img{cursor:zoom-in}.att span{overflow:hidden;font-size:11px;padding:6px;border:1px solid #24503a;word-break:break-all}.att button{position:absolute;top:2px;right:2px;width:26px;height:26px;min-width:0;min-height:0;padding:0;border-radius:50%;background:#000c;color:#fff;font-size:13px}
 #menu{max-height:0;margin:0;overflow:hidden;opacity:0;transform:translateY(16px);visibility:hidden;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease,visibility 0s .25s}
 #menu.open{max-height:170px;margin:8px 0;opacity:1;transform:none;visibility:visible;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease}
 #menu button:focus-visible{outline-offset:-3px}
@@ -75,9 +75,9 @@ small{color:var(--mut)}
 </div>
 <div class="row" id="rec" hidden><small id="time">Grabando 0:00</small><button type="button" id="cancel">Cancelar</button><button type="button" class="go" id="stop">Enviar audio</button></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
-<input type="file" id="pic" accept="image/*" hidden>
-<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*,audio/*" hidden>
-<div class="row" id="chip" hidden><img id="chipImg" alt="Vista previa del adjunto" hidden><small id="name"></small><button type="button" id="chipDel" aria-label="Quitar adjunto">✕</button></div>
+<input type="file" id="pic" accept="image/*" multiple hidden>
+<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*,audio/*" multiple hidden>
+<div class="row" id="chip" hidden></div>
 <div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe tu consulta" enterkeyhint="send"></div><button type="button" class="go" id="send">Enviar</button></div>
 
 </div>
@@ -354,7 +354,7 @@ $('voice').onclick=async()=>{
       clearInterval(clock);stream.getTracks().forEach(t=>t.stop());recorder=null;$('rec').hidden=true;
       if(!keep)return;
       $('status').textContent='Preparando audio…';
-      try{const clip=new Blob(parts,{type:parts[0]?.type});att={part:await toWav(clip),name:'Mensaje de voz',type:'audio/',url:URL.createObjectURL(clip)};send()}
+      try{const clip=new Blob(parts,{type:parts[0]?.type});att=[{part:await toWav(clip),name:'Mensaje de voz',type:'audio/',url:URL.createObjectURL(clip)}];send()}
       catch(e){$('status').textContent='No pude procesar el audio.'}
     };
     const end=ok=>{keep=ok;if(recorder?.state==='recording')recorder.stop()};
@@ -400,20 +400,31 @@ async function toPart(f){
   if(/\.(txt|csv|md)$/.test(n))return{text:'Documento adjunto:\n'+await f.text()};
   throw Error('Ese tipo de archivo no lo puedo leer. Usa foto, PDF, Word (.docx) o TXT.');
 }
-function clearAtt(){att=null;$('chip').hidden=true;$('chipImg').hidden=true}
-$('chipImg').onclick=()=>view($('chipImg').src);
-$('chipDel').onclick=()=>{clearAtt();$('status').textContent=''};
+function clearAtt(){att=null;drawAtt()}
+function drawAtt(){
+  const box=$('chip');box.textContent='';box.hidden=!att;
+  (att||[]).forEach(a=>{
+    const item=document.createElement('div');item.className='att';
+    const isImg=a.type.startsWith('image/'),view_=document.createElement(isImg?'img':'span');
+    if(isImg){view_.src=a.url;view_.alt='Imagen adjunta';view_.onclick=()=>view(a.url)}else view_.textContent=a.name;
+    const del=document.createElement('button');del.type='button';del.textContent='✕';del.setAttribute('aria-label','Quitar adjunto');
+    del.onclick=e=>{e.stopPropagation();att=att.filter(x=>x!==a);if(!att.length)att=null;drawAtt()};
+    item.append(view_,del);box.append(item);
+  });
+}
 function menu(open){$('menu').classList.toggle('open',open);$('plus').setAttribute('aria-expanded',open)}
 document.addEventListener('click',e=>{if(!e.target.closest('#menu,#plus'))menu(false)});
 $('plus').onclick=()=>menu(!$('menu').classList.contains('open'));
 document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dataset.f).click()});
 ['cam','pic','doc'].forEach(id=>$(id).onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  clearAtt();$('status').textContent='Preparando archivo…';
-  try{
-    att={part:await toPart(f),name:f.name,type:f.type,url:URL.createObjectURL(f)};
-    $('name').textContent='Adjunto: '+f.name;const isImg=f.type.startsWith('image/');$('chipImg').hidden=!isImg;if(isImg)$('chipImg').src=att.url;$('chip').hidden=false;$('status').textContent='Listo. Pregúntame algo sobre él.';
-  }catch(x){$('status').textContent=x.message||'No pude abrir el archivo.'}
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  $('status').textContent='Preparando…';let error='';
+  for(const f of files){
+    if((att||[]).length>=6){error='Puedes adjuntar hasta 6 archivos a la vez.';break}
+    try{const item={part:await toPart(f),name:f.name,type:f.type,url:URL.createObjectURL(f)};att=[...(att||[]),item];drawAtt()}
+    catch(x){error=x.message||'No pude abrir el archivo.'}
+  }
+  $('status').textContent=error;
 });
 
 async function search(q){
@@ -430,7 +441,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
   const hasAudioInput=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('audio/')));
   const models=simple?['gemini-3.5-flash-lite','gemini-3.8-flash']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
-  const totalBudget=simple?40000:(slow?60000:(math||coding?55000:22000));
+  const totalBudget=simple?40000:(math||coding?110000:(slow?60000:22000));
   const deadline=started+totalBudget;
   let lastError='el servidor no respondió';
 
@@ -439,7 +450,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     onProgress(index===0?'BAGAC: Estoy organizando la consulta.':'BAGAC: Estoy usando una alternativa compatible.');
     const remaining=deadline-Date.now();
     if(remaining<=0)break;
-    const timeoutMs=Math.min(simple?(index===0?8000:20000):(index===0?(math||coding?38000:14000):(math||coding?17000:8000)),remaining);
+    const timeoutMs=Math.min(simple?(index===0?8000:20000):(index===0?(math||coding?65000:14000):(math||coding?45000:8000)),remaining);
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
@@ -455,7 +466,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
           ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
             maxOutputTokens:simple?1024:(math||coding?4096:1200),
-            thinkingConfig:{thinkingLevel:math&&!simple||coding?'HIGH':(model.includes('lite')?'MINIMAL':'LOW')}
+            thinkingConfig:{thinkingLevel:math&&!simple||coding?'MEDIUM':(model.includes('lite')?'MINIMAL':'LOW')}
           }
         })
       });
@@ -570,14 +581,14 @@ function evaluateQuickMath(input){
 async function send(){
   const typed=$('q').value.trim();
   if((!typed&&!att)||busy)return;
-  const q=typed||(att.part.inlineData?.mimeType==='audio/wav'?'(Te envié un audio. Si es un mensaje mío hablándote, responde a lo que digo como si lo hubiera escrito, sin transcribirlo. Si es otra grabación, haz lo que venga al caso según la conversación.)':'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)');
+  const q=typed||(att[0].part.inlineData?.mimeType==='audio/wav'?'(Te envié un audio. Si es un mensaje mío hablándote, responde a lo que digo como si lo hubiera escrito, sin transcribirlo. Si es otra grabación, haz lo que venga al caso según la conversación.)':'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)');
 
   if(!key){showKey(true);$('key').focus();return}
   busy=true;$('send').disabled=true;$('q').value='';
-  const bubble=say(typed,'u');if(att)preview(bubble,att);
+  const bubble=say(typed,'u');if(att)att.forEach(a=>preview(bubble,a));
   const recent=chat.slice(-4).map(x=>x.text).join(' ');
   const hasAttachment=!!att;
-  const file=att&&att.part;clearAtt();
+  const file=att&&att.map(a=>a.part);clearAtt();
   const prev=chat.at(-1)?.text||'';
   const coding=/(dame|haz|hazme|crea|escribe|genera|programa|arregla|corrige|mejora)\b.*(c[oó]digo|p[aá]gina|programa|script|html|juego|\bapp\b|funci[oó]n)/i.test(typed)
     ||(prev.includes('```')&&(!typed&&!!file||/error|falla|arregla|corrige|cambia|agrega|añade|quita|mejora|no (sirve|funciona|jala)/i.test(typed)));
@@ -629,9 +640,9 @@ async function send(){
     const historyLimit=hasAttachment?6:(simple?4:12);
     const contents=chat.slice(-historyLimit).map(x=>({
       role:x.role,
-      parts:x.file&&!hasAttachment?[x.file,{text:x.text}]:[{text:x.text}]
+      parts:x.file&&!hasAttachment?[...x.file,{text:x.text}]:[{text:x.text}]
     }));
-    contents.push({role:'user',parts:file?[{text:q},file]:[{text:q}]});
+    contents.push({role:'user',parts:file?[{text:q},...file]:[{text:q}]});
     const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding&&!math;
     if(math&&simple)system+=' Es una operación aritmética breve: calcula con exactitud, muestra la operación y el resultado, sin una explicación extensa. ';
     if(math&&!simple)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
