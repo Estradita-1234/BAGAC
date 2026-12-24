@@ -161,7 +161,7 @@ function saveHistory(){
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){$('status').textContent='No se pudo guardar el historial; quizá el almacenamiento está lleno.'}
   drawHistory();
 }
-const GRAPH_RULE=' GRÁFICAS: la aplicación dibuja gráficas y figuras interactivas. Responde con una frase breve y un bloque que empiece con ```grafica y termine con ```, con solo JSON válido (sin comentarios). Hay dos tipos. 1) FUNCIONES: {"dim":2,"variables":["t"],"ejes":["t","h"],"funciones":["h0 - g*t^2/2"],"parametros":{"h0":{"valor":150,"min":0,"max":500},"g":{"valor":9.8,"min":1,"max":20}},"rango":{"x":[0,6],"y":[0,160]}}. Para superficies usa "dim":3 y dos variables. Sintaxis de math.js, sin signo igual. Cada dato del problema del usuario (altura, velocidad, masa, coeficientes, etc.) debe ser un parámetro que aparezca en la función, con su valor; nunca escribas esos números fijos ni pongas parámetros que no se usen. 2) FIGURAS, para formas, objetos, animales, dibujos o imágenes (nunca uses funciones para esto): {"dim":3,"parametros":{"r":{"valor":1,"min":0.5,"max":3}},"figuras":[{"tipo":"esfera","centro":[0,0,0],"radio":"r","color":"#c98a4b"},{"tipo":"esfera","centro":[0,0,2],"radios":[1,0.8,0.6],"color":"#c98a4b"},{"tipo":"cilindro","de":[0,0,0],"a":[0,0,-2],"radio":0.3,"color":"#c98a4b"},{"tipo":"cono","de":[0,0,2],"a":[0,0,3],"radio":0.4,"color":"#8b5a2b"},{"tipo":"caja","centro":[0,0,0],"tam":[1,1,1],"color":"#36b6ff"},{"tipo":"rubik","centro":[0,0,0],"tam":3}]}. También está el tipo tubo, una forma suave y orgánica que sigue puntos [x,y,z,radio] con radio variable: {"tipo":"tubo","color":"#f2f2f2","puntos":[[-2,0,2,0.3],[-1.6,0,2,0.9],[0,0,1.9,1],[1.6,0,2.1,0.85],[2,0,2.2,0.3]],"manchas":[{"centro":[0,-0.9,2.2],"radio":0.8,"color":"#1c1c1c"}]}. manchas pinta zonas irregulares sobre tubo o esfera (pelaje, manchas de vaca, rayas). PARECIDO, lo más importante: antes de escribir, fíjate en proporciones, postura, hacia dónde mira y colores reales de cada parte. Para animales y personas usa tubo para tronco, cuello, cabeza, hocico, patas y cola (nunca cajas), con radios que se afinen; agrega ojos, fosas, orejas, cuernos, pezuñas y todo rasgo distintivo; usa entre 20 y 60 figuras. Un animal mide de largo en el eje x, con la cabeza hacia x negativa. El negro escríbelo como #1c1c1c. Un cubo mezclado o desordenado es {"tipo":"rubik","tam":3,"mezclado":true}. No pongas parametros en figuras salvo que el usuario los pida. Herramientas extra: {"tipo":"agujero_negro","radio":1} dibuja completo el agujero negro con horizonte, halo de lente gravitacional, disco de acreción y estrellas (úsalo siempre que pidan un agujero negro); {"tipo":"anillo","centro":[0,0,0],"interior":1.5,"exterior":2.5,"color":"#e8c98a","color2":"#7a5a30","inclinacion":15} para anillos planetarios, discos u órbitas; {"tipo":"estrellas","radio":8,"cantidad":100} para fondo espacial; "brillo":true en una esfera la hace de color puro sin sombras (soles, luces). Método de modelado: identifica el objeto y sus componentes, construye primero la silueta y los volúmenes principales con sus proporciones, añade después los detalles que lo distinguen y comprueba que se reconozca de frente, de lado y desde arriba. En modelos científicos di en una frase que es una representación visual aproximada. Los planetas son esferas con manchas; las moléculas, esferas unidas por cilindros delgados. El eje z apunta hacia arriba y el frente es y negativo. En "dim":2 usa puntos [x,y] y los tipos circulo (centro, radio, relleno), linea (puntos) y poligono (puntos, color). Los números pueden ser expresiones entre comillas con los parámetros. Los colores son #rrggbb. Un cubo Rubik es el tipo rubik; un círculo es circulo en dim 2. Un animal u objeto se arma con muchas partes bien proporcionadas (cabeza, cuerpo, orejas, ojos, hocico, patas, cola). Si el usuario envía una imagen y pide graficarla, constrúyela en 3D con sus partes (usa 2D solo si lo pide). En animales con manchas, pon de color base del tronco el claro y pinta las zonas oscuras con manchas amplias, como se ven en la foto. No escribas código en otro lenguaje ni dibujes con texto.';
+const GRAPH_RULE=' GRÁFICAS: la aplicación dibuja gráficas y figuras interactivas. Responde con una frase breve y un bloque que empiece con ```grafica y termine con ```, con solo JSON válido (sin comentarios). Hay dos tipos. 1) FUNCIONES: {"dim":2,"variables":["t"],"ejes":["t","h"],"funciones":["h0 - g*t^2/2"],"parametros":{"h0":{"valor":150,"min":0,"max":500},"g":{"valor":9.8,"min":1,"max":20}},"rango":{"x":[0,6],"y":[0,160]}}. Para superficies usa "dim":3 y dos variables. Sintaxis de math.js, sin signo igual. Cada dato del problema del usuario (altura, velocidad, masa, coeficientes, etc.) debe ser un parámetro que aparezca en la función, con su valor; nunca escribas esos números fijos ni pongas parámetros que no se usen. 2) FIGURAS, para formas, objetos, animales, dibujos o imágenes (nunca uses funciones para esto): {"dim":3,"parametros":{"r":{"valor":1,"min":0.5,"max":3}},"figuras":[{"tipo":"esfera","centro":[0,0,0],"radio":"r","color":"#c98a4b"},{"tipo":"esfera","centro":[0,0,2],"radios":[1,0.8,0.6],"color":"#c98a4b"},{"tipo":"cilindro","de":[0,0,0],"a":[0,0,-2],"radio":0.3,"color":"#c98a4b"},{"tipo":"cono","de":[0,0,2],"a":[0,0,3],"radio":0.4,"color":"#8b5a2b"},{"tipo":"caja","centro":[0,0,0],"tam":[1,1,1],"color":"#36b6ff"},{"tipo":"rubik","centro":[0,0,0],"tam":3}]}. También está el tipo tubo, una forma suave y orgánica que sigue puntos [x,y,z,radio] con radio variable: {"tipo":"tubo","color":"#f2f2f2","puntos":[[-2,0,2,0.3],[-1.6,0,2,0.9],[0,0,1.9,1],[1.6,0,2.1,0.85],[2,0,2.2,0.3]],"manchas":[{"centro":[0,-0.9,2.2],"radio":0.8,"color":"#1c1c1c"}]}. manchas pinta zonas irregulares sobre tubo o esfera (pelaje, manchas de vaca, rayas). PARECIDO, lo más importante: antes de escribir, fíjate en proporciones, postura, hacia dónde mira y colores reales de cada parte. Para animales y personas usa tubo para tronco, cuello, cabeza, hocico, patas y cola (nunca cajas), con radios que se afinen; agrega ojos, fosas, orejas, cuernos, pezuñas y todo rasgo distintivo; usa entre 20 y 60 figuras. Un animal mide de largo en el eje x, con la cabeza hacia x negativa. El negro escríbelo como #1c1c1c. Un cubo mezclado o desordenado es {"tipo":"rubik","tam":3,"mezclado":true}. No pongas parametros en figuras salvo que el usuario los pida. Herramientas extra: {"tipo":"agujero_negro","radio":1} dibuja completo el agujero negro con horizonte, halo de lente gravitacional, disco de acreción y estrellas (úsalo siempre que pidan un agujero negro); {"tipo":"anillo","centro":[0,0,0],"interior":1.5,"exterior":2.5,"color":"#e8c98a","color2":"#7a5a30","inclinacion":15} para anillos planetarios, discos u órbitas; {"tipo":"estrellas","radio":8,"cantidad":100} para fondo espacial; "brillo":true en una esfera la hace de color puro sin sombras (soles, luces). Más herramientas para dar detalle: {"tipo":"toro","centro":[0,0,0],"radio":1,"grosor":0.25,"color":"#222222"} para llantas, aros y donas (yace horizontal); {"tipo":"extrusion","puntos":[[x,z],...],"grosor":0.3,"color":"#cc2233"} da volumen a un contorno visto de frente (alas, aletas, carrocerías, letras, corazones, techos). Cualquier figura admite "rotar":[gx,gy,gz] en grados, "espejo":"y" para duplicar simétricamente (ojos, orejas, patas, ruedas: define solo un lado) y "repetir":{"veces":8,"giro":45,"paso":[0,0,0]} para pétalos, rayos, ventanas o dientes. Usa estas herramientas y agrega detalles pequeños con color propio. Método de modelado: identifica el objeto y sus componentes, construye primero la silueta y los volúmenes principales con sus proporciones, añade después los detalles que lo distinguen y comprueba que se reconozca de frente, de lado y desde arriba. En modelos científicos di en una frase que es una representación visual aproximada. Los planetas son esferas con manchas; las moléculas, esferas unidas por cilindros delgados. El eje z apunta hacia arriba y el frente es y negativo. En "dim":2 usa puntos [x,y] y los tipos circulo (centro, radio, relleno), linea (puntos) y poligono (puntos, color). Los números pueden ser expresiones entre comillas con los parámetros. Los colores son #rrggbb. Un cubo Rubik es el tipo rubik; un círculo es circulo en dim 2. Un animal u objeto se arma con muchas partes bien proporcionadas (cabeza, cuerpo, orejas, ojos, hocico, patas, cola). Si el usuario envía una imagen y pide graficarla, constrúyela en 3D con sus partes (usa 2D solo si lo pide). En animales con manchas, pon de color base del tronco el claro y pinta las zonas oscuras con manchas amplias, como se ven en la foto. No escribas código en otro lenguaje ni dibujes con texto.';
 function drawTitle(){
   const item=conversations.find(x=>x.id===currentConversationId);
   $('toptitle').textContent=item&&(item.renamed||item.messages.length)?item.title:'';
@@ -257,14 +257,34 @@ function figure(spec){
       return[{tipo:'estrellas',centro:c,radio:r*5,cantidad:90},
         {tipo:'esfera',centro:c,radio:r,color:'#000000',brillo:true},
         {tipo:'halo',centro:c,radio:r*1.28,color},
-        {tipo:'anillo',centro:c,interior:r*1.45,exterior:r*3.6,color:'#fff1d0',color2:'#7a1f08'}];
+        {tipo:'anillo',centro:c,interior:r*1.45,exterior:r*3.6,color:'#fff1d0',color2:'#4a1204',vetas:true}];
     });
+    let prev=null;
+    const modify=()=>{
+      if(!prev)return;const{f,start}=prev;prev=null;if(!(f.rotar||f.espejo||f.repetir)||out.length===start)return;
+      let group=out.splice(start);
+      const map=(list,fn,dir)=>list.map(q=>({...q,pts:q.pts.map(fn),ext:q.ext&&q.ext.map(fn),nor:q.nor&&dir(q.nor)}));
+      const spin=(p,deg,axis,o)=>{const a=deg*Math.PI/180,u=(axis+1)%3,v=(axis+2)%3,q=[...p],x=p[u]-o[u],y=p[v]-o[v];q[u]=o[u]+x*Math.cos(a)-y*Math.sin(a);q[v]=o[v]+x*Math.sin(a)+y*Math.cos(a);return q};
+      if(f.rotar){const all=group.flatMap(q=>q.pts),o=f.centro?P(f.centro):[0,1,2].map(k=>all.reduce((a,p)=>a+p[k],0)/all.length);
+        f.rotar.map(num).forEach((deg,axis)=>{if(deg)group=map(group,p=>spin(p,deg,axis,o),n=>spin(n,deg,axis,[0,0,0]))})}
+      if(f.repetir){const base=group,times=Math.min(40,num(f.repetir.veces??2)),step=(f.repetir.paso||[0,0,0]).map(num),turn=num(f.repetir.giro??0);
+        for(let i=1;i<times&&group.length<5000;i++)group=group.concat(map(base,p=>spin(p,turn*i,2,[0,0,0]).map((x,k)=>x+step[k]*i),n=>spin(n,turn*i,2,[0,0,0])))}
+      if(f.espejo){const k=f.espejo==='x'?0:f.espejo==='z'?2:1,flip=p=>p.map((x,i)=>i===k?-x:x);group=group.concat(map(group,flip,flip))}
+      for(const q of group)out.push(q);
+    };
     for(const f of parts){
+      modify();prev={f,start:out.length};
       const color=/^#[0-9a-f]{6}$/i.test(f.color)?f.color:'#36b6ff',c=P(f.centro),r=num(f.radio??1),R=f.radios?f.radios.map(num):[r,r,r];
       const ring=(at,u,v,ru,rv,n)=>Array.from({length:n},(_,i)=>{const t=i/n*2*Math.PI;return at.map((q,k)=>q+u[k]*ru*Math.cos(t)+v[k]*rv*Math.sin(t))});
       const spot=pts=>{const m=[0,1,2].map(k=>pts.reduce((a,p)=>a+p[k],0)/pts.length);
         for(const q of f.manchas||[]){const o=P(q.centro),wob=1+.22*Math.sin(5*m[0]+2*m[2])*Math.sin(6*m[1]+4*m[2]);if(Math.hypot(...m.map((v,k)=>v-o[k]))*wob<num(q.radio))return /^#[0-9a-f]{6}$/i.test(q.color)?q.color:color}return color};
-      if(f.tipo==='estrellas'){
+      if(f.tipo==='toro'){
+        const big=num(f.radio??1),small=num(f.grosor??.2),at=(i,j)=>{const a=i/32*2*Math.PI,b=j/12*2*Math.PI,d=big+small*Math.cos(b);return[c[0]+d*Math.cos(a),c[1]+d*Math.sin(a),c[2]+small*Math.sin(b)]};
+        for(let i=0;i<32;i++)for(let j=0;j<12;j++)add([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)],color,true,f.brillo?'unlit':false);
+      }else if(f.tipo==='extrusion'){
+        const half=num(f.grosor??.3)/2,side=y=>(f.puntos||[]).map(q=>[num(q[0]),c[1]+y,num(q[1])]),A=side(-half),B=side(half);
+        if(A.length>2){add(A,color,true);add(B,color,true);A.forEach((q,i)=>{const n=(i+1)%A.length;add([q,A[n],B[n],B[i]],color,true)})}
+      }else if(f.tipo==='estrellas'){
         let seed=11;const rnd=()=>(seed=seed*48271%2147483647)/2147483647,far=num(f.radio??5);
         for(let i=0;i<Math.min(200,num(f.cantidad??80));i++)add([[c[0]+(rnd()*2-1)*far,c[1]+(rnd()*2-1)*far,c[2]+(rnd()*2-1)*far*.6]],'#cfe8e0',true,'star');
       }else if(f.tipo==='halo'){
@@ -272,8 +292,11 @@ function figure(spec){
       }else if(f.tipo==='anillo'){
         const a=num(f.interior??1.4),b=num(f.exterior??2.5),tilt=num(f.inclinacion??0)*Math.PI/180,end=/^#[0-9a-f]{6}$/i.test(f.color2)?f.color2:color;
         const pt=(rad,j)=>{const t=j/48*2*Math.PI,x=rad*Math.cos(t),y=rad*Math.sin(t);return[c[0]+x,c[1]+y*Math.cos(tilt),c[2]+y*Math.sin(tilt)]};
-        for(let i=0;i<7;i++){const mix='#'+[1,3,5].map(k=>Math.round(parseInt(color.slice(k,k+2),16)*(1-i/6)+parseInt(end.slice(k,k+2),16)*i/6).toString(16).padStart(2,'0')).join('');
-          const r1=a+(b-a)*i/7,r2=a+(b-a)*(i+1)/7;for(let j=0;j<48;j++)add([pt(r1,j),pt(r1,j+1),pt(r2,j+1),pt(r2,j)],mix,true,'unlit')}
+        const bands=f.vetas?18:7;
+        for(let i=0;i<bands;i++){const mix='#'+[1,3,5].map(k=>Math.round(parseInt(color.slice(k,k+2),16)*(1-i/(bands-1))+parseInt(end.slice(k,k+2),16)*i/(bands-1)).toString(16).padStart(2,'0')).join('');
+          const r1=a+(b-a)*i/bands,r2=a+(b-a)*(i+1)/bands;for(let j=0;j<48;j++){
+            const glow=f.vetas?.82+.3*Math.sin(j*.39+i*1.7)*Math.sin(j*.13+i*.6):1,col=glow===1?mix:'#'+[1,3,5].map(k=>Math.min(255,Math.round(parseInt(mix.slice(k,k+2),16)*glow)).toString(16).padStart(2,'0')).join('');
+            add([pt(r1,j),pt(r1,j+1),pt(r2,j+1),pt(r2,j)],col,true,'unlit')}}
       }else if(f.tipo==='tubo'){
         const raw=(f.puntos||[]).map(a=>a.map(num)),path=[];if(raw.length<2)continue;
         for(let i=0;i<raw.length-1;i++)for(let j=0;j<5;j++){const t=j/5,a=raw[Math.max(0,i-1)],b=raw[i],c2=raw[i+1],e=raw[Math.min(raw.length-1,i+2)];
@@ -311,6 +334,7 @@ function figure(spec){
           add([[-1,-1],[1,-1],[1,1],[-1,1]].map(([du,dv])=>{const q=[...c];q[ax]+=side*t[ax]/2;q[u]+=du*t[u]/2;q[v]+=dv*t[v]/2;return q}),color,true,false,[0,1,2].map(d=>d===ax?side:0))}
       }
     }
+    modify();
     const all=out.filter(f=>f.edge!=='star').flatMap(f=>f.ext||f.pts),lo=[0,1,2].map(k=>Math.min(...all.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...all.map(p=>p[k])));
     if(!view)view={mid:lo.map((q,k)=>(q+hi[k])/2),size:Math.max(...hi.map((q,k)=>q-lo[k]))||1,floor:lo[2]};
     return out;
@@ -333,6 +357,11 @@ function figure(spec){
     for(const {f,q} of list){
       if(f.edge==='star'){g.fillStyle=f.color;g.fillRect(q[0][0],q[0][1],1.4,1.4)}
       else if(f.edge==='halo'){const depth=q[0][2],far=view.size*3.5,R0=f.radius*k*far/(far+depth);g.strokeStyle=f.color;
+        const [hx,hy]=q[0];g.fillStyle=f.color;
+        for(const dir of [-1,1])for(const [rise,wide,alpha] of [[1.5,2.7,.18],[1.34,2.45,.4],[1.2,2.2,.75]]){
+          const up=R0*(dir<0?rise:rise*.82);g.globalAlpha=dir<0?alpha:alpha*.6;g.beginPath();g.moveTo(hx-R0*wide,hy);
+          g.bezierCurveTo(hx-R0*1.25,hy,hx-R0*.95,hy+dir*up,hx,hy+dir*up);g.bezierCurveTo(hx+R0*.95,hy+dir*up,hx+R0*1.25,hy,hx+R0*wide,hy);
+          g.lineTo(hx+R0*.82,hy);g.arc(hx,hy,R0*.82,0,dir*Math.PI,dir<0);g.closePath();g.fill()}
         for(const [w,alpha] of [[.42,.12],[.24,.3],[.1,.9]]){g.globalAlpha=alpha;g.lineWidth=R0*w;g.beginPath();g.arc(q[0][0],q[0][1],R0,0,7);g.stroke()}
         g.globalAlpha=1;g.strokeStyle='#fff3da';g.lineWidth=R0*.025;g.beginPath();g.arc(q[0][0],q[0][1],R0*.84,0,7);g.stroke()}
       else if(f.edge==='unlit')line(q,f.color,.8,true,f.color);
@@ -918,8 +947,10 @@ async function send(){
     /^(?:cuanto es |cuanto vale |calcula |resultado de )?[0-9\s.,()+\-*/×÷^π²³pi]+(?:\s+de\s+[0-9\s.,()+\-*/×÷^π²³pi]+)?[?!. ]*$/i.test(normalized);
   const shortConversation=!!typed&&!hasAttachment&&!math&&!coding&&typed.length<=110&&
     !/(\d|palabras|caracteres|traduce|traducci[oó]n|escribe|redacta|dame|haz|explica|calcula|resuelve|define|qu[eé] es|qui[eé]n|cu[aá]ndo|d[oó]nde|por qu[eé]|c[oó]mo se)/i.test(normalized);
-  const wantsGraph=/gr[aá]fi|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica'));
-  const simple=!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation);
+  const praise=!hasAttachment&&/^(?:[\s,.!¡?❤️😍👏🥰]*(?:w+o+w+|a+w+|gu+a+u+|genial|incre[ií]ble|hermos[oa]|bonit[oa]|padr[ií]simo|excelente|perfecto|(?:me )?(?:ha )?(?:encant(?:[óoa]|ado)|gust(?:[óoa]|ado))(?: mucho| much[ií]simo)?|(?:muchas )?gracias|muy bien|est[aá] (?:genial|muy bien|padre)|qu[eé] (?:bonito|padre|chido|genial)|vale)[\s,.!¡?❤️😍👏🥰]*)+$/i.test(typed);
+  const followUp=/^(ahora|hazl[oa]|haz|ponl[eo]|pon|a[ñn]ade|agrega|quita|cambia|que sea|m[aá]s|menos|otr[oa]|con|sin|mej[oó]ra|no\b)|color|grande|peque[ñn]|detalle|tama[ñn]o|mezcl|orden/i.test(typed.trim());
+  const wantsGraph=!praise&&(/gr[aá]fi|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
+  const simple=praise||!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation);
   const out=say('');
   out.hidden=true;
   // Panel separado con avances observables; no muestra razonamiento privado literal.
@@ -970,7 +1001,7 @@ async function send(){
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     const writer=typer(out);let text;
-    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
+    try{text=praise?['¡Qué alegría que te haya gustado! ✨','¡Me encanta que te guste! 😊','¡Con mucho gusto! 💚'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
     text=text.replace(/"mezclado"\s*:\s*(true|\d+)/g,()=>'"mezclado":'+(2+Math.floor(Math.random()*1e9)));
     if(wants){
@@ -984,7 +1015,7 @@ async function send(){
       saveTarget=out;
       fileName=(label||body.split('\n').find(l=>l.trim())||'').replace(/[\\/:*?"<>|#`.]/g,'').trim().slice(0,60)||'documento';
       try{if(!body)throw Error('vacío');await(format==='txt'?toTXT:format==='pdf'?(apa?apaPDF:toPDF):(apa?apaWord:toWord))(body)}catch(e){out.textContent='No se pudo crear el archivo. Recarga e intenta otra vez.'}
-    }else{render(out,text);}
+    }else{out.hidden=false;render(out,text);}
     
     if(!simple)progress('BAGAC: Estoy comprobando que la respuesta esté completa.');
     if(file)chat.forEach(x=>delete x.file);
