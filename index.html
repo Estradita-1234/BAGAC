@@ -46,7 +46,8 @@ html,body{overflow-x:hidden}
 .thumb{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-top:6px;cursor:zoom-in}
 .m audio{display:block;width:100%;margin-top:6px}
 #viewer{position:fixed;inset:0;z-index:6;background:#000;display:flex;flex-direction:column}
-#stage{flex:1;overflow:auto;touch-action:pan-x pan-y}#big{display:block;width:100%;max-width:none}
+#stage{flex:1;min-height:0;display:flex;overflow:auto;padding:56px 24px;box-sizing:border-box;touch-action:pan-x pan-y}#big{display:block;flex:none;margin:auto;max-width:none;height:auto}
+#chip{align-items:center;gap:8px}#chip[hidden]{display:none}#chipImg{width:64px;height:64px;object-fit:cover;border-radius:10px;cursor:zoom-in}#chip small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#chipDel{width:40px;flex:none;padding:8px 0}
 #menu{max-height:0;margin:0;overflow:hidden;opacity:0;transform:translateY(16px);visibility:hidden;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease,visibility 0s .25s}
 #menu.open{max-height:170px;margin:8px 0;opacity:1;transform:none;visibility:visible;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease}
 #menu button:focus-visible{outline-offset:-3px}
@@ -76,7 +77,7 @@ small{color:var(--mut)}
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pic" accept="image/*" hidden>
 <input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*,audio/*" hidden>
-<div class="row" id="chip" hidden><small id="name"></small></div>
+<div class="row" id="chip" hidden><img id="chipImg" alt="Vista previa del adjunto" hidden><small id="name"></small><button type="button" id="chipDel" aria-label="Quitar adjunto">✕</button></div>
 <div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe tu consulta" enterkeyhint="send"></div><button type="button" class="go" id="send">Enviar</button></div>
 
 </div>
@@ -296,12 +297,22 @@ let zoom=1;
 function setZoom(z){
   const box=$('stage'),next=Math.min(6,Math.max(1,z)),k=next/zoom;
   const x=(box.scrollLeft+box.clientWidth/2)*k,y=(box.scrollTop+box.clientHeight/2)*k;
-  zoom=next;$('big').style.width=zoom*100+'%';
+  zoom=next;$('big').style.width=fitWidth()*zoom+'px';
   box.scrollLeft=x-box.clientWidth/2;box.scrollTop=y-box.clientHeight/2;
 }
-function view(url){$('big').src=url;$('viewer').hidden=false;setZoom(1);$('stage').scrollTo(0,0)}
-$('viewer').onclick=e=>{if(e.target!==$('big'))$('viewer').hidden=true};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')$('viewer').hidden=true});
+function fitWidth(){
+  const box=$('stage'),img=$('big');
+  return Math.min(box.clientWidth-48,(box.clientHeight-112)*(img.naturalWidth/img.naturalHeight||1));
+}
+function view(url){
+  $('big').onload=()=>{setZoom(1);$('stage').scrollTo(0,0)};
+  $('viewer').hidden=false;$('big').src=url;setZoom(1);
+  history.pushState({viewer:1},'');
+}
+function closeViewer(){if($('viewer').hidden)return;$('viewer').hidden=true;if(history.state?.viewer)history.back()}
+addEventListener('popstate',()=>$('viewer').hidden=true);
+$('viewer').onclick=e=>{if(e.target!==$('big'))closeViewer()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeViewer()});
 $('big').ondblclick=()=>setZoom(zoom>1?1:2.5);
 let pinch=0;
 const gap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
@@ -389,7 +400,9 @@ async function toPart(f){
   if(/\.(txt|csv|md)$/.test(n))return{text:'Documento adjunto:\n'+await f.text()};
   throw Error('Ese tipo de archivo no lo puedo leer. Usa foto, PDF, Word (.docx) o TXT.');
 }
-function clearAtt(){att=null;$('chip').hidden=true}
+function clearAtt(){att=null;$('chip').hidden=true;$('chipImg').hidden=true}
+$('chipImg').onclick=()=>view($('chipImg').src);
+$('chipDel').onclick=()=>{clearAtt();$('status').textContent=''};
 function menu(open){$('menu').classList.toggle('open',open);$('plus').setAttribute('aria-expanded',open)}
 document.addEventListener('click',e=>{if(!e.target.closest('#menu,#plus'))menu(false)});
 $('plus').onclick=()=>menu(!$('menu').classList.contains('open'));
@@ -399,7 +412,7 @@ document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dat
   clearAtt();$('status').textContent='Preparando archivo…';
   try{
     att={part:await toPart(f),name:f.name,type:f.type,url:URL.createObjectURL(f)};
-    $('name').textContent='Adjunto: '+f.name;$('chip').hidden=false;$('status').textContent='Listo. Pregúntame algo sobre él.';
+    $('name').textContent='Adjunto: '+f.name;const isImg=f.type.startsWith('image/');$('chipImg').hidden=!isImg;if(isImg)$('chipImg').src=att.url;$('chip').hidden=false;$('status').textContent='Listo. Pregúntame algo sobre él.';
   }catch(x){$('status').textContent=x.message||'No pude abrir el archivo.'}
 });
 
