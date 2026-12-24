@@ -161,7 +161,7 @@ function saveHistory(){
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){$('status').textContent='No se pudo guardar el historial; quizá el almacenamiento está lleno.'}
   drawHistory();
 }
-const GRAPH_RULE=' GRÁFICAS: la aplicación dibuja gráficas y figuras interactivas. Responde con una frase breve y un bloque que empiece con ```grafica y termine con ```, con solo JSON válido (sin comentarios). Hay dos tipos. 1) FUNCIONES: {"dim":2,"variables":["t"],"ejes":["t","h"],"funciones":["h0 - g*t^2/2"],"parametros":{"h0":{"valor":150,"min":0,"max":500},"g":{"valor":9.8,"min":1,"max":20}},"rango":{"x":[0,6],"y":[0,160]}}. Para superficies usa "dim":3 y dos variables. Sintaxis de math.js, sin signo igual. Cada dato del problema del usuario (altura, velocidad, masa, coeficientes, etc.) debe ser un parámetro que aparezca en la función, con su valor; nunca escribas esos números fijos ni pongas parámetros que no se usen. 2) FIGURAS, para formas, objetos, animales, dibujos o imágenes (nunca uses funciones para esto): {"dim":3,"parametros":{"r":{"valor":1,"min":0.5,"max":3}},"figuras":[{"tipo":"esfera","centro":[0,0,0],"radio":"r","color":"#c98a4b"},{"tipo":"esfera","centro":[0,0,2],"radios":[1,0.8,0.6],"color":"#c98a4b"},{"tipo":"cilindro","de":[0,0,0],"a":[0,0,-2],"radio":0.3,"color":"#c98a4b"},{"tipo":"cono","de":[0,0,2],"a":[0,0,3],"radio":0.4,"color":"#8b5a2b"},{"tipo":"caja","centro":[0,0,0],"tam":[1,1,1],"color":"#36b6ff"},{"tipo":"rubik","centro":[0,0,0],"tam":3}]}. También está el tipo tubo, una forma suave y orgánica que sigue puntos [x,y,z,radio] con radio variable: {"tipo":"tubo","color":"#f2f2f2","puntos":[[-2,0,2,0.3],[-1.6,0,2,0.9],[0,0,1.9,1],[1.6,0,2.1,0.85],[2,0,2.2,0.3]],"manchas":[{"centro":[0,-0.9,2.2],"radio":0.8,"color":"#1c1c1c"}]}. manchas pinta zonas irregulares sobre tubo o esfera (pelaje, manchas de vaca, rayas). PARECIDO, lo más importante: antes de escribir, fíjate en proporciones, postura, hacia dónde mira y colores reales de cada parte. Para animales y personas usa tubo para tronco, cuello, cabeza, hocico, patas y cola (nunca cajas), con radios que se afinen; agrega ojos, fosas, orejas, cuernos, pezuñas y todo rasgo distintivo; usa entre 20 y 60 figuras. Un animal mide de largo en el eje x, con la cabeza hacia x negativa. El negro escríbelo como #1c1c1c. Un cubo mezclado o desordenado es {"tipo":"rubik","tam":3,"mezclado":true}. No pongas parametros en figuras salvo que el usuario los pida. El eje z apunta hacia arriba y el frente es y negativo. En "dim":2 usa puntos [x,y] y los tipos circulo (centro, radio, relleno), linea (puntos) y poligono (puntos, color). Los números pueden ser expresiones entre comillas con los parámetros. Los colores son #rrggbb. Un cubo Rubik es el tipo rubik; un círculo es circulo en dim 2. Un animal u objeto se arma con muchas partes bien proporcionadas (cabeza, cuerpo, orejas, ojos, hocico, patas, cola). Si el usuario envía una imagen y pide graficarla, constrúyela en 3D con sus partes (usa 2D solo si lo pide). En animales con manchas, pon de color base del tronco el claro y pinta las zonas oscuras con manchas amplias, como se ven en la foto. No escribas código en otro lenguaje ni dibujes con texto.';
+const GRAPH_RULE=' GRÁFICAS: la aplicación dibuja gráficas y figuras interactivas. Responde con una frase breve y un bloque que empiece con ```grafica y termine con ```, con solo JSON válido (sin comentarios). Hay dos tipos. 1) FUNCIONES: {"dim":2,"variables":["t"],"ejes":["t","h"],"funciones":["h0 - g*t^2/2"],"parametros":{"h0":{"valor":150,"min":0,"max":500},"g":{"valor":9.8,"min":1,"max":20}},"rango":{"x":[0,6],"y":[0,160]}}. Para superficies usa "dim":3 y dos variables. Sintaxis de math.js, sin signo igual. Cada dato del problema del usuario (altura, velocidad, masa, coeficientes, etc.) debe ser un parámetro que aparezca en la función, con su valor; nunca escribas esos números fijos ni pongas parámetros que no se usen. 2) FIGURAS, para formas, objetos, animales, dibujos o imágenes (nunca uses funciones para esto): {"dim":3,"parametros":{"r":{"valor":1,"min":0.5,"max":3}},"figuras":[{"tipo":"esfera","centro":[0,0,0],"radio":"r","color":"#c98a4b"},{"tipo":"esfera","centro":[0,0,2],"radios":[1,0.8,0.6],"color":"#c98a4b"},{"tipo":"cilindro","de":[0,0,0],"a":[0,0,-2],"radio":0.3,"color":"#c98a4b"},{"tipo":"cono","de":[0,0,2],"a":[0,0,3],"radio":0.4,"color":"#8b5a2b"},{"tipo":"caja","centro":[0,0,0],"tam":[1,1,1],"color":"#36b6ff"},{"tipo":"rubik","centro":[0,0,0],"tam":3}]}. También está el tipo tubo, una forma suave y orgánica que sigue puntos [x,y,z,radio] con radio variable: {"tipo":"tubo","color":"#f2f2f2","puntos":[[-2,0,2,0.3],[-1.6,0,2,0.9],[0,0,1.9,1],[1.6,0,2.1,0.85],[2,0,2.2,0.3]],"manchas":[{"centro":[0,-0.9,2.2],"radio":0.8,"color":"#1c1c1c"}]}. manchas pinta zonas irregulares sobre tubo o esfera (pelaje, manchas de vaca, rayas). PARECIDO, lo más importante: antes de escribir, fíjate en proporciones, postura, hacia dónde mira y colores reales de cada parte. Para animales y personas usa tubo para tronco, cuello, cabeza, hocico, patas y cola (nunca cajas), con radios que se afinen; agrega ojos, fosas, orejas, cuernos, pezuñas y todo rasgo distintivo; usa entre 20 y 60 figuras. Un animal mide de largo en el eje x, con la cabeza hacia x negativa. El negro escríbelo como #1c1c1c. Un cubo mezclado o desordenado es {"tipo":"rubik","tam":3,"mezclado":true}. No pongas parametros en figuras salvo que el usuario los pida. Herramientas extra: {"tipo":"agujero_negro","radio":1} dibuja completo el agujero negro con horizonte, halo de lente gravitacional, disco de acreción y estrellas (úsalo siempre que pidan un agujero negro); {"tipo":"anillo","centro":[0,0,0],"interior":1.5,"exterior":2.5,"color":"#e8c98a","color2":"#7a5a30","inclinacion":15} para anillos planetarios, discos u órbitas; {"tipo":"estrellas","radio":8,"cantidad":100} para fondo espacial; "brillo":true en una esfera la hace de color puro sin sombras (soles, luces). Método de modelado: identifica el objeto y sus componentes, construye primero la silueta y los volúmenes principales con sus proporciones, añade después los detalles que lo distinguen y comprueba que se reconozca de frente, de lado y desde arriba. En modelos científicos di en una frase que es una representación visual aproximada. Los planetas son esferas con manchas; las moléculas, esferas unidas por cilindros delgados. El eje z apunta hacia arriba y el frente es y negativo. En "dim":2 usa puntos [x,y] y los tipos circulo (centro, radio, relleno), linea (puntos) y poligono (puntos, color). Los números pueden ser expresiones entre comillas con los parámetros. Los colores son #rrggbb. Un cubo Rubik es el tipo rubik; un círculo es circulo en dim 2. Un animal u objeto se arma con muchas partes bien proporcionadas (cabeza, cuerpo, orejas, ojos, hocico, patas, cola). Si el usuario envía una imagen y pide graficarla, constrúyela en 3D con sus partes (usa 2D solo si lo pide). En animales con manchas, pon de color base del tronco el claro y pinta las zonas oscuras con manchas amplias, como se ven en la foto. No escribas código en otro lenguaje ni dibujes con texto.';
 function drawTitle(){
   const item=conversations.find(x=>x.id===currentConversationId);
   $('toptitle').textContent=item&&(item.renamed||item.messages.length)?item.title:'';
@@ -236,7 +236,8 @@ $('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>s
 const NEON=['#ff3fd0','#36b6ff','#ffffff','#ffe34d','#ff7a3d'];
 function figure(spec){
   const flat=spec.dim!==3,params={},box=document.createElement('div'),cv=document.createElement('canvas');box.className='graph';box.append(cv);
-  let yaw=flat?0:-.6,pitch=flat?0:.45,zoom=1,panX=0,panY=0,frame=0,faces=null,view;
+  const low=spec.figuras.some(f=>f.tipo==='agujero_negro'),space=low||spec.figuras.some(f=>f.tipo==='estrellas');
+  let yaw=flat?0:-.6,pitch=flat?0:low?.2:.45,zoom=low?1.35:1,panX=0,panY=0,frame=0,faces=null,view;
   const num=v=>{if(typeof v==='number')return v;try{const r=+window.math_.evaluate(String(v),{...params});return isFinite(r)?r:0}catch(e){return 0}};
   const used=JSON.stringify(spec.figuras);
   for(const [name,p] of Object.entries(spec.parametros||{})){
@@ -250,12 +251,30 @@ function figure(spec){
   function build(){
     const out=[],add=(pts,color,fill,edge,nor)=>out.push({pts,color,fill,edge,nor});
     const P=a=>{a=(a||[0,0,0]).map(num);return flat?[a[0]||0,0,a[1]||0]:[a[0]||0,a[1]||0,a[2]||0]};
-    for(const f of spec.figuras){
+    const parts=spec.figuras.flatMap(f=>{
+      if(f.tipo!=='agujero_negro')return[f];
+      const c=(f.centro||[0,0,0]).map(num),r=num(f.radio??1),color=f.color||'#ff7b32';
+      return[{tipo:'estrellas',centro:c,radio:r*5,cantidad:90},
+        {tipo:'esfera',centro:c,radio:r,color:'#000000',brillo:true},
+        {tipo:'halo',centro:c,radio:r*1.28,color},
+        {tipo:'anillo',centro:c,interior:r*1.45,exterior:r*3.6,color:'#fff1d0',color2:'#7a1f08'}];
+    });
+    for(const f of parts){
       const color=/^#[0-9a-f]{6}$/i.test(f.color)?f.color:'#36b6ff',c=P(f.centro),r=num(f.radio??1),R=f.radios?f.radios.map(num):[r,r,r];
       const ring=(at,u,v,ru,rv,n)=>Array.from({length:n},(_,i)=>{const t=i/n*2*Math.PI;return at.map((q,k)=>q+u[k]*ru*Math.cos(t)+v[k]*rv*Math.sin(t))});
       const spot=pts=>{const m=[0,1,2].map(k=>pts.reduce((a,p)=>a+p[k],0)/pts.length);
         for(const q of f.manchas||[]){const o=P(q.centro),wob=1+.22*Math.sin(5*m[0]+2*m[2])*Math.sin(6*m[1]+4*m[2]);if(Math.hypot(...m.map((v,k)=>v-o[k]))*wob<num(q.radio))return /^#[0-9a-f]{6}$/i.test(q.color)?q.color:color}return color};
-      if(f.tipo==='tubo'){
+      if(f.tipo==='estrellas'){
+        let seed=11;const rnd=()=>(seed=seed*48271%2147483647)/2147483647,far=num(f.radio??5);
+        for(let i=0;i<Math.min(200,num(f.cantidad??80));i++)add([[c[0]+(rnd()*2-1)*far,c[1]+(rnd()*2-1)*far,c[2]+(rnd()*2-1)*far*.6]],'#cfe8e0',true,'star');
+      }else if(f.tipo==='halo'){
+        const R0=num(f.radio??1.3);add([c],color,true,'halo');out.at(-1).radius=R0;out.at(-1).ext=[[c[0]-R0,c[1],c[2]-R0],[c[0]+R0,c[1],c[2]+R0]];
+      }else if(f.tipo==='anillo'){
+        const a=num(f.interior??1.4),b=num(f.exterior??2.5),tilt=num(f.inclinacion??0)*Math.PI/180,end=/^#[0-9a-f]{6}$/i.test(f.color2)?f.color2:color;
+        const pt=(rad,j)=>{const t=j/48*2*Math.PI,x=rad*Math.cos(t),y=rad*Math.sin(t);return[c[0]+x,c[1]+y*Math.cos(tilt),c[2]+y*Math.sin(tilt)]};
+        for(let i=0;i<7;i++){const mix='#'+[1,3,5].map(k=>Math.round(parseInt(color.slice(k,k+2),16)*(1-i/6)+parseInt(end.slice(k,k+2),16)*i/6).toString(16).padStart(2,'0')).join('');
+          const r1=a+(b-a)*i/7,r2=a+(b-a)*(i+1)/7;for(let j=0;j<48;j++)add([pt(r1,j),pt(r1,j+1),pt(r2,j+1),pt(r2,j)],mix,true,'unlit')}
+      }else if(f.tipo==='tubo'){
         const raw=(f.puntos||[]).map(a=>a.map(num)),path=[];if(raw.length<2)continue;
         for(let i=0;i<raw.length-1;i++)for(let j=0;j<5;j++){const t=j/5,a=raw[Math.max(0,i-1)],b=raw[i],c2=raw[i+1],e=raw[Math.min(raw.length-1,i+2)];
           path.push([0,1,2,3].map(k=>.5*(2*b[k]+(c2[k]-a[k])*t+(2*a[k]-5*b[k]+4*c2[k]-e[k])*t*t+(3*b[k]-a[k]-3*c2[k]+e[k])*t*t*t)))}
@@ -270,7 +289,7 @@ function figure(spec){
       else if(f.tipo==='linea'||f.tipo==='poligono'){const pts=(f.puntos||[]).map(P);if(f.tipo==='poligono'||f.relleno)add(pts,color,true);else add(pts,color,false,true)}
       else if(f.tipo==='esfera'){
         const at=(i,j)=>{const a=i/16*Math.PI-Math.PI/2,b=j/24*2*Math.PI;return[c[0]+R[0]*Math.cos(a)*Math.cos(b),c[1]+R[1]*Math.cos(a)*Math.sin(b),c[2]+R[2]*Math.sin(a)]};
-        for(let i=0;i<16;i++)for(let j=0;j<24;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)];add(q,spot(q),true)}
+        for(let i=0;i<16;i++)for(let j=0;j<24;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)];add(q,spot(q),true,f.brillo?'unlit':false)}
       }else if(f.tipo==='cilindro'||f.tipo==='cono'){
         const a=P(f.de),b=P(f.a),d=b.map((q,k)=>q-a[k]),len=Math.hypot(...d)||1,w=d.map(q=>q/len);
         const cross=(x,y)=>[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];
@@ -292,7 +311,7 @@ function figure(spec){
           add([[-1,-1],[1,-1],[1,1],[-1,1]].map(([du,dv])=>{const q=[...c];q[ax]+=side*t[ax]/2;q[u]+=du*t[u]/2;q[v]+=dv*t[v]/2;return q}),color,true,false,[0,1,2].map(d=>d===ax?side:0))}
       }
     }
-    const all=out.flatMap(f=>f.pts),lo=[0,1,2].map(k=>Math.min(...all.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...all.map(p=>p[k])));
+    const all=out.filter(f=>f.edge!=='star').flatMap(f=>f.ext||f.pts),lo=[0,1,2].map(k=>Math.min(...all.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...all.map(p=>p[k])));
     if(!view)view={mid:lo.map((q,k)=>(q+hi[k])/2),size:Math.max(...hi.map((q,k)=>q-lo[k]))||1,floor:lo[2]};
     return out;
   }
@@ -307,12 +326,17 @@ function figure(spec){
     const seen=f=>{if(flat||!f.nor)return true;const n=turn(f.nor),o=turn([0,1,2].map(i=>f.pts.reduce((a,p)=>a+p[i],0)/f.pts.length-view.mid[i]));return -n[0]*o[0]-n[1]*(o[1]+view.size*3.5)-n[2]*o[2]>0};
     const line=(pts,color,width,close,fill)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(close)g.closePath();if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=width;g.stroke()};
     const m=view.size*.75,mid=view.mid;
-    for(let i=0;i<=12&&(flat||pitch>=0);i++){const t=(i/6-1)*m,u=flat?[[mid[0]+t,0,mid[2]-m],[mid[0]+t,0,mid[2]+m]]:[[mid[0]+t,mid[1]-m,view.floor],[mid[0]+t,mid[1]+m,view.floor]],v=flat?[[mid[0]-m,0,mid[2]+t],[mid[0]+m,0,mid[2]+t]]:[[mid[0]-m,mid[1]+t,view.floor],[mid[0]+m,mid[1]+t,view.floor]];
+    for(let i=0;i<=12&&(flat||pitch>=0&&!space);i++){const t=(i/6-1)*m,u=flat?[[mid[0]+t,0,mid[2]-m],[mid[0]+t,0,mid[2]+m]]:[[mid[0]+t,mid[1]-m,view.floor],[mid[0]+t,mid[1]+m,view.floor]],v=flat?[[mid[0]-m,0,mid[2]+t],[mid[0]+m,0,mid[2]+t]]:[[mid[0]-m,mid[1]+t,view.floor],[mid[0]+m,mid[1]+t,view.floor]];
       for(const l of [u,v])line(l.map(project),'#12742e',1)}
     const list=faces.filter(seen).map(f=>{const q=f.pts.map(project);return{f,q,z:q.reduce((a,p)=>a+p[2],0)/q.length}});
     if(!flat)list.sort((a,b)=>b.z-a.z);
     for(const {f,q} of list){
-      if(!f.fill)line(q,f.color,2.4,false);
+      if(f.edge==='star'){g.fillStyle=f.color;g.fillRect(q[0][0],q[0][1],1.4,1.4)}
+      else if(f.edge==='halo'){const depth=q[0][2],far=view.size*3.5,R0=f.radius*k*far/(far+depth);g.strokeStyle=f.color;
+        for(const [w,alpha] of [[.42,.12],[.24,.3],[.1,.9]]){g.globalAlpha=alpha;g.lineWidth=R0*w;g.beginPath();g.arc(q[0][0],q[0][1],R0,0,7);g.stroke()}
+        g.globalAlpha=1;g.strokeStyle='#fff3da';g.lineWidth=R0*.025;g.beginPath();g.arc(q[0][0],q[0][1],R0*.84,0,7);g.stroke()}
+      else if(f.edge==='unlit')line(q,f.color,.8,true,f.color);
+      else if(!f.fill)line(q,f.color,2.4,false);
       else if(f.edge==='sticker'){const n=turn(f.nor),light=.62+.38*Math.max(0,-n[0]*.4-n[1]*.8+n[2]*.45);
         line(q,'#000',3,true,'rgb('+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(f.color.slice(i,i+2),16)*light)))+')')}
       else{
@@ -333,7 +357,7 @@ function figure(spec){
     else if(flat){panX+=dx;panY+=dy}else{yaw+=dx*.01;pitch=Math.min(1.5,Math.max(-1.5,pitch+dy*.01))}
     touches.set(e.pointerId,now);draw();
   };
-  cv.ondblclick=()=>{yaw=flat?0:-.6;pitch=flat?0:.45;zoom=1;panX=panY=0;draw()};
+  cv.ondblclick=()=>{yaw=flat?0:-.6;pitch=flat?0:low?.2:.45;zoom=low?1.35:1;panX=panY=0;draw()};
   faces=build();new ResizeObserver(draw).observe(cv);
   return box;
 }
