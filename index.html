@@ -129,13 +129,32 @@ function say(text,cls=''){
 }
 
 function makeId(){return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function imageStore(mode,run){
+  return new Promise((ok,fail)=>{
+    const open=indexedDB.open('bagac-imagenes',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('img');
+    open.onerror=()=>fail(open.error);
+    open.onsuccess=()=>{const db=open.result,tx=db.transaction('img',mode),req=run(tx.objectStore('img'));tx.oncomplete=()=>{db.close();ok(req&&req.result)};tx.onabort=tx.onerror=()=>{db.close();fail(tx.error)}};
+  });
+}
+async function saveImage(id,url){
+  try{const blob=await(await fetch(url)).blob();await imageStore('readwrite',t=>t.put(blob,id))}
+  catch(e){$('status').textContent='No pude guardar la imagen en este celular; no aparecerá al recargar.'}
+}
+async function loadImage(id){
+  try{const blob=await imageStore('readonly',t=>t.get(id));return blob?URL.createObjectURL(blob):null}catch(e){return null}
+}
+async function restoreImages(el,m){
+  for(const id of m.imgs||[]){const url=await loadImage(id);if(url)preview(el,{type:'image/*',url,name:'Imagen'})}
+  for(const id of m.calco||[]){const url=await loadImage(id);if(url)el.append(trace(url))}
+}
 function saveHistory(){
   if(!currentConversationId)return;
   const first=chat.find(x=>x.role==='user'&&x.text?.trim());
   let item=conversations.find(x=>x.id===currentConversationId);
   if(!item){item={id:currentConversationId,title:'Nueva conversación',updated:Date.now(),messages:[]};conversations.unshift(item)}
   if(first&&(!item.title||item.title==='Nueva conversación'))item.title=first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación';
-  item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||'')}));
+  item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||''),shown:x.shown,imgs:x.imgs,calco:x.calco}));
   autoTitle(item);
   conversations.sort((a,b)=>b.updated-a.updated);
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){$('status').textContent='No se pudo guardar el historial; quizá el almacenamiento está lleno.'}
@@ -159,8 +178,8 @@ function drawHistory(){
 function showHistory(open){$('drawer').classList.toggle('open',open);$('drawer').setAttribute('aria-hidden',String(!open));$('drawerShade').hidden=!open;if(open)drawHistory()}
 function openConversation(id){
   const item=conversations.find(x=>x.id===id);if(!item)return;
-  currentConversationId=id;chat=(item.messages||[]).map(x=>({role:x.role,text:x.text}));$('log').textContent='';
-  for(const m of chat){const el=say(m.text,m.role==='user'?'u':'');if(m.role!=='user')render(el,m.text)}
+  currentConversationId=id;chat=(item.messages||[]).map(x=>({role:x.role,text:x.text,shown:x.shown,imgs:x.imgs,calco:x.calco}));$('log').textContent='';
+  for(const m of chat){const el=say(m.shown??m.text,m.role==='user'?'u':'');if(m.role!=='user')render(el,m.text);restoreImages(el,m)}
   $('status').textContent='';showHistory(false);drawHistory();
 }
 function newConversation(){
@@ -195,6 +214,7 @@ async function autoTitle(item){
 }
 function deleteConversation(id){
   if(busy||!confirm('¿Borrar este chat? No se puede deshacer.'))return;
+  for(const m of conversations.find(x=>x.id===id)?.messages||[])for(const img of m.imgs||[])imageStore('readwrite',t=>t.delete(img)).catch(()=>{});
   conversations=conversations.filter(x=>x.id!==id);
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){}
   if(id===currentConversationId){
@@ -860,6 +880,7 @@ async function send(){
   busy=true;$('send').disabled=true;$('q').value='';
   const bubble=say(typed,'u');if(att)att.forEach(a=>preview(bubble,a));
   const photos=(att||[]).filter(a=>a.type.startsWith('image/')).map(a=>a.url);
+  const imgs=photos.map(url=>{const id=makeId();saveImage(id,url);return id});
   const recent=chat.slice(-4).map(x=>x.text).join(' ');
   const hasAttachment=!!att;
   const file=att&&att.map(a=>a.part);clearAtt();
@@ -928,8 +949,9 @@ async function send(){
     if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
+    const tracing=photos.length>0&&wantsGraph&&!math&&!wants&&/gr[aá]fi|dib[uú]j|haz eso|lo mismo|\bplano\b/i.test(typed)&&!/3\s?d|funci|ecuaci/i.test(typed);
     const writer=typer(out);let text;
-    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
+    try{text=tracing?'Aquí tienes tu imagen graficada en el plano. ✨':await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
     if(wants){
       out.hidden=false;
@@ -942,11 +964,11 @@ async function send(){
       saveTarget=out;
       fileName=(label||body.split('\n').find(l=>l.trim())||'').replace(/[\\/:*?"<>|#`.]/g,'').trim().slice(0,60)||'documento';
       try{if(!body)throw Error('vacío');await(format==='txt'?toTXT:format==='pdf'?(apa?apaPDF:toPDF):(apa?apaWord:toWord))(body)}catch(e){out.textContent='No se pudo crear el archivo. Recarga e intenta otra vez.'}
-    }else{render(out,text);if(wantsGraph)photos.forEach(u=>out.append(trace(u)))}
+    }else{render(out,text);if(tracing){out.hidden=false;photos.forEach(u=>out.append(trace(u)))}}
     
     if(!simple)progress('BAGAC: Estoy comprobando que la respuesta esté completa.');
     if(file)chat.forEach(x=>delete x.file);
-    chat.push({role:'user',text:q,file},{role:'model',text});
+    chat.push({role:'user',text:q,file,shown:typed,imgs},{role:'model',text,calco:tracing?imgs:undefined});
     saveHistory();
     for(const p of pages){
       const a=document.createElement('a');a.textContent=p.title;a.target='_blank';
@@ -959,10 +981,10 @@ async function send(){
       try{
         const value=evaluateQuickMath(typed);
         const fallback=`Resultado calculado: ${Number(value.toPrecision(12))}.\n\nLa conexión con el modelo no respondió a tiempo; este valor se obtuvo con el calculador local.`;
-        out.textContent=fallback;chat.push({role:'user',text:q},{role:'model',text:fallback});saveHistory();
+        out.textContent=fallback;chat.push({role:'user',text:q,shown:typed,imgs},{role:'model',text:fallback});saveHistory();
       }catch(x){out.textContent='No pude completar el cálculo: '+e.message;}
     }else{
-      out.textContent='No pude completar la respuesta: '+e.message;chat.push({role:'user',text:q},{role:'model',text:out.textContent});saveHistory();
+      out.textContent='No pude completar la respuesta: '+e.message;chat.push({role:'user',text:q,shown:typed,imgs},{role:'model',text:out.textContent});saveHistory();
     }
   }
   finally{busy=false;$('send').disabled=false}
@@ -994,7 +1016,7 @@ async function answer(id,q){
   const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
   let text;
-  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q},{role:'model',text});saveHistory();out.textContent=text}
+  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q,shown:typed,imgs},{role:'model',text});saveHistory();out.textContent=text}
   catch(e){text='No pude responder: '+e.message;out.textContent=text}
   if(id!==call)return;
   phase('Hablando…');$('skip').hidden=false;
