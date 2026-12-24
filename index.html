@@ -73,6 +73,8 @@ main{padding-top:80px}
 .brand{font-size:24px;letter-spacing:.06em}
 .graph{margin:8px 0;white-space:normal}.graph canvas{display:block;width:100%;height:320px;border-radius:12px;touch-action:none;background:#000}.graph label{display:flex;align-items:center;gap:8px;margin-top:8px}.graph label b{min-width:28px}.graph input{min-width:0;flex:1;margin:0}.graph input[type=range]{accent-color:var(--green)}.graph input[type=number]{flex:none;width:84px;padding:6px}
 .m:has(.graph){align-self:stretch;width:auto}
+.tabla{overflow-x:auto;margin:8px 0;white-space:normal;line-height:1.4}.tabla table{border-collapse:collapse;min-width:100%;font-size:14px}.tabla th,.tabla td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;min-width:70px;overflow-wrap:normal}.tabla th{background:#153d27;color:var(--green)}
+.m:has(.tabla){align-self:stretch;width:auto}
 </style>
 </head>
 <body>
@@ -146,7 +148,6 @@ async function loadImage(id){
 }
 async function restoreImages(el,m){
   for(const id of m.imgs||[]){const url=await loadImage(id);if(url)preview(el,{type:'image/*',url,name:'Imagen'})}
-  for(const id of m.calco||[]){const url=await loadImage(id);if(url)el.append(trace(url))}
 }
 function saveHistory(){
   if(!currentConversationId)return;
@@ -154,13 +155,13 @@ function saveHistory(){
   let item=conversations.find(x=>x.id===currentConversationId);
   if(!item){item={id:currentConversationId,title:'Nueva conversación',updated:Date.now(),messages:[]};conversations.unshift(item)}
   if(first&&(!item.title||item.title==='Nueva conversación'))item.title=first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación';
-  item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||''),shown:x.shown,imgs:x.imgs,calco:x.calco}));
+  item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||''),shown:x.shown,imgs:x.imgs}));
   autoTitle(item);
   conversations.sort((a,b)=>b.updated-a.updated);
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){$('status').textContent='No se pudo guardar el historial; quizá el almacenamiento está lleno.'}
   drawHistory();
 }
-const GRAPH_RULE=' GRÁFICAS: la aplicación dibuja gráficas y figuras interactivas. Responde con una frase breve y un bloque que empiece con ```grafica y termine con ```, con solo JSON válido (sin comentarios). Hay dos tipos. 1) FUNCIONES: {"dim":2,"variables":["t"],"ejes":["t","h"],"funciones":["h0 - g*t^2/2"],"parametros":{"h0":{"valor":150,"min":0,"max":500},"g":{"valor":9.8,"min":1,"max":20}},"rango":{"x":[0,6],"y":[0,160]}}. Para superficies usa "dim":3 y dos variables. Sintaxis de math.js, sin signo igual. Cada dato del problema del usuario (altura, velocidad, masa, coeficientes, etc.) debe ser un parámetro que aparezca en la función, con su valor; nunca escribas esos números fijos ni pongas parámetros que no se usen. 2) FIGURAS, para formas, objetos, animales, dibujos o imágenes (nunca uses funciones para esto): {"dim":3,"parametros":{"r":{"valor":1,"min":0.5,"max":3}},"figuras":[{"tipo":"esfera","centro":[0,0,0],"radio":"r","color":"#c98a4b"},{"tipo":"esfera","centro":[0,0,2],"radios":[1,0.8,0.6],"color":"#c98a4b"},{"tipo":"cilindro","de":[0,0,0],"a":[0,0,-2],"radio":0.3,"color":"#c98a4b"},{"tipo":"cono","de":[0,0,2],"a":[0,0,3],"radio":0.4,"color":"#8b5a2b"},{"tipo":"caja","centro":[0,0,0],"tam":[1,1,1],"color":"#36b6ff"},{"tipo":"rubik","centro":[0,0,0],"tam":3}]}. También está el tipo tubo, una forma suave y orgánica que sigue puntos [x,y,z,radio] con radio variable: {"tipo":"tubo","color":"#f2f2f2","puntos":[[-2,0,2,0.3],[-1.6,0,2,0.9],[0,0,1.9,1],[1.6,0,2.1,0.85],[2,0,2.2,0.3]],"manchas":[{"centro":[0,-0.9,2.2],"radio":0.8,"color":"#1c1c1c"}]}. manchas pinta zonas irregulares sobre tubo o esfera (pelaje, manchas de vaca, rayas). PARECIDO, lo más importante: antes de escribir, fíjate en proporciones, postura, hacia dónde mira y colores reales de cada parte. Para animales y personas usa tubo para tronco, cuello, cabeza, hocico, patas y cola (nunca cajas), con radios que se afinen; agrega ojos, fosas, orejas, cuernos, pezuñas y todo rasgo distintivo; usa entre 20 y 60 figuras. Un animal mide de largo en el eje x, con la cabeza hacia x negativa. El negro escríbelo como #1c1c1c. Un cubo mezclado o desordenado es {"tipo":"rubik","tam":3,"mezclado":true}. No pongas parametros en figuras salvo que el usuario los pida. El eje z apunta hacia arriba y el frente es y negativo. En "dim":2 usa puntos [x,y] y los tipos circulo (centro, radio, relleno), linea (puntos) y poligono (puntos, color). Los números pueden ser expresiones entre comillas con los parámetros. Los colores son #rrggbb. Un cubo Rubik es el tipo rubik; un círculo es circulo en dim 2. Un animal u objeto se arma con muchas partes bien proporcionadas (cabeza, cuerpo, orejas, ojos, hocico, patas, cola). Si el usuario envía una imagen y pide graficarla, reproduce sus formas principales: en 2D con poligonos y lineas siguiendo los contornos, o en 3D con las partes. No escribas código en otro lenguaje ni dibujes con texto.';
+const GRAPH_RULE=' GRÁFICAS: la aplicación dibuja gráficas y figuras interactivas. Responde con una frase breve y un bloque que empiece con ```grafica y termine con ```, con solo JSON válido (sin comentarios). Hay dos tipos. 1) FUNCIONES: {"dim":2,"variables":["t"],"ejes":["t","h"],"funciones":["h0 - g*t^2/2"],"parametros":{"h0":{"valor":150,"min":0,"max":500},"g":{"valor":9.8,"min":1,"max":20}},"rango":{"x":[0,6],"y":[0,160]}}. Para superficies usa "dim":3 y dos variables. Sintaxis de math.js, sin signo igual. Cada dato del problema del usuario (altura, velocidad, masa, coeficientes, etc.) debe ser un parámetro que aparezca en la función, con su valor; nunca escribas esos números fijos ni pongas parámetros que no se usen. 2) FIGURAS, para formas, objetos, animales, dibujos o imágenes (nunca uses funciones para esto): {"dim":3,"parametros":{"r":{"valor":1,"min":0.5,"max":3}},"figuras":[{"tipo":"esfera","centro":[0,0,0],"radio":"r","color":"#c98a4b"},{"tipo":"esfera","centro":[0,0,2],"radios":[1,0.8,0.6],"color":"#c98a4b"},{"tipo":"cilindro","de":[0,0,0],"a":[0,0,-2],"radio":0.3,"color":"#c98a4b"},{"tipo":"cono","de":[0,0,2],"a":[0,0,3],"radio":0.4,"color":"#8b5a2b"},{"tipo":"caja","centro":[0,0,0],"tam":[1,1,1],"color":"#36b6ff"},{"tipo":"rubik","centro":[0,0,0],"tam":3}]}. También está el tipo tubo, una forma suave y orgánica que sigue puntos [x,y,z,radio] con radio variable: {"tipo":"tubo","color":"#f2f2f2","puntos":[[-2,0,2,0.3],[-1.6,0,2,0.9],[0,0,1.9,1],[1.6,0,2.1,0.85],[2,0,2.2,0.3]],"manchas":[{"centro":[0,-0.9,2.2],"radio":0.8,"color":"#1c1c1c"}]}. manchas pinta zonas irregulares sobre tubo o esfera (pelaje, manchas de vaca, rayas). PARECIDO, lo más importante: antes de escribir, fíjate en proporciones, postura, hacia dónde mira y colores reales de cada parte. Para animales y personas usa tubo para tronco, cuello, cabeza, hocico, patas y cola (nunca cajas), con radios que se afinen; agrega ojos, fosas, orejas, cuernos, pezuñas y todo rasgo distintivo; usa entre 20 y 60 figuras. Un animal mide de largo en el eje x, con la cabeza hacia x negativa. El negro escríbelo como #1c1c1c. Un cubo mezclado o desordenado es {"tipo":"rubik","tam":3,"mezclado":true}. No pongas parametros en figuras salvo que el usuario los pida. El eje z apunta hacia arriba y el frente es y negativo. En "dim":2 usa puntos [x,y] y los tipos circulo (centro, radio, relleno), linea (puntos) y poligono (puntos, color). Los números pueden ser expresiones entre comillas con los parámetros. Los colores son #rrggbb. Un cubo Rubik es el tipo rubik; un círculo es circulo en dim 2. Un animal u objeto se arma con muchas partes bien proporcionadas (cabeza, cuerpo, orejas, ojos, hocico, patas, cola). Si el usuario envía una imagen y pide graficarla, constrúyela en 3D con sus partes (usa 2D solo si lo pide). En animales con manchas, pon de color base del tronco el claro y pinta las zonas oscuras con manchas amplias, como se ven en la foto. No escribas código en otro lenguaje ni dibujes con texto.';
 function drawTitle(){
   const item=conversations.find(x=>x.id===currentConversationId);
   $('toptitle').textContent=item&&(item.renamed||item.messages.length)?item.title:'';
@@ -178,7 +179,7 @@ function drawHistory(){
 function showHistory(open){$('drawer').classList.toggle('open',open);$('drawer').setAttribute('aria-hidden',String(!open));$('drawerShade').hidden=!open;if(open)drawHistory()}
 function openConversation(id){
   const item=conversations.find(x=>x.id===id);if(!item)return;
-  currentConversationId=id;chat=(item.messages||[]).map(x=>({role:x.role,text:x.text,shown:x.shown,imgs:x.imgs,calco:x.calco}));$('log').textContent='';
+  currentConversationId=id;chat=(item.messages||[]).map(x=>({role:x.role,text:x.text,shown:x.shown,imgs:x.imgs}));$('log').textContent='';
   for(const m of chat){const el=say(m.shown??m.text,m.role==='user'?'u':'');if(m.role!=='user')render(el,m.text);restoreImages(el,m)}
   $('status').textContent='';showHistory(false);drawHistory();
 }
@@ -233,23 +234,6 @@ function initHistory(){
 $('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChat').onclick=newConversation;$('newChatSide').onclick=newConversation;
 
 const NEON=['#ff3fd0','#36b6ff','#ffffff','#ffe34d','#ff7a3d'];
-function trace(url){
-  const box=document.createElement('div'),cv=document.createElement('canvas'),img=new Image();box.className='graph';box.append(cv);
-  img.onload=()=>{
-    const W=700,H=Math.round(W*img.height/img.width)||500;cv.width=W;cv.height=H;cv.style.height='auto';
-    const g=cv.getContext('2d',{willReadFrequently:true});g.filter='blur(1px)';g.drawImage(img,0,0,W,H);g.filter='none';
-    const src=g.getImageData(0,0,W,H).data,out=g.createImageData(W,H),lum=new Float32Array(W*H);
-    for(let i=0;i<W*H;i++)lum[i]=.3*src[i*4]+.59*src[i*4+1]+.11*src[i*4+2];
-    for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,gx=lum[i-W+1]+2*lum[i+1]+lum[i+W+1]-lum[i-W-1]-2*lum[i-1]-lum[i+W-1],gy=lum[i+W-1]+2*lum[i+W]+lum[i+W+1]-lum[i-W-1]-2*lum[i-W]-lum[i-W+1];
-      const edge=Math.min(1,Math.max(0,(Math.hypot(gx,gy)-50)/150)),top=Math.max(1,src[i*4],src[i*4+1],src[i*4+2]);
-      for(let c=0;c<3;c++)out.data[i*4+c]=src[i*4+c]*.65+edge*(src[i*4+c]/top*255);out.data[i*4+3]=255}
-    g.putImageData(out,0,0);g.strokeStyle='#39ff6a55';g.lineWidth=1;g.beginPath();
-    for(let x=0;x<=W;x+=50){g.moveTo(x,0);g.lineTo(x,H)}for(let y=H;y>=0;y-=50){g.moveTo(0,y);g.lineTo(W,y)}g.stroke();
-    g.strokeStyle='#39ff6a';g.lineWidth=3;g.strokeRect(1.5,1.5,W-3,H-3);g.fillStyle='#8dffa8';g.font='18px sans-serif';
-    for(let x=0;x<=W;x+=100)g.fillText(x/50,x+4,H-6);for(let y=100;y<H;y+=100)g.fillText(y/50,4,H-y-4);
-  };
-  img.src=url;return box;
-}
 function figure(spec){
   const flat=spec.dim!==3,params={},box=document.createElement('div'),cv=document.createElement('canvas');box.className='graph';box.append(cv);
   let yaw=flat?0:-.6,pitch=flat?0:.45,zoom=1,panX=0,panY=0,frame=0,faces=null,view;
@@ -264,7 +248,7 @@ function figure(spec){
     l.append(b,r,n);box.append(l);
   }
   function build(){
-    const out=[],add=(pts,color,fill,edge)=>out.push({pts,color,fill,edge});
+    const out=[],add=(pts,color,fill,edge,nor)=>out.push({pts,color,fill,edge,nor});
     const P=a=>{a=(a||[0,0,0]).map(num);return flat?[a[0]||0,0,a[1]||0]:[a[0]||0,a[1]||0,a[2]||0]};
     for(const f of spec.figuras){
       const color=/^#[0-9a-f]{6}$/i.test(f.color)?f.color:'#36b6ff',c=P(f.centro),r=num(f.radio??1),R=f.radios?f.radios.map(num):[r,r,r];
@@ -301,11 +285,11 @@ function figure(spec){
           for(let m=0;m<25;m++){let ax=rnd(3);if(ax===last)ax=(ax+1)%3;last=ax;const layer=rnd(2)*2-1,dir=rnd(2)*2-1,u=(ax+1)%3,v=(ax+2)%3;
             for(const k of st)if(k.pos[ax]===layer)for(const w of [k.pos,k.nor]){const x=w[u];w[u]=-dir*w[v];w[v]=dir*x}}}
         for(const k of st){const ax=k.nor.findIndex(q=>q),u=(ax+1)%3,v=(ax+2)%3;
-          add([[-1,-1],[1,-1],[1,1],[-1,1]].map(([du,dv])=>{const q=k.pos.map((x,d)=>c[d]+x*size);q[ax]+=k.nor[ax]*size/2;q[u]+=du*size/2;q[v]+=dv*size/2;return q}),k.col,true,'sticker')}
+          add([[-1,-1],[1,-1],[1,1],[-1,1]].map(([du,dv])=>{const q=k.pos.map((x,d)=>c[d]+x*size);q[ax]+=k.nor[ax]*size/2;q[u]+=du*size/2;q[v]+=dv*size/2;return q}),k.col,true,'sticker',k.nor)}
       }else if(f.tipo==='caja'){
         const t=(f.tam||[1,1,1]).map(num);
         for(let ax=0;ax<3;ax++)for(const side of [1,-1]){const u=(ax+1)%3,v=(ax+2)%3;
-          add([[-1,-1],[1,-1],[1,1],[-1,1]].map(([du,dv])=>{const q=[...c];q[ax]+=side*t[ax]/2;q[u]+=du*t[u]/2;q[v]+=dv*t[v]/2;return q}),color,true)}
+          add([[-1,-1],[1,-1],[1,1],[-1,1]].map(([du,dv])=>{const q=[...c];q[ax]+=side*t[ax]/2;q[u]+=du*t[u]/2;q[v]+=dv*t[v]/2;return q}),color,true,false,[0,1,2].map(d=>d===ax?side:0))}
       }
     }
     const all=out.flatMap(f=>f.pts),lo=[0,1,2].map(k=>Math.min(...all.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...all.map(p=>p[k])));
@@ -317,16 +301,20 @@ function figure(spec){
     cv.width=W*d;cv.height=H*d;const g=cv.getContext('2d');g.scale(d,d);g.fillStyle='#000';g.fillRect(0,0,W,H);g.lineJoin='round';
     faces=faces||build();const k=Math.min(W,H)*(flat?.8:.55)/view.size*zoom;
     const project=p=>{const [a,b,c]=p.map((q,i)=>q-view.mid[i]),x=a*Math.cos(yaw)-b*Math.sin(yaw),y=a*Math.sin(yaw)+b*Math.cos(yaw);
-      return[W/2+panX+x*k,H/2+panY-(c*Math.cos(pitch)+y*Math.sin(pitch))*k,y*Math.cos(pitch)-c*Math.sin(pitch)]};
+      const depth=y*Math.cos(pitch)-c*Math.sin(pitch),far=view.size*3.5,f=flat?1:far/Math.max(far*.3,far+depth);
+      return[W/2+panX+x*k*f,H/2+panY-(c*Math.cos(pitch)+y*Math.sin(pitch))*k*f,depth]};
+    const turn=([a,b,c])=>{const y=a*Math.sin(yaw)+b*Math.cos(yaw);return[a*Math.cos(yaw)-b*Math.sin(yaw),y*Math.cos(pitch)-c*Math.sin(pitch),c*Math.cos(pitch)+y*Math.sin(pitch)]};
+    const seen=f=>{if(flat||!f.nor)return true;const n=turn(f.nor),o=turn([0,1,2].map(i=>f.pts.reduce((a,p)=>a+p[i],0)/f.pts.length-view.mid[i]));return -n[0]*o[0]-n[1]*(o[1]+view.size*3.5)-n[2]*o[2]>0};
     const line=(pts,color,width,close,fill)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(close)g.closePath();if(fill){g.fillStyle=fill;g.fill()}g.strokeStyle=color;g.lineWidth=width;g.stroke()};
     const m=view.size*.75,mid=view.mid;
-    for(let i=0;i<=12;i++){const t=(i/6-1)*m,u=flat?[[mid[0]+t,0,mid[2]-m],[mid[0]+t,0,mid[2]+m]]:[[mid[0]+t,mid[1]-m,view.floor],[mid[0]+t,mid[1]+m,view.floor]],v=flat?[[mid[0]-m,0,mid[2]+t],[mid[0]+m,0,mid[2]+t]]:[[mid[0]-m,mid[1]+t,view.floor],[mid[0]+m,mid[1]+t,view.floor]];
+    for(let i=0;i<=12&&(flat||pitch>=0);i++){const t=(i/6-1)*m,u=flat?[[mid[0]+t,0,mid[2]-m],[mid[0]+t,0,mid[2]+m]]:[[mid[0]+t,mid[1]-m,view.floor],[mid[0]+t,mid[1]+m,view.floor]],v=flat?[[mid[0]-m,0,mid[2]+t],[mid[0]+m,0,mid[2]+t]]:[[mid[0]-m,mid[1]+t,view.floor],[mid[0]+m,mid[1]+t,view.floor]];
       for(const l of [u,v])line(l.map(project),'#12742e',1)}
-    const list=faces.map(f=>{const q=f.pts.map(project);return{f,q,z:q.reduce((a,p)=>a+p[2],0)/q.length}});
+    const list=faces.filter(seen).map(f=>{const q=f.pts.map(project);return{f,q,z:q.reduce((a,p)=>a+p[2],0)/q.length}});
     if(!flat)list.sort((a,b)=>b.z-a.z);
     for(const {f,q} of list){
       if(!f.fill)line(q,f.color,2.4,false);
-      else if(f.edge==='sticker')line(q,'#000',3,true,f.color);
+      else if(f.edge==='sticker'){const n=turn(f.nor),light=.62+.38*Math.max(0,-n[0]*.4-n[1]*.8+n[2]*.45);
+        line(q,'#000',3,true,'rgb('+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(f.color.slice(i,i+2),16)*light)))+')')}
       else{
         const e1=[0,1,2].map(i=>q[1][i]*(i<2?1:k)-q[0][i]*(i<2?1:k)),e2=[0,1,2].map(i=>q[2][i]*(i<2?1:k)-q[0][i]*(i<2?1:k));
         const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],len=Math.hypot(...n)||1;
@@ -434,6 +422,10 @@ function graph(spec){
   return box;
 }
 
+function rich(node,text){
+  text.split(/\*\*(.+?)\*\*/).forEach((t,j)=>{if(j%2){const b=document.createElement('b');b.textContent=t;node.append(b)}else node.append(t)});
+  math(node);
+}
 function render(el,text){
   el.textContent='';
   text.split(/^[ \t]*```/m).forEach((part,i)=>{
@@ -449,11 +441,14 @@ function render(el,text){
       };
       box.append(btn,pre);el.append(box);
     }else if(part.trim()){
-      const span=document.createElement('span');
-      part.trim().split(/\*\*(.+?)\*\*/).forEach((t,j)=>{
-        if(j%2){const b=document.createElement('b');b.textContent=t;span.append(b)}else span.append(t);
+      part.split(/((?:^[ \t]*\|.*\|[ \t]*(?:\n|$)){2,})/m).forEach((piece,n)=>{
+        if(!piece.trim())return;
+        const rows=n%2?piece.trim().split('\n').map(r=>r.trim().slice(1,-1).split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|'))):[];
+        if(rows[1]?.every(c=>/^:?-+:?$/.test(c))){
+          const wrap=document.createElement('div'),table=document.createElement('table');wrap.className='tabla';wrap.append(table);el.append(wrap);
+          rows.forEach((cells,r)=>{if(r===1)return;const tr=table.insertRow();cells.forEach(c=>{const cell=document.createElement(r?'td':'th');tr.append(cell);rich(cell,c)})});
+        }else{const span=document.createElement('span');el.append(span);rich(span,piece.trim())}
       });
-      el.append(span);math(span);
     }
   });
 }
@@ -945,14 +940,15 @@ async function send(){
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     if(math&&!simple&&!wants&&typed)system+='\nFORMATO OBLIGATORIO (tiene prioridad sobre cualquier otra indicación de formato): escribe para una pantalla de celular. Usa apartados cortos y pasos numerados, con una sola idea por paso en una o dos frases. Toda ecuación o fracción va sola en su propia línea entre $$ y $$, con una línea en blanco antes y después; nunca la metas dentro de un párrafo. Dentro del texto solo símbolos cortos como $x$. Parte las cadenas largas de igualdades en varias ecuaciones. Termina con el apartado Resultado y la respuesta final sola en su línea.';
     if(wantsGraph)system+=GRAPH_RULE;
+    if(!wants)system+=' Si el usuario pide una tabla, un cuadro comparativo o los datos se entienden mejor así, usa una tabla en formato Markdown (fila de encabezados, fila de guiones y filas separadas con |), sin ponerla dentro de un bloque de código.';
     if(simple&&!hasAttachment&&!wantsGraph)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
-    const tracing=photos.length>0&&wantsGraph&&!math&&!wants&&/gr[aá]fi|dib[uú]j|haz eso|lo mismo|\bplano\b/i.test(typed)&&!/3\s?d|funci|ecuaci/i.test(typed);
     const writer=typer(out);let text;
-    try{text=tracing?'Aquí tienes tu imagen graficada en el plano. ✨':await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
+    try{text=await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
+    text=text.replace(/"mezclado"\s*:\s*(true|\d+)/g,()=>'"mezclado":'+(2+Math.floor(Math.random()*1e9)));
     if(wants){
       out.hidden=false;
       const label=text.match(/NOMBRE_BAGAC\**:?\**[ \t]*(.+)/)?.[1]||'';
@@ -964,11 +960,11 @@ async function send(){
       saveTarget=out;
       fileName=(label||body.split('\n').find(l=>l.trim())||'').replace(/[\\/:*?"<>|#`.]/g,'').trim().slice(0,60)||'documento';
       try{if(!body)throw Error('vacío');await(format==='txt'?toTXT:format==='pdf'?(apa?apaPDF:toPDF):(apa?apaWord:toWord))(body)}catch(e){out.textContent='No se pudo crear el archivo. Recarga e intenta otra vez.'}
-    }else{render(out,text);if(tracing){out.hidden=false;photos.forEach(u=>out.append(trace(u)))}}
+    }else{render(out,text);}
     
     if(!simple)progress('BAGAC: Estoy comprobando que la respuesta esté completa.');
     if(file)chat.forEach(x=>delete x.file);
-    chat.push({role:'user',text:q,file,shown:typed,imgs},{role:'model',text,calco:tracing?imgs:undefined});
+    chat.push({role:'user',text:q,file,shown:typed,imgs},{role:'model',text});
     saveHistory();
     for(const p of pages){
       const a=document.createElement('a');a.textContent=p.title;a.target='_blank';
