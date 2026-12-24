@@ -46,7 +46,6 @@ html,body{overflow-x:hidden}
 .thumb{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-top:6px;cursor:zoom-in}
 .m audio{display:block;width:100%;margin-top:6px}
 #viewer{position:fixed;inset:0;z-index:6;background:#000;display:flex;flex-direction:column}
-#tools{display:flex;gap:8px;justify-content:flex-end;padding:8px}#tools button{min-width:48px}
 #stage{flex:1;overflow:auto;touch-action:pan-x pan-y}#big{display:block;width:100%;max-width:none}
 #menu{max-height:0;margin:0;overflow:hidden;opacity:0;transform:translateY(16px);visibility:hidden;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease,visibility 0s .25s}
 #menu.open{max-height:170px;margin:8px 0;opacity:1;transform:none;visibility:visible;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease}
@@ -83,7 +82,7 @@ small{color:var(--mut)}
 </div>
 </main>
 <div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong>Historial</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
-<div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="tools"><button type="button" id="less" aria-label="Alejar">−</button><button type="button" id="more" aria-label="Acercar">+</button><button type="button" id="close">Cerrar</button></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
+<div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
@@ -301,9 +300,8 @@ function setZoom(z){
   box.scrollLeft=x-box.clientWidth/2;box.scrollTop=y-box.clientHeight/2;
 }
 function view(url){$('big').src=url;$('viewer').hidden=false;setZoom(1);$('stage').scrollTo(0,0)}
-$('close').onclick=()=>$('viewer').hidden=true;
-$('more').onclick=()=>setZoom(zoom*1.5);
-$('less').onclick=()=>setZoom(zoom/1.5);
+$('viewer').onclick=e=>{if(e.target!==$('big'))$('viewer').hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('viewer').hidden=true});
 $('big').ondblclick=()=>setZoom(zoom>1?1:2.5);
 let pinch=0;
 const gap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
@@ -625,6 +623,7 @@ async function send(){
     if(math&&simple)system+=' Es una operación aritmética breve: calcula con exactitud, muestra la operación y el resultado, sin una explicación extensa. ';
     if(math&&!simple)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
+    if(math&&!simple&&!wants)system+='\nFORMATO OBLIGATORIO (tiene prioridad sobre cualquier otra indicación de formato): escribe para una pantalla de celular. Usa apartados cortos y pasos numerados, con una sola idea por paso en una o dos frases. Toda ecuación o fracción va sola en su propia línea entre $$ y $$, con una línea en blanco antes y después; nunca la metas dentro de un párrafo. Dentro del texto solo símbolos cortos como $x$. Parte las cadenas largas de igualdades en varias ecuaciones. Termina con el apartado Resultado y la respuesta final sola en su línea.';
     if(simple&&!hasAttachment)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
