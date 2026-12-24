@@ -75,13 +75,7 @@ main{padding-top:80px}
 .m:has(.graph){align-self:stretch;width:auto}
 .tabla{overflow-x:auto;margin:8px 0;white-space:normal;line-height:1.4}.tabla table{border-collapse:collapse;min-width:100%;font-size:14px}.tabla th,.tabla td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;min-width:70px;overflow-wrap:normal}.tabla th{background:#153d27;color:var(--green)}
 .m:has(.tabla){align-self:stretch;width:auto}
-#tools{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;padding:12px 16px 32px}
-#tools>div{max-width:608px;margin:auto}#toolHead{display:flex;align-items:center;gap:12px;margin-bottom:12px}#toolHead strong{font-size:20px}
-#tools details{border-bottom:1px solid var(--line);padding:4px 0}#tools summary{padding:12px 4px;font-weight:700;cursor:pointer}#tools details[open] summary{color:var(--green)}
-#tools label{display:block;font-size:13px;color:var(--mut);margin:8px 0}#tools label input,#tools label textarea{display:block;width:100%;margin-top:4px}
-#tools textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.acts button{padding:8px 14px;font-size:14px}
-.result{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.result.bad{color:#ff8a80}.result .graph{white-space:normal}
+.calc{border-left:3px solid var(--green);padding:4px 0 4px 12px;margin:8px 0;font-weight:600}.calc.bad{color:#ff8a80;border-color:#ff8a80}
 </style>
 </head>
 <body>
@@ -98,7 +92,6 @@ main{padding-top:80px}
 <button type="button" class="pick" data-f="doc">Archivo</button>
 <button type="button" id="voice">Audio</button>
 <button type="button" id="phone">Llamada</button>
-<button type="button" id="openTools">Herramientas</button>
 </div>
 <div class="row" id="rec" hidden><small id="time">Grabando 0:00</small><button type="button" id="cancel">Cancelar</button><button type="button" class="go" id="stop">Enviar audio</button></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
@@ -110,7 +103,6 @@ main{padding-top:80px}
 </div>
 </main>
 <div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
-<div id="tools" hidden role="dialog" aria-label="Herramientas"><div><div id="toolHead"><button type="button" id="closeTools" aria-label="Volver">←</button><strong>Herramientas</strong></div><div id="toolBody"></div></div></div>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
@@ -653,11 +645,68 @@ function rich(node,text){
   text.split(/\*\*(.+?)\*\*/).forEach((t,j)=>{if(j%2){const b=document.createElement('b');b.textContent=t;node.append(b)}else node.append(t)});
   math(node);
 }
+
+// ---- Herramientas: cálculos locales, funcionan sin clave ----
+const TOOLS=(()=>{
+  const M=()=>{if(!window.math_)throw Error('No se cargó el motor matemático. Revisa tu conexión.');return window.math_};
+  const N=()=>{if(!window.nerdamer)throw Error('No se cargó el motor de álgebra. Revisa tu conexión.');return window.nerdamer};
+  const fmt=v=>M().format(v,{precision:10});
+  const number=(t,name)=>{let v;try{v=M().evaluate(String(t))}catch(e){}if(typeof v!=='number'||!isFinite(v))throw Error(name+': escribe un número válido.');return v};
+  const list=t=>{const a=String(t).trim().split(/[\s,;]+/).filter(Boolean).map(Number);if(!a.length||!a.every(isFinite))throw Error('Escribe números separados por comas.');return a};
+  const matrix=t=>{const A=String(t).trim().split(/[;\n]+/).filter(r=>r.trim()).map(list);if(!A.length||A.some(r=>r.length!==A[0].length))throw Error('Todas las filas deben tener el mismo número de columnas.');return A};
+  const show=A=>A.map(r=>r.map(fmt).join('   ')).join('\n');
+
+  return [
+  {name:'Calculadora',fields:[['e','Operación','sqrt(2)*sin(pi/4) + 5!']],actions:[
+    ['Calcular',v=>fmt(M().evaluate(v.e))]]},
+  {name:'Álgebra y cálculo',hint:'Variable x. Para resolver puedes escribir la ecuación con signo igual.',fields:[['e','Expresión o ecuación','x^2 - 5*x + 6'],['a','Desde (integral definida)','0'],['b','Hasta','1']],actions:[
+    ['Resolver',v=>{const r=N().solve(v.e,'x').toString();return r==='[]'?'No encontré raíces con este método.':'x = '+r}],
+    ['Derivar',v=>N().diff(v.e,'x').toString()],
+    ['Integrar',v=>{const r=N().integrate(v.e,'x').toString();if(r.includes('integrate('))throw Error('No hallé una primitiva. Prueba la integral definida.');return r+' + C'}],
+    ['Integral definida',v=>{
+      const f=M().compile(v.e),a=number(v.a,'Desde'),b=number(v.b,'Hasta');
+      const simpson=n=>{const h=(b-a)/n;let s=0;for(let i=0;i<=n;i++){const y=f.evaluate({x:a+i*h});if(typeof y!=='number'||!isFinite(y))throw Error('La función no está definida en todo el intervalo.');s+=(i===0||i===n?1:i%2?4:2)*y}return s*h/3};
+      const coarse=simpson(1000),fine=simpson(2000);
+      return '≈ '+fmt(fine)+(Math.abs(fine-coarse)>1e-6*Math.max(1,Math.abs(fine))?'\nAviso: el resultado no es estable; revisa singularidades u oscilaciones.':'');
+    }],
+    ['Factorizar',v=>N()('factor('+v.e+')').toString()],
+    ['Simplificar',v=>N()('simplify('+v.e+')').toString()]]},
+  {name:'Matrices y sistemas',hint:'Una fila por línea (o separadas por ;). b solo se usa para resolver Ax = b.',fields:[['A','Matriz A','2, 1\n1, 3',true],['b','Vector b','1, 2']],actions:[
+    ['Resolver Ax = b',v=>{const A=matrix(v.A),b=list(v.b);if(A.length!==A[0].length||b.length!==A.length)throw Error('A debe ser cuadrada y b del mismo tamaño.');return M().lusolve(A,b).map((r,i)=>'x'+(i+1)+' = '+fmt(r[0])).join('\n')}],
+    ['Determinante e inversa',v=>{const A=matrix(v.A),d=M().det(A);let inv;try{inv=show(M().inv(A))}catch(e){inv='No existe (matriz singular).'}return 'det = '+fmt(d)+'\nInversa:\n'+inv}],
+    ['Autovalores',v=>{const e=M().eigs(matrix(v.A),{eigenvectors:false}).values;return 'λ = '+(e.toArray?e.toArray():e).map(fmt).join(', ')}]]},
+  {name:'Estadística',hint:'Para la regresión, x e y deben tener la misma cantidad de datos.',fields:[['x','Datos (x)','1, 2, 3, 4, 5'],['y','Datos y (solo regresión)','2.1, 4, 5.9, 8.2, 10.1']],actions:[
+    ['Resumen de x',v=>{const a=list(v.x).sort((p,q)=>p-q),n=a.length,m=M();return `n = ${n}\nMedia = ${fmt(m.mean(a))}\nMediana = ${fmt(m.median(a))}\nMínimo = ${a[0]}\nMáximo = ${a[n-1]}`+(n>1?`\nDesviación estándar (muestral) = ${fmt(m.std(a))}`:'')}],
+    ['Regresión lineal',v=>{const x=list(v.x),y=list(v.y),n=x.length;if(n<2||y.length!==n)throw Error('x e y necesitan la misma cantidad de datos (mínimo 2).');const mx=M().mean(x),my=M().mean(y);let sxx=0,sxy=0,syy=0;x.forEach((a,i)=>{sxx+=(a-mx)**2;sxy+=(a-mx)*(y[i]-my);syy+=(y[i]-my)**2});if(!sxx)throw Error('Todos los valores x son iguales.');const m=sxy/sxx,b=my-m*mx;return `y = ${fmt(m)}·x ${b<0?'−':'+'} ${fmt(Math.abs(b))}`+(syy?`\nR² = ${fmt(sxy*sxy/(sxx*syy))}`:'')}]]},
+  {name:'Ecuación diferencial',hint:"Resuelve y' = f(x, y) con Runge-Kutta de orden 4.",fields:[['f',"f(x, y)",'y - x^2 + 1'],['x','x inicial','0'],['y','y inicial','0.5'],['end','x final','2']],actions:[
+    ['Resolver',v=>{const f=M().compile(v.f);let x=number(v.x,'x inicial'),y=number(v.y,'y inicial');const end=number(v.end,'x final'),n=1000,h=(end-x)/n,F=(a,b)=>f.evaluate({x:a,y:b});for(let i=0;i<n;i++){const k1=F(x,y),k2=F(x+h/2,y+h*k1/2),k3=F(x+h/2,y+h*k2/2),k4=F(x+h,y+h*k3);y+=h*(k1+2*k2+2*k3+k4)/6;x+=h;if(typeof y!=='number'||!isFinite(y))throw Error('La solución deja de ser finita cerca de x = '+fmt(x))}return 'y('+fmt(end)+') ≈ '+fmt(y)}]]},
+  {name:'Unidades',hint:'Ejemplos: km/h, m/s, degC, degF, lb, kg, inch, cm, J, cal.',fields:[['v','Cantidad con unidad','100 km/h'],['u','Convertir a','m/s']],actions:[
+    ['Convertir',v=>fmt(M().evaluate(`(${v.v}) to ${v.u}`))]]}
+  ];
+})();
+
+const CALC_RULE=" CÁLCULOS: la aplicación calcula en el dispositivo y muestra el resultado dentro del chat. Cuando pidan una operación de esta lista con datos concretos, explica brevemente el método y pon un bloque que empiece con ```calculo y termine con ```, con solo JSON válido, todos los valores como texto. No escribas tú el valor final: lo muestra la aplicación. Variable x, sintaxis de math.js. Formas: {\"op\":\"calcular\",\"e\":\"sqrt(2)*5!\"} {\"op\":\"resolver\",\"e\":\"x^2-5*x+6=0\"} {\"op\":\"derivar\",\"e\":\"x^3\"} {\"op\":\"integrar\",\"e\":\"x^2\"} {\"op\":\"integral\",\"e\":\"x^2\",\"a\":\"0\",\"b\":\"1\"} {\"op\":\"factorizar\",\"e\":\"x^2-1\"} {\"op\":\"simplificar\",\"e\":\"(x^2-1)/(x-1)\"} {\"op\":\"sistema\",\"A\":\"2,1;1,3\",\"b\":\"1,2\"} {\"op\":\"inversa\",\"A\":\"2,1;1,3\"} {\"op\":\"autovalores\",\"A\":\"2,1;1,3\"} {\"op\":\"estadistica\",\"x\":\"1,2,3\"} {\"op\":\"regresion\",\"x\":\"1,2,3\",\"y\":\"2,4,6\"} {\"op\":\"edo\",\"f\":\"y-x\",\"x\":\"0\",\"y\":\"1\",\"end\":\"2\"} {\"op\":\"unidades\",\"v\":\"100 km/h\",\"u\":\"m/s\"}. Para cualquier otra cosa responde normal, sin ese bloque.";
+const CALC_OPS={calcular:'Calcular',resolver:'Resolver',derivar:'Derivar',integrar:'Integrar',integral:'Integral definida',factorizar:'Factorizar',simplificar:'Simplificar',sistema:'Resolver Ax = b',inversa:'Determinante e inversa',autovalores:'Autovalores',estadistica:'Resumen de x',regresion:'Regresión lineal',edo:'Resolver',unidades:'Convertir'};
+function compute(code){
+  const v=JSON.parse(code),label=CALC_OPS[v.op];
+  const tool=TOOLS.find(t=>v.op==='edo'?t.name==='Ecuación diferencial':t.actions.some(a=>a[0]===label));
+  return tool.actions.find(a=>a[0]===label)[1](v);
+}
+function calcBox(code){
+  const box=document.createElement('div'),out=document.createElement('div');box.className='calc';
+  try{out.textContent=compute(code)}catch(e){out.textContent='No pude calcularlo: '+e.message;box.classList.add('bad')}
+  box.append(out);return box;
+}
+function withResults(text){
+  return text.replace(/```c[aá]lculo\s*([\s\S]*?)```/gi,(all,code)=>{try{return all+'\n[Resultado calculado por la aplicación: '+compute(code)+']'}catch(e){return all}});
+}
+
 function render(el,text){
   el.textContent='';
   text.split(/^[ \t]*```/m).forEach((part,i)=>{
     if(i%2){
       const code=part.replace(/^[^\n]*\n/,'').replace(/\n$/,'');
+      if(/^c[aá]lculo/i.test(part)){el.append(calcBox(code));return}
       if(/^gr[aá]fica/i.test(part)){try{el.append(graph(JSON.parse(code)));return}catch(e){}}
       const box=document.createElement('div'),btn=document.createElement('button'),pre=document.createElement('pre');
       box.className='code';btn.type='button';btn.textContent='Copiar código';pre.textContent=code;
@@ -1160,7 +1209,7 @@ async function send(){
     const historyLimit=hasAttachment?6:(simple?4:12);
     const contents=chat.slice(-historyLimit).map(x=>({
       role:x.role,
-      parts:x.file&&!hasAttachment?[...x.file,{text:x.text}]:[{text:x.text}]
+      parts:x.file&&!hasAttachment?[...x.file,{text:x.text}]:[{text:x.role==='model'?withResults(x.text):x.text}]
     }));
     contents.push({role:'user',parts:file?[{text:q},...file]:[{text:q}]});
     const review=!wants&&/error|corrige|revisa|ortograf|redacci[oó]n/i.test(typed)&&!coding&&!math;
@@ -1169,6 +1218,7 @@ async function send(){
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     if(math&&!simple&&!wants&&typed)system+='\nFORMATO OBLIGATORIO (tiene prioridad sobre cualquier otra indicación de formato): escribe para una pantalla de celular. Usa apartados cortos y pasos numerados, con una sola idea por paso en una o dos frases. Toda ecuación o fracción va sola en su propia línea entre $$ y $$, con una línea en blanco antes y después; nunca la metas dentro de un párrafo. Dentro del texto solo símbolos cortos como $x$. Parte las cadenas largas de igualdades en varias ecuaciones. Termina con el apartado Resultado y la respuesta final sola en su línea.';
     if(wantsGraph)system+=GRAPH_RULE;
+    if(!coding&&!simple&&!wants)system+=CALC_RULE;
     if(!wants)system+=' Si el usuario pide una tabla, un cuadro comparativo o los datos se entienden mejor así, usa una tabla en formato Markdown (fila de encabezados, fila de guiones y filas separadas con |), sin ponerla dentro de un bloque de código.';
     if(simple&&!hasAttachment&&!wantsGraph)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
@@ -1269,102 +1319,6 @@ $('phone').onclick=async()=>{
 };
 $('hang').onclick=hang;
 $('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
-
-// ---- Herramientas: cálculos locales, funcionan sin clave ----
-const TOOLS=(()=>{
-  const M=()=>{if(!window.math_)throw Error('No se cargó el motor matemático. Revisa tu conexión.');return window.math_};
-  const N=()=>{if(!window.nerdamer)throw Error('No se cargó el motor de álgebra. Revisa tu conexión.');return window.nerdamer};
-  const fmt=v=>M().format(v,{precision:10});
-  const number=(t,name)=>{let v;try{v=M().evaluate(String(t))}catch(e){}if(typeof v!=='number'||!isFinite(v))throw Error(name+': escribe un número válido.');return v};
-  const list=t=>{const a=String(t).trim().split(/[\s,;]+/).filter(Boolean).map(Number);if(!a.length||!a.every(isFinite))throw Error('Escribe números separados por comas.');return a};
-  const matrix=t=>{const A=String(t).trim().split(/[;\n]+/).filter(r=>r.trim()).map(list);if(!A.length||A.some(r=>r.length!==A[0].length))throw Error('Todas las filas deben tener el mismo número de columnas.');return A};
-  const show=A=>A.map(r=>r.map(fmt).join('   ')).join('\n');
-
-  return [
-  {name:'Calculadora',fields:[['e','Operación','sqrt(2)*sin(pi/4) + 5!']],actions:[
-    ['Calcular',v=>fmt(M().evaluate(v.e))]]},
-  {name:'Gráfica',hint:'Usa x para una curva; x e y para una superficie. Varias funciones: sepáralas con punto y coma.',fields:[['f','Función','sin(x); x^2/10']],actions:[
-    ['Graficar',v=>{
-      const funciones=v.f.split(';').map(s=>s.trim()).filter(Boolean);if(!funciones.length)throw Error('Escribe una función.');
-      const is3=funciones.some(f=>/\by\b/.test(f.replace(/^\s*y\s*=/,'')));
-      const node=graph({dim:is3?3:2,variables:is3?['x','y']:['x'],funciones});
-      return{node,text:'Gráfica de: '+funciones.join('; ')};
-    }]]},
-  {name:'Álgebra y cálculo',hint:'Variable x. Para resolver puedes escribir la ecuación con signo igual.',fields:[['e','Expresión o ecuación','x^2 - 5*x + 6'],['a','Desde (integral definida)','0'],['b','Hasta','1']],actions:[
-    ['Resolver',v=>{const r=N().solve(v.e,'x').toString();return r==='[]'?'No encontré raíces con este método.':'x = '+r}],
-    ['Derivar',v=>N().diff(v.e,'x').toString()],
-    ['Integrar',v=>{const r=N().integrate(v.e,'x').toString();if(r.includes('integrate('))throw Error('No hallé una primitiva. Prueba la integral definida.');return r+' + C'}],
-    ['Integral definida',v=>{
-      const f=M().compile(v.e),a=number(v.a,'Desde'),b=number(v.b,'Hasta');
-      const simpson=n=>{const h=(b-a)/n;let s=0;for(let i=0;i<=n;i++){const y=f.evaluate({x:a+i*h});if(typeof y!=='number'||!isFinite(y))throw Error('La función no está definida en todo el intervalo.');s+=(i===0||i===n?1:i%2?4:2)*y}return s*h/3};
-      const coarse=simpson(1000),fine=simpson(2000);
-      return '≈ '+fmt(fine)+(Math.abs(fine-coarse)>1e-6*Math.max(1,Math.abs(fine))?'\nAviso: el resultado no es estable; revisa singularidades u oscilaciones.':'');
-    }],
-    ['Factorizar',v=>N()('factor('+v.e+')').toString()],
-    ['Simplificar',v=>N()('simplify('+v.e+')').toString()]]},
-  {name:'Matrices y sistemas',hint:'Una fila por línea (o separadas por ;). b solo se usa para resolver Ax = b.',fields:[['A','Matriz A','2, 1\n1, 3',true],['b','Vector b','1, 2']],actions:[
-    ['Resolver Ax = b',v=>{const A=matrix(v.A),b=list(v.b);if(A.length!==A[0].length||b.length!==A.length)throw Error('A debe ser cuadrada y b del mismo tamaño.');return M().lusolve(A,b).map((r,i)=>'x'+(i+1)+' = '+fmt(r[0])).join('\n')}],
-    ['Determinante e inversa',v=>{const A=matrix(v.A),d=M().det(A);let inv;try{inv=show(M().inv(A))}catch(e){inv='No existe (matriz singular).'}return 'det = '+fmt(d)+'\nInversa:\n'+inv}],
-    ['Autovalores',v=>{const e=M().eigs(matrix(v.A),{eigenvectors:false}).values;return 'λ = '+(e.toArray?e.toArray():e).map(fmt).join(', ')}]]},
-  {name:'Estadística',hint:'Para la regresión, x e y deben tener la misma cantidad de datos.',fields:[['x','Datos (x)','1, 2, 3, 4, 5'],['y','Datos y (solo regresión)','2.1, 4, 5.9, 8.2, 10.1']],actions:[
-    ['Resumen de x',v=>{const a=list(v.x).sort((p,q)=>p-q),n=a.length,m=M();return `n = ${n}\nMedia = ${fmt(m.mean(a))}\nMediana = ${fmt(m.median(a))}\nMínimo = ${a[0]}\nMáximo = ${a[n-1]}`+(n>1?`\nDesviación estándar (muestral) = ${fmt(m.std(a))}`:'')}],
-    ['Regresión lineal',v=>{const x=list(v.x),y=list(v.y),n=x.length;if(n<2||y.length!==n)throw Error('x e y necesitan la misma cantidad de datos (mínimo 2).');const mx=M().mean(x),my=M().mean(y);let sxx=0,sxy=0,syy=0;x.forEach((a,i)=>{sxx+=(a-mx)**2;sxy+=(a-mx)*(y[i]-my);syy+=(y[i]-my)**2});if(!sxx)throw Error('Todos los valores x son iguales.');const m=sxy/sxx,b=my-m*mx;return `y = ${fmt(m)}·x ${b<0?'−':'+'} ${fmt(Math.abs(b))}`+(syy?`\nR² = ${fmt(sxy*sxy/(sxx*syy))}`:'')}]]},
-  {name:'Ecuación diferencial',hint:"Resuelve y' = f(x, y) con Runge-Kutta de orden 4.",fields:[['f',"f(x, y)",'y - x^2 + 1'],['x','x inicial','0'],['y','y inicial','0.5'],['end','x final','2']],actions:[
-    ['Resolver',v=>{const f=M().compile(v.f);let x=number(v.x,'x inicial'),y=number(v.y,'y inicial');const end=number(v.end,'x final'),n=1000,h=(end-x)/n,F=(a,b)=>f.evaluate({x:a,y:b});for(let i=0;i<n;i++){const k1=F(x,y),k2=F(x+h/2,y+h*k1/2),k3=F(x+h/2,y+h*k2/2),k4=F(x+h,y+h*k3);y+=h*(k1+2*k2+2*k3+k4)/6;x+=h;if(typeof y!=='number'||!isFinite(y))throw Error('La solución deja de ser finita cerca de x = '+fmt(x))}return 'y('+fmt(end)+') ≈ '+fmt(y)}]]},
-  {name:'Unidades',hint:'Ejemplos: km/h, m/s, degC, degF, lb, kg, inch, cm, J, cal.',fields:[['v','Cantidad con unidad','100 km/h'],['u','Convertir a','m/s']],actions:[
-    ['Convertir',v=>fmt(M().evaluate(`(${v.v}) to ${v.u}`))]]}
-  ];
-})();
-
-const panel=$('tools');
-const closeTools=()=>{if(history.state?.t)history.back();else panel.hidden=true};
-function buildTools(){
-  const body=$('toolBody');
-  TOOLS.forEach(tool=>{
-    const card=document.createElement('details');card.name='tool';
-    const title=document.createElement('summary');title.textContent=tool.name;card.append(title);
-    if(tool.hint){const h=document.createElement('small');h.textContent=tool.hint;card.append(h)}
-    const inputs={};
-    for(const [id,label,value,multi] of tool.fields){
-      const l=document.createElement('label'),i=document.createElement(multi?'textarea':'input');
-      i.value=value;i.spellcheck=false;i.setAttribute('autocapitalize','off');if(multi)i.rows=3;
-      l.append(label,i);card.append(l);inputs[id]=i;
-    }
-    const row=document.createElement('div'),out=document.createElement('div'),after=document.createElement('div');
-    row.className='acts';out.className='result';out.setAttribute('aria-live','polite');after.className='acts';after.hidden=true;
-    let last='';
-    for(const [label,run] of tool.actions){
-      const b=document.createElement('button');b.type='button';b.textContent=label;
-      b.onclick=()=>{
-        const v=Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.value]));
-        out.textContent='';after.hidden=true;out.classList.remove('bad');
-        try{
-          const r=run(v),text=typeof r==='string'?r:r.text;
-          if(r.node)out.append(r.node);else out.textContent=text;
-          last=`Herramienta: ${tool.name} (${label})\nDatos: ${tool.fields.map(f=>f[1]+' = '+v[f[0]]).join('; ')}\nResultado: ${text}`;
-          after.hidden=false;
-        }catch(e){out.classList.add('bad');out.textContent=e.message||'Revisa los datos.'}
-      };
-      row.append(b);
-    }
-    const copy=document.createElement('button'),ask_=document.createElement('button');
-    copy.type=ask_.type='button';copy.textContent='Copiar';ask_.textContent='Explicar en el chat';
-    copy.onclick=async()=>{try{await navigator.clipboard.writeText(last);copy.textContent='Copiado'}catch(e){copy.textContent='No se pudo copiar'}setTimeout(()=>copy.textContent='Copiar',2000)};
-    ask_.onclick=()=>{
-      closeTools();$('q').value='Explica paso a paso y verifica este resultado.\n'+last;
-      if(!busy)send();
-    };
-    after.append(copy,ask_);card.append(row,out,after);body.append(card);
-  });
-}
-$('openTools').onclick=()=>{
-  menu(false);
-  if(!$('toolBody').childElementCount)buildTools();
-  panel.hidden=false;history.pushState({t:1},'');
-};
-$('closeTools').onclick=closeTools;
-addEventListener('popstate',()=>panel.hidden=!history.state?.t);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)closeTools()});
 </script>
 </body>
 </html>
