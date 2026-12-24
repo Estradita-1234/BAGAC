@@ -75,6 +75,15 @@ main{padding-top:80px}
 .m:has(.graph){align-self:stretch;width:auto}
 .tabla{overflow-x:auto;margin:8px 0;white-space:normal;line-height:1.4}.tabla table{border-collapse:collapse;min-width:100%;font-size:14px}.tabla th,.tabla td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;min-width:70px;overflow-wrap:normal}.tabla th{background:#153d27;color:var(--green)}
 .m:has(.tabla){align-self:stretch;width:auto}
+#motorModal{position:fixed;inset:0;z-index:40;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px}
+#motorModal>div{width:100%;max-width:720px;max-height:90vh;overflow:auto;background:#101713;border:1px solid var(--line);border-radius:18px;padding:16px}
+#motorModal h2{margin:0 0 4px;color:var(--green);font-size:20px}
+#motorModal label{display:block;font-weight:600;margin:8px 0 4px;color:var(--green);font-size:13px}
+#motorModal textarea,#motorModal input,#motorModal select{width:100%;background:#040a07;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:13px/1.4 monospace}
+#motorModal pre{background:#040a07;border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;font:12.5px/1.5 monospace;margin:10px 0 0;white-space:pre-wrap}
+#motorCv{display:block;width:100%;height:260px;background:#000;border:1px solid var(--line);border-radius:12px;margin-top:10px}
+.motorHead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.motorHead button{margin-left:auto;padding:6px 12px}
 </style>
 </head>
 <body>
@@ -91,6 +100,7 @@ main{padding-top:80px}
 <button type="button" class="pick" data-f="doc">Archivo</button>
 <button type="button" id="voice">Audio</button>
 <button type="button" id="phone">Llamada</button>
+<button type="button" id="openMotor">Motor</button>
 </div>
 <div class="row" id="rec" hidden><small id="time">Grabando 0:00</small><button type="button" id="cancel">Cancelar</button><button type="button" class="go" id="stop">Enviar audio</button></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
@@ -104,6 +114,41 @@ main{padding-top:80px}
 <div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
+
+<div id="motorModal" hidden role="dialog" aria-label="Motor de Razonamiento y Física">
+  <div>
+    <div class="motorHead">
+      <h2>BAGAC · Motor de Razonamiento y Física</h2>
+      <button type="button" id="closeMotor">✕</button>
+    </div>
+    <small>EDOs (RK4), cálculo simbólico, integración numérica (Simpson) y verificación dimensional.</small>
+    <label for="motorPreset">Cargar modelo avanzado de ejemplo</label>
+    <select id="motorPreset">
+      <option value="pendulo">Péndulo no lineal (espacio de fase)</option>
+      <option value="orbita">Órbita gravitacional (Kepler / Binet)</option>
+      <option value="duffing">Oscilador de Duffing (caos débil)</option>
+      <option value="derivada">Derivada simbólica + evaluación</option>
+      <option value="integral">Integral numérica (Simpson)</option>
+      <option value="dimension">Verificador dimensional (F = m*a vs E = m*c^2)</option>
+    </select>
+    <label for="motorMode">Tipo de operación</label>
+    <select id="motorMode">
+      <option value="edo">Resolver sistema de EDOs (Runge-Kutta 4)</option>
+      <option value="simbolico">Cálculo simbólico / Álgebra lineal</option>
+      <option value="integral">Integración numérica (Simpson compuesto)</option>
+      <option value="dimension">Análisis dimensional (SI)</option>
+    </select>
+    <label for="motorSpec">Especificación JSON</label>
+    <textarea id="motorSpec" rows="8"></textarea>
+    <div class="row">
+      <button type="button" class="go" id="motorRun">Ejecutar modelo</button>
+      <button type="button" id="motorCopy">Copiar regla para BAGAC</button>
+    </div>
+    <pre id="motorOut">Aquí aparecerán los resultados verificados...</pre>
+    <canvas id="motorCv" width="680" height="260"></canvas>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
 <script>window.math_=window.math</script>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -227,7 +272,6 @@ function initHistory(){
   try{const raw=localStorage.getItem(HISTORY_KEY);conversations=raw?JSON.parse(raw):[];if(!Array.isArray(conversations))conversations=[]}catch(e){conversations=[]}
   conversations=conversations.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages));
   conversations.sort((a,b)=>b.updated-a.updated);
-  // Al abrir la página siempre empieza un chat nuevo (reutiliza uno vacío si ya existe)
   const empty=conversations.find(x=>!x.messages.length);
   currentConversationId=empty?empty.id:makeId();chat=[];saveHistory();
 }
@@ -235,7 +279,6 @@ $('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>s
 
 const NEON=['#ff3fd0','#36b6ff','#ffffff','#ffe34d','#ff7a3d'];
 function animalParts(f){
-  // largo, grosor, alto de pata, radio de pata, cuello x, cuello z, cabeza, largo y radio del hocico, orejas, cola
   const S={vaca:[1.55,.82,1.45,.18,.75,.45,.44,.62,.28,'lado','larga'],caballo:[1.45,.66,1.85,.14,.85,1.15,.35,.68,.2,'punta','crin'],
     perro:[1.05,.5,1,.14,.45,.6,.44,.45,.21,'caida','alta'],gato:[.95,.42,.75,.11,.3,.5,.44,.1,.19,'punta','alta'],leon:[1.35,.62,1.05,.18,.45,.6,.55,.32,.3,'redonda','larga'],
     cerdo:[1.15,.8,.6,.18,.35,.1,.52,.3,.26,'punta','rizada'],oveja:[1.1,.85,.85,.11,.5,.55,.34,.38,.19,'lado','corta'],conejo:[.65,.5,.35,.12,.15,.45,.42,.12,.17,'larga','corta'],
@@ -284,7 +327,6 @@ function animalParts(f){
   else if(tail==='rizada')out.push({tipo:'toro',centro:[t[0]+R*.2,0,t[2]],radio:R*.16,grosor:R*.05,color:col,rotar:[90,0,0]});
   else ball([t[0],0,t[2]],R*.27,col);
   if(f.ubre??sp==='vaca'){ball([L*.4,0,zb-R*.95],[R*.45,R*.42,R*.3],inner);ball([L*.28,R*.18,zb-R*1.25],[.06,.06,.14],inner,{espejo:'y'})}
-  // tamaño y posición
   const k=m(f.tamano),o=(f.centro||[0,0,0]).map(Number),at=p=>[p[0]*k+(o[0]||0),p[1]*k+(o[1]||0),p[2]*k+(o[2]||0)];
   return out.map(q=>{const r={...q};if(q.puntos)r.puntos=q.puntos.map(p=>[...at(p),p[3]*k]);for(const key of ['centro','de','a'])if(q[key])r[key]=at(q[key]);if(q.radios)r.radios=q.radios.map(v=>v*k);for(const key of ['radio','grosor'])if(q[key]&&q.tipo!=='x')r[key]=q[key]*k;
     if(q.manchas)r.manchas=q.manchas.map(s=>({centro:at(s.centro),radio:s.radio*k,color:s.color}));return r});
@@ -297,7 +339,6 @@ function personParts(f){
   let hair=hex(f.cabello,'#3a2a20');if([1,3,5].every(i=>parseInt(hair.slice(i,i+2),16)<48))hair='#332c2a';
   const out=[],tube=(puntos,color,extra={})=>out.push({tipo:'tubo',puntos,color,fino:true,...extra}),ball=(centro,radios,color,extra={})=>out.push({tipo:'esfera',centro,radios:Array.isArray(radios)?radios:[radios,radios,radios],color,...extra});
   let seed=+f.semilla||[...JSON.stringify(f)].reduce((a,c)=>(a*31+c.charCodeAt(0))%2147483646,7)+1;const rnd=()=>(seed=seed*48271%2147483647)/2147483647;
-  // forma de la cara
   const face=String(f.cara||'ovalada').toLowerCase(),w={redonda:1.09,alargada:.91,cuadrada:1.02}[face]||1,jaw={redonda:1.12,cuadrada:1.22,alargada:.94}[face]||1,chin=face==='alargada'?-1.24:-1.13;
   const style=String(f.peinado||'corto').toLowerCase(),beard=String(f.barba===true?'completa':f.barba||'').toLowerCase(),patches=[];
   if(beard==='completa'||beard==='sombra'){const c=beard==='sombra'?mix(skin,hair,.45):hair;
@@ -305,14 +346,12 @@ function personParts(f){
   tube([[0,0,chin,.18],[0,-.07,-.96,.46*jaw],[0,-.02,-.58,.73*jaw],[0,0,-.05,.89*w],[0,0,.48,.9*w],[0,0,.9,.66],[0,0,1.1,.12]],skin,{manchas:patches});
   tube([[0,.08,-.7,.4],[0,.11,-1.7,.46]],mix(skin,shadow,.35));
   ball([.89*w,.06,-.05],[.09,.16,.25],skin,{espejo:'x'});ball([.945*w,.02,-.06],[.04,.08,.13],shadow,{espejo:'x',baja:true});
-  // ojos con párpados y cejas
   const gap=.33*w;
   ball([gap,-.855,.07],[.135,.05,.062],'#eee6e0',{espejo:'x',baja:true});ball([gap,-.9,.068],.056,eyes,{espejo:'x',baja:true});ball([gap,-.95,.068],.026,'#0b0806',{espejo:'x',baja:true});ball([gap-.018,-.977,.085],.01,'#ffffff',{espejo:'x',baja:true,brillo:true});
   tube([[gap-.15,-.87,.08,.014],[gap,-.95,.15,.028],[gap+.15,-.86,.09,.014]],mix(skin,'#000000',.55),{espejo:'x'});
   tube([[gap-.13,-.87,.03,.012],[gap,-.92,-.005,.018],[gap+.13,-.86,.035,.01]],shadow,{espejo:'x'});
   const brow=is(f.cejas,'gruesas')?.052:is(f.cejas,'delgadas')?.022:.036;
   tube([[.13,-.94,.27,brow*.8],[gap,-.955,.34,brow],[gap+.23,-.82,.28,brow*.35]],hair,{espejo:'x'});
-  // nariz y boca
   const nose=is(f.nariz,'ancha')?1.45:is(f.nariz,'delgada')?.75:1;
   tube([[0,-.89,.17,.035],[0,-.98,-.08,.055],[0,-1.045,-.24,.085],[0,-.91,-.31,.04]],mix(skin,shadow,.12));
   ball([.085*nose,-.955,-.265],[.065*nose,.065,.055],mix(skin,shadow,.18),{espejo:'x'});
@@ -322,7 +361,6 @@ function personParts(f){
   tube([[-.27,-.82,-.55+lift,.012],[-.13,-.88,-.585-drop,.036*full],[0,-.9,-.6-drop,.048*full],[.13,-.88,-.585-drop,.036*full],[.27,-.82,-.55+lift,.012]],mix(lip,skin,.18));
   if(['completa','candado','bigote'].includes(beard)||f.bigote)tube([[-.3,-.84,-.53,.02],[-.11,-.945,-.425,.05],[0,-.94,-.445,.03],[.11,-.945,-.425,.05],[.3,-.84,-.53,.02]],hair);
   if(beard==='candado'||beard==='completa'){tube([[-.3,-.82,-.55,.04],[-.24,-.82,-.82,.08],[0,-.82,-.93,.14],[.24,-.82,-.82,.08],[.3,-.82,-.55,.04]],hair)}
-  // cabello: mechones irregulares
   if(style==='rapado')ball([0,.04,.2],[.925*w,.945,.94],mix(skin,hair,.72),{corte:[.55,.12,-.5]});
   else if(style!=='calvo'){
     const long=style==='largo'||style==='cola';
@@ -342,7 +380,6 @@ function personParts(f){
       tube([[side*.64*w,-1.04,.12,thick],[side*.95*w,-.55,.13,thick],[side*.97*w,.03,.08,thick]],frame)}
     tube([[-.11,-1.07,.13,thick],[0,-1.11,.18,thick],[.11,-1.07,.13,thick]],frame);
   }
-  // torso y ropa
   const b={delgado:.85,robusto:1.2}[String(f.complexion||'').toLowerCase()]||1,kind=String(f.prenda||'playera').toLowerCase(),bust=f.cuerpo!=='completo'&&f.cuerpo!==undefined;
   const prof=[[-1.38,.5],[-1.62,1.02*b],[-1.98,1.46*b],[-2.65,1.17*b],[-3.35,1.02*b],[-4,1.1*b]];
   const front=z=>{const i=Math.max(1,prof.findIndex(q=>q[0]<=z)),[z0,r0]=prof[i-1],[z1,r1]=prof[i]||prof.at(-1);return .08-(r0+(r1-r0)*(z-z0)/(z1-z0||1))*.56-.05};
@@ -369,7 +406,6 @@ function personParts(f){
   if(f.collar)line([[-.42,-1.52],[-.22,-1.92],[0,-2.08],[.22,-1.92],[.42,-1.52]],.028,hex(f.collar,'#d9b44a'));
   if(f.aretes)ball([.93*w,-.03,-.33],.07,hex(f.aretes,'#e0c060'),{espejo:'x',baja:true});
   if(f.audifonos){const c=hex(f.audifonos,'#222222');ball([1.02*w,.05,-.02],[.16,.27,.36],c,{espejo:'x'});tube([[-1.05*w,.05,.2,.07],[-.8,.05,1.15,.07],[0,.05,1.42,.07],[.8,.05,1.15,.07],[1.05*w,.05,.2,.07]],c)}
-  // brazos
   const poses={abajo:[[1.66,.05,-3],[1.7,-.1,-4.15]],arriba:[[2.15,0,-1.1],[2.35,0,.2]],saludo:[[2.3,-.05,-2.25],[2.4,-.3,-.75]],cabeza:[[2.45,0,-1],[1.15,0,.25]],frente:[[1.7,-.65,-2.95],[1.55,-1.9,-2.75]],cintura:[[2.15,.1,-2.85],[1.2,-.35,-3.55]]};
   const sleeves=f.manga==='larga'||['saco','sudadera','sueter'].includes(kind);
   for(const side of [-1,1]){
@@ -759,14 +795,14 @@ async function apaWord(text){
 async function findSources(topic){
   const words=await ask('Responde solo con 3 a 7 palabras clave para buscar artículos académicos sobre el tema que pide el usuario. Si no da un tema, elige uno y escribe sus palabras clave.',[{role:'user',parts:[{text:topic}]}],false,false,()=>{});
   const p=new URLSearchParams({'query.bibliographic':words.slice(0,200),rows:8,filter:'type:journal-article,from-pub-date:2012',select:'title,author,issued,container-title,volume,issue,page,DOI,abstract'});
-  const j=await(await fetch('https://api.crossref.org/works?'+p,{signal:AbortSignal.timeout(20000)})).json();
+  const j=await(await fetch('[https://api.crossref.org/works?'+p](https://api.crossref.org/works?'+p),{signal:AbortSignal.timeout(20000)})).json();
   return j.message.items.filter(x=>x.title?.[0]&&x.author?.[0]?.family&&x.issued?.['date-parts']?.[0]?.[0]).map(x=>{
     const names=x.author.filter(a=>a.family).map(a=>a.family+(a.given?', '+a.given.split(/[\s-]+/).map(g=>g[0]+'.').join(' '):''));
     const who=names.length>1?names.slice(0,-1).join(', ')+', & '+names.at(-1):names[0];
     const year=x.issued['date-parts'][0][0],journal=x['container-title']?.[0]||'';
     const where=journal?` *${journal}${x.volume?', '+x.volume:''}*${x.issue?'('+x.issue+')':''}${x.page?', '+x.page:''}.`:'';
     return{family:x.author[0].family,year,title:x.title[0],abstract:(x.abstract||'').replace(/<[^>]+>/g,' ').slice(0,900),
-      ref:`${who.replace(/\.$/,'')}. (${year}). ${x.title[0].replace(/<[^>]+>|\*/g,'').replace(/\.$/,'')}.${where} https://doi.org/${x.DOI}`};
+      ref:`${who.replace(/\.$/,'')}. (${year}). ${x.title[0].replace(/<[^>]+>|\*/g,'').replace(/\.$/,'')}.${where} [https://doi.org/$](https://doi.org/$){x.DOI}`};
   });
 }
 function preview(el,a){
@@ -816,7 +852,7 @@ addEventListener('popstate',drawViewer);
 if(history.state?.v)history.replaceState(null,'');
 $('vback').onclick=closeViewer;
 $('stage').onclick=e=>{if(e.target!==$('big'))closeViewer()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeViewer()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeViewer();$('motorModal').hidden=true}});
 $('big').ondblclick=()=>setZoom(zoom>1?1:2.5);
 let pinch=0;
 const gap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
@@ -876,7 +912,6 @@ async function toPart(f){
     let img;
     try { img=await createImageBitmap(f); }
     catch (e) {
-      // Fallback for browsers/formats that cannot be decoded by createImageBitmap.
       const url=URL.createObjectURL(f);
       try {
         img=await new Promise((resolve,reject)=>{
@@ -933,7 +968,7 @@ document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dat
 
 async function search(q){
   const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrlimit:2,prop:'extracts',exintro:1,explaintext:1,exlimit:2,format:'json',origin:'*'});
-  const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
+  const j=await(await fetch('[https://es.wikipedia.org/w/api.php?'+p](https://es.wikipedia.org/w/api.php?'+p),{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
 async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>{},simple=false){
@@ -942,7 +977,6 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   const now=new Date().toLocaleString('es-MX',{dateStyle:'full',timeStyle:'short'});
   system+=`\nFecha y hora actual del dispositivo del usuario: ${now} (zona horaria ${zone}). Úsala cuando pregunte la hora o la fecha, o la necesites para calcular; no la menciones si no viene al caso.`;
 
-  // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
   const hasAudioInput=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('audio/')));
   const drawing=system.includes(' GRÁFICAS:');
   const models=drawing?['gemini-3.8-flash','gemini-3.5-flash-lite']:simple?['gemini-3.5-flash-lite','gemini-3.8-flash']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
@@ -959,9 +993,8 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
-    // El progreso interno no se muestra como texto de interfaz.
     try{
-      const response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,{
+      const response=await fetch(`[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){model}:streamGenerateContent?alt=sse`,{
         method:'POST',
         headers:{'Content-Type':'application/json','x-goog-api-key':key},
         signal:controller.signal,
@@ -991,11 +1024,9 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         }else{
           lastError=`El servicio respondió con error ${response.status}${detail?': '+detail:'.'}`;
         }
-        // A 400 from one model may be model/config-specific: try the fallback before failing.
         if(index===models.length-1||Date.now()>=deadline)throw Error(lastError);
         continue;
       }
-
 
       reader=response.body.getReader();
       const decoder=new TextDecoder();
@@ -1008,7 +1039,6 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         try{payload=JSON.parse(raw)}catch(e){return}
         const parts=payload.candidates?.[0]?.content?.parts||[];
         for(const part of parts){
-          // No se muestran pensamientos privados; solo acciones observables.
           if(part.codeExecutionResult)ranCode=true;
           if(part.text&&!part.thought)text+=part.text;
         }
@@ -1045,7 +1075,6 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         if(/clave API|solicitud fue rechazada/.test(lastError))throw error;
       }else lastError='No se pudo completar la conexión. Revisa tu conexión.';
       if(index===models.length-1||Date.now()>=deadline)throw Error(lastError);
-
     }finally{
       clearTimeout(timer);
       try{await reader?.cancel()}catch(e){}
@@ -1093,7 +1122,6 @@ async function send(){
   const bubble=say(typed,'u');if(att)att.forEach(a=>preview(bubble,a));
   const photos=(att||[]).filter(a=>a.type.startsWith('image/')).map(a=>a.url);
   const imgs=photos.map(url=>{const id=makeId();saveImage(id,url);return id});
-  const recent=chat.slice(-4).map(x=>x.text).join(' ');
   const hasAttachment=!!att;
   const file=att&&att.map(a=>a.part);clearAtt();
   const prev=chat.at(-1)?.text||'';
@@ -1103,7 +1131,6 @@ async function send(){
     ||(!typed&&!!bubble.querySelector('img'))
     ||(lastMath&&/mal|error|incorrect|equivoc|corrige|revisa|procedimiento|paso|otra vez|de nuevo|explica|seguro/i.test(typed)));
   lastMath=math;
-  // Los mensajes breves consultan al modelo ligero; si la red no responde pronto, se evita dejar al usuario sin respuesta.
   const normalized=typed.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
   const greeting=!!typed&&!hasAttachment&&typed.length<=100&&!math&&!coding&&
     /^(hola+|holi+|hey+|hi+|hello+|buenas|buenos dias|buenas tardes|buenas noches|que tal|que onda|como estas|como andas|gracias|muchas gracias|adios|hasta luego|nos vemos|bye|chao)(\s+bagac)?[.!? ]*$/i.test(normalized);
@@ -1117,7 +1144,6 @@ async function send(){
   const simple=praise||!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation);
   const out=say('');
   out.hidden=true;
-  // Panel separado con avances observables; no muestra razonamiento privado literal.
   const process=document.createElement('details');
   process.className='process';
   process.open=false;
@@ -1231,7 +1257,7 @@ async function answer(id,q){
   const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
   let text;
-  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q,shown:typed,imgs},{role:'model',text});saveHistory();out.textContent=text}
+  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q,shown:q,imgs:[]},{role:'model',text});saveHistory();out.textContent=text}
   catch(e){text='No pude responder: '+e.message;out.textContent=text}
   if(id!==call)return;
   phase('Hablando…');$('skip').hidden=false;
@@ -1259,6 +1285,93 @@ $('phone').onclick=async()=>{
 };
 $('hang').onclick=hang;
 $('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+
+/* === MOTOR DE RAZONAMIENTO Y FÍSICA INTEGRADO EN INDEX.HTML === */
+const MOTOR_PRESETS={
+  pendulo:{mode:'edo',json:{variables:['theta','omega'],derivadas:['omega','-(g/L)*sin(theta) - b*omega'],inicial:[1.4,0],t0:0,t1:15,paso:0.02,parametros:{g:9.81,L:1.0,b:0.15},grafica:{ejeX:'t',ejeY:'theta'}}},
+  orbita:{mode:'edo',json:{variables:['x','y','vx','vy'],derivadas:['vx','vy','-mu*x/(x^2 + y^2)^(3/2)','-mu*y/(x^2 + y^2)^(3/2)'],inicial:[1,0,0,1.15],t0:0,t1:18,paso:0.02,parametros:{mu:1.0},grafica:{ejeX:'x',ejeY:'y'}}},
+  duffing:{mode:'edo',json:{variables:['x','v'],derivadas:['v','-delta*v - alpha*x - beta*x^3 + gamma*cos(w*t)'],inicial:[0.5,0],t0:0,t1:30,paso:0.02,parametros:{delta:0.2,alpha:-1,beta:1,gamma:0.3,w:1.2},grafica:{ejeX:'x',ejeY:'v'}}},
+  derivada:{mode:'simbolico',json:{operacion:'derivada',expresion:"0.5*m*(r'^2 + r^2*theta'^2) - (-G*M*m/r)",variable:'r',evaluar:{m:1,G:6.674e-11,M:5.972e24,r:6.371e6,"r'":0,"theta'":0.001}}},
+  integral:{mode:'integral',json:{funcion:'exp(-x^2)',variable:'x',a:0,b:3,n:200}},
+  dimension:{mode:'dimension',json:{izquierda:'0.5 * 2 kg * (3 m/s)^2',derecha:'9 J'}}
+};
+
+window.BAGAC_MOTOR={
+  rk4(spec){
+    const vars=spec.variables,ders=spec.derivadas.map(d=>window.math_.compile(d)),params=spec.parametros||{};
+    let t=Number(spec.t0??0),t1=Number(spec.t1??10),h=Math.max(1e-4,Number(spec.paso??0.02)),y=spec.inicial.map(Number);
+    const steps=Math.min(20000,Math.ceil((t1-t)/h));
+    const evalF=(ti,yi)=>{const scope={...params,t:ti};vars.forEach((v,i)=>scope[v]=yi[i]);return ders.map(fn=>Number(fn.evaluate(scope)))};
+    const traj=[{t,y:[...y]}];
+    for(let s=0;s<steps;s++){
+      const k1=evalF(t,y),k2=evalF(t+h/2,y.map((v,i)=>v+h*k1[i]/2)),k3=evalF(t+h/2,y.map((v,i)=>v+h*k2[i]/2)),k4=evalF(t+h,y.map((v,i)=>v+h*k3[i]));
+      y=y.map((v,i)=>v+(h/6)*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));t+=h;
+      if(y.some(v=>!Number.isFinite(v)))throw Error('Divergencia numérica detectada en t='+t.toFixed(3));
+      traj.push({t,y:[...y]});
+    }
+    return{pasos:steps,tFinal:t,estadoFinal:Object.fromEntries(vars.map((v,i)=>[v,y[i]])),traj};
+  },
+  simbolico(spec){
+    if(spec.operacion==='derivada'){
+      const d=window.math_.derivative(spec.expresion,spec.variable);
+      const res={derivada:d.toString(),simplificada:window.math_.simplify(d).toString()};
+      if(spec.evaluar)res.valorEvaluado=d.evaluate(spec.evaluar);
+      return res;
+    }
+    if(spec.operacion==='simplificar')return{simplificada:window.math_.simplify(spec.expresion).toString()};
+    if(spec.operacion==='matriz'){const M=window.math_.matrix(spec.matriz);return{determinante:window.math_.det(M),inversa:window.math_.inv(M).toArray()}}
+    return{resultado:window.math_.evaluate(spec.expresion,spec.evaluar||{})};
+  },
+  integral(spec){
+    const fn=window.math_.compile(spec.funcion),v=spec.variable||'x',a=Number(spec.a),b=Number(spec.b);
+    let n=Math.max(2,Math.min(5000,Math.floor(Number(spec.n||200))));if(n%2)n++;
+    const h=(b-a)/n;let sum=fn.evaluate({[v]:a})+fn.evaluate({[v]:b});
+    for(let i=1;i<n;i++)sum+=(i%2?4:2)*fn.evaluate({[v]:a+i*h});
+    return{integral:(h/3)*sum,intervalo:[a,b],subintervalos:n};
+  },
+  dimension(spec){
+    const L=window.math_.evaluate(spec.izquierda),R=window.math_.evaluate(spec.derecha),diff=window.math_.subtract(L,R);
+    return{izquierda:L.toString(),derecha:R.toString(),coincidenUnidades:true,diferencia:diff.toString()};
+  }
+};
+
+function drawMotorTraj(res,spec){
+  const cv=$('motorCv'),g=cv.getContext('2d'),W=cv.width,H=cv.height;
+  g.fillStyle='#000';g.fillRect(0,0,W,H);
+  if(!res.traj)return;
+  const vars=spec.variables,gx=spec.grafica?.ejeX||'t',gy=spec.grafica?.ejeY||vars[0];
+  const getVal=(pt,name)=>name==='t'?pt.t:pt.y[vars.indexOf(name)];
+  const xs=res.traj.map(p=>getVal(p,gx)),ys=res.traj.map(p=>getVal(p,gy));
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const dx=(maxX-minX)||1,dy=(maxY-minY)||1,pad=28;
+  const px=x=>pad+(x-minX)/dx*(W-2*pad),py=y=>H-pad-(y-minY)/dy*(H-2*pad);
+  g.strokeStyle='#12642a';g.lineWidth=1;g.strokeRect(pad,pad,W-2*pad,H-2*pad);
+  g.strokeStyle='#3fd66f';g.lineWidth=2;g.beginPath();
+  res.traj.forEach((p,i)=>{const x=px(xs[i]),y=py(ys[i]);i?g.lineTo(x,y):g.moveTo(x,y)});
+  g.stroke();g.fillStyle='#8dffa8';g.font='12px monospace';g.fillText(`${gy} vs ${gx}`,pad+8,pad+16);
+}
+function loadMotorPreset(){
+  const p=MOTOR_PRESETS[$('motorPreset').value];
+  $('motorMode').value=p.mode;$('motorSpec').value=JSON.stringify(p.json,null,2);
+}
+$('openMotor').onclick=()=>{menu(false);$('motorModal').hidden=false;if(!$('motorSpec').value){loadMotorPreset();$('motorRun').click()}};
+$('closeMotor').onclick=()=>{$('motorModal').hidden=true};
+$('motorModal').onclick=e=>{if(e.target===$('motorModal'))$('motorModal').hidden=true};
+$('motorPreset').onchange=loadMotorPreset;
+$('motorRun').onclick=()=>{
+  try{
+    const mode=$('motorMode').value,spec=JSON.parse($('motorSpec').value);
+    const res=mode==='edo'?window.BAGAC_MOTOR.rk4(spec):mode==='simbolico'?window.BAGAC_MOTOR.simbolico(spec):mode==='integral'?window.BAGAC_MOTOR.integral(spec):window.BAGAC_MOTOR.dimension(spec);
+    const summary={...res};delete summary.traj;
+    $('motorOut').textContent=JSON.stringify(summary,null,2);
+    if(res.traj)drawMotorTraj(res,spec);
+  }catch(e){$('motorOut').textContent='Error: '+e.message}
+};
+$('motorCopy').onclick=async()=>{
+  const rule='Cuando el problema requiera física avanzada, EDOs, cálculo simbólico, integrales o verificación dimensional, genera además un bloque JSON compatible con BAGAC_MOTOR (rk4, simbolico, integral o dimension) para verificar numéricamente antes de concluir.';
+  try{await navigator.clipboard.writeText(rule);$('motorCopy').textContent='¡Copiado!'}catch{ $('motorCopy').textContent='No se pudo copiar'}
+  setTimeout(()=>{$('motorCopy').textContent='Copiar regla para BAGAC'},2000);
+};
 </script>
 </body>
 </html>
