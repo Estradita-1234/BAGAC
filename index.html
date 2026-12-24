@@ -63,11 +63,19 @@ small{color:var(--mut)}
 .think{display:block;font-size:12px;color:var(--mut);margin:5px 0 10px}
 .process{border:1px solid #24503a;border-radius:14px;background:#0c1711;margin:8px 0;padding:10px 12px;color:var(--mut);font-size:13px}.process summary{color:var(--green);font-weight:700;cursor:pointer}.process .steps{padding-top:7px}.process .steps p{margin:5px 0}.process .steps p:last-child{color:var(--ink)}
 .katex-display{overflow-x:auto;overflow-y:hidden}
+.topline{position:fixed;top:0;left:0;right:0;z-index:5;margin:0;justify-content:space-between;padding:12px max(16px,calc((100% - 608px)/2)) 28px;background:linear-gradient(to bottom,var(--bg) 0,var(--bg) 55%,transparent 100%);pointer-events:none}
+.topline button{pointer-events:auto;margin-left:0}
+#toptitle{flex:1;min-width:0;height:48px;line-height:48px;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px}
+#chatMenu{position:fixed;inset:0;z-index:30;background:#000a;display:flex;align-items:flex-end;justify-content:center}
+#chatMenu>div{width:100%;max-width:420px;background:#101713;border:1px solid var(--line);border-radius:18px 18px 0 0;padding:16px;display:flex;flex-direction:column;gap:8px}
+#chatMenu button{margin:0}
+main{padding-top:80px}
+.brand{font-size:24px;letter-spacing:.06em}
 </style>
 </head>
 <body>
 <main>
-<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial">☰</button><button type="button" class="newchat" id="newChat">＋ Nuevo chat</button></div>
+<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial">☰</button><strong id="toptitle"></strong><button type="button" class="newchat" id="newChat">＋ Nuevo chat</button></div>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
@@ -89,7 +97,7 @@ small{color:var(--mut)}
 
 </div>
 </main>
-<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong>Historial</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
+<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -124,17 +132,23 @@ function saveHistory(){
   if(!item){item={id:currentConversationId,title:'Nueva conversación',updated:Date.now(),messages:[]};conversations.unshift(item)}
   if(first&&(!item.title||item.title==='Nueva conversación'))item.title=first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación';
   item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||'')}));
+  autoTitle(item);
   conversations.sort((a,b)=>b.updated-a.updated);
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){$('status').textContent='No se pudo guardar el historial; quizá el almacenamiento está lleno.'}
   drawHistory();
 }
+function drawTitle(){
+  const item=conversations.find(x=>x.id===currentConversationId);
+  $('toptitle').textContent=item&&(item.renamed||item.messages.length)?item.title:'';
+}
 function drawHistory(){
+  drawTitle();
   const list=$('historyList');if(!list)return;list.textContent='';
   if(!conversations.length){const empty=document.createElement('small');empty.textContent='Tus conversaciones aparecerán aquí.';list.append(empty);return}
   for(const c of conversations){
     const b=document.createElement('button');b.type='button';b.textContent=c.title||'Nueva conversación';b.className=c.id===currentConversationId?'active':'';b.title=c.title||'';
     b.onclick=()=>openConversation(c.id);
-    b.oncontextmenu=e=>{e.preventDefault();deleteConversation(c.id)};list.append(b);
+    b.oncontextmenu=e=>{e.preventDefault();chatMenu(c.id)};list.append(b);
   }
 }
 function showHistory(open){$('drawer').classList.toggle('open',open);$('drawer').setAttribute('aria-hidden',String(!open));$('drawerShade').hidden=!open;if(open)drawHistory()}
@@ -146,6 +160,33 @@ function openConversation(id){
 }
 function newConversation(){
   if(busy)return;currentConversationId=makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';showHistory(false);saveHistory();$('q').focus();
+}
+function storeHistory(){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){}}
+function chatMenu(id){
+  if(busy||document.getElementById('chatMenu'))return;
+  const back=document.createElement('div'),box=document.createElement('div');back.id='chatMenu';back.append(box);
+  const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{back.remove();fn&&fn()};box.append(b)};
+  add('Cambiar nombre',()=>renameConversation(id));add('Borrar chat',()=>deleteConversation(id));add('Cancelar');
+  back.onclick=e=>{if(e.target===back)back.remove()};document.body.append(back);
+}
+function renameConversation(id){
+  const item=conversations.find(x=>x.id===id);if(!item)return;
+  const name=(prompt('Nombre del chat:',item.title)||'').trim().slice(0,60);if(!name)return;
+  item.title=name;item.renamed=true;storeHistory();drawHistory();
+}
+async function autoTitle(item){
+  const user=item.messages.find(x=>x.role==='user'),reply=item.messages.find(x=>x.role==='model');
+  if(item.renamed||item.auto||!user||!reply||!key)return;
+  item.auto=true;
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(10000),
+      body:JSON.stringify({contents:[{role:'user',parts:[{text:'Escribe un título en español de 2 a 5 palabras para esta conversación. Responde solo con el título, sin comillas ni punto final.\n\nUsuario: '+user.text.slice(0,500)+'\nRespuesta: '+reply.text.slice(0,500)}]}],generationConfig:{thinkingConfig:{thinkingLevel:'MINIMAL'}}})
+    });
+    const title=(await r.json()).candidates?.[0]?.content?.parts?.map(x=>x.text||'').join('').replace(/["*#\n]/g,'').trim().slice(0,60);
+    const now=conversations.find(x=>x.id===item.id);
+    if(title&&now&&!now.renamed){now.title=title;storeHistory();drawHistory()}
+  }catch(e){}
 }
 function deleteConversation(id){
   if(busy||!confirm('¿Borrar este chat? No se puede deshacer.'))return;
