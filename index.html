@@ -152,7 +152,10 @@ function deleteConversation(id){
 function initHistory(){
   try{const raw=localStorage.getItem(HISTORY_KEY);conversations=raw?JSON.parse(raw):[];if(!Array.isArray(conversations))conversations=[]}catch(e){conversations=[]}
   conversations=conversations.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages));
-  if(conversations.length)openConversation(conversations.sort((a,b)=>b.updated-a.updated)[0].id);else{currentConversationId=makeId();saveHistory()}
+  conversations.sort((a,b)=>b.updated-a.updated);
+  // Al abrir la página siempre empieza un chat nuevo (reutiliza uno vacío si ya existe)
+  const empty=conversations.find(x=>!x.messages.length);
+  currentConversationId=empty?empty.id:makeId();chat=[];saveHistory();
 }
 $('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChat').onclick=newConversation;$('newChatSide').onclick=newConversation;
 
@@ -585,9 +588,9 @@ async function send(){
   // Panel separado con avances observables; no muestra razonamiento privado literal.
   const process=document.createElement('details');
   process.className='process';
-  process.open=true;
+  process.open=false;
   process.innerHTML='<summary>Proceso de BAGAC</summary><div class="steps" aria-live="polite"></div>';
-  $('log').append(process);
+  $('log').insertBefore(process,out);
   process.hidden=simple;
   const progress=message=>{
     if(simple||!message)return;
