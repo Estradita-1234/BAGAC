@@ -1,0 +1,66 @@
+name: Plantilla APK
+on: [workflow_dispatch]
+permissions: {contents: write}
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Crear y guardar la plantilla
+        run: |
+          mkdir -p t/app/src/main/java/com/bagac/base t/app/src/main/assets
+          cd t
+          cat > settings.gradle <<'F'
+          pluginManagement{repositories{google();mavenCentral();gradlePluginPortal()}}
+          dependencyResolutionManagement{repositories{google();mavenCentral()}}
+          include ':app'
+          F
+          cat > build.gradle <<'F'
+          plugins{id 'com.android.application' version '8.5.2' apply false}
+          F
+          cat > app/build.gradle <<'F'
+          plugins{id 'com.android.application'}
+          android{
+            namespace 'com.bagac.base'
+            compileSdk 34
+            defaultConfig{applicationId 'com.bagac.appxxxxxxxx';minSdk 24;targetSdk 34;versionCode 1;versionName '1.0'}
+          }
+          F
+          cat > app/src/main/AndroidManifest.xml <<'F'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="NOMBRE_APP_BAGAC_XXXXXXXXXX" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          F
+          cat > app/src/main/java/com/bagac/base/MainActivity.java <<'F'
+          package com.bagac.base;
+          public class MainActivity extends android.app.Activity {
+            @Override protected void onCreate(android.os.Bundle b){
+              super.onCreate(b);
+              android.webkit.WebView w=new android.webkit.WebView(this);
+              w.getSettings().setJavaScriptEnabled(true);
+              w.getSettings().setDomStorageEnabled(true);
+              w.setWebViewClient(new android.webkit.WebViewClient());
+              w.setWebChromeClient(new android.webkit.WebChromeClient());
+              setContentView(w);
+              w.loadUrl("file:///android_asset/index.html");
+            }
+          }
+          F
+          echo plantilla > app/src/main/assets/index.html
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../plantilla.apk
+          cd ..
+          git config user.name bagac
+          git config user.email bagac@users.noreply.github.com
+          git add plantilla.apk
+          git commit -m "plantilla APK"
+          git push
