@@ -33,7 +33,7 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'F'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
-            <application android:label="NOMBRE_APP_BAGAC_XXXXXXXXXX" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <application android:label="NOMBRE_APP_BAGAC_XXXXXXXXXX" android:icon="@drawable/ic_bagac" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
               </activity>
@@ -56,11 +56,12 @@ jobs:
           }
           F
           echo plantilla > app/src/main/assets/index.html
+          mkdir -p app/src/main/res/drawable-nodpi
+          echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d > app/src/main/res/drawable-nodpi/ic_bagac.png
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../plantilla.apk
           cd ..
           git config user.name bagac
           git config user.email bagac@users.noreply.github.com
           git add plantilla.apk
-          git commit -m "plantilla APK"
-          git push
+          git diff --cached --quiet || (git commit -m "plantilla APK" && git push)
