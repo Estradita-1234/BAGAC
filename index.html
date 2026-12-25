@@ -86,7 +86,7 @@ body.codemode .code button{margin-right:6px}
 </head>
 <body>
 <main>
-<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial">☰</button><strong id="toptitle"></strong><button type="button" class="newchat" id="newChat">＋ Nuevo chat</button></div>
+<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial">≡</button><strong id="toptitle"></strong><button type="button" class="newchat" id="newChat">+ Nuevo chat</button></div>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
@@ -108,7 +108,7 @@ body.codemode .code button{margin-right:6px}
 
 </div>
 </main>
-<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
+<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">X</button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">+ Nueva conversación</button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -1111,7 +1111,7 @@ function qrBox(data){
     for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))g.fillRect((x+4)*m,(y+4)*m,m,m);
     const img=new Image(),a=document.createElement('a');img.src=a.href=c.toDataURL('image/png');img.alt='Código QR';
     img.style.cssText='width:100%;max-width:260px;border-radius:12px;display:block;margin:0 auto 8px';
-    a.download='qr-bagac.png';a.textContent='⬇️ Descargar QR';box.append(img,a);
+    a.download='qr-bagac.png';a.textContent='Descargar QR';box.append(img,a);
   }catch(e){box.textContent='No pude crear el QR: el texto es demasiado largo o no cargó la herramienta.'}
   return box;
 }
@@ -1165,21 +1165,21 @@ function fileCard(head,code){
   box.className='code';title.textContent=info.name;title.style.display='block';kind.textContent='Código · '+(info.lang||'texto').toUpperCase();kind.style.cssText='display:block;margin-bottom:6px';
   const sum=document.createElement('summary');sum.textContent='Ver código';pre.textContent=code;view.append(sum,pre);box.append(title,kind);
   const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>fn(b);box.append(b);return b};
-  button('⬇️ Descargar',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code],{type:info.ext==='html'?'text/html':'text/plain'}));a.download=info.name;a.click()});
+  button('Descargar',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code],{type:info.ext==='html'?'text/html':'text/plain'}));a.download=info.name;a.click()});
   button('Copiar',async b=>{try{await navigator.clipboard.writeText(code);b.textContent='Copiado'}catch(e){b.textContent='No se pudo copiar'}});
   let frame;
-  if(info.ext==='html')button('▶ Vista previa',b=>{
-    if(frame){frame.remove();frame=null;b.textContent='▶ Vista previa';return}
+  if(info.ext==='html')button('Vista previa',b=>{
+    if(frame){frame.remove();frame=null;b.textContent='Vista previa';return}
     frame=document.createElement('iframe');frame.className='preview';frame.sandbox='allow-scripts';frame.srcdoc=code;box.append(frame);b.textContent='Cerrar vista previa';
   });
   let area;
-  button('✏️ Editar',b=>{
+  button('Editar',b=>{
     if(!area){area=document.createElement('textarea');area.value=code;area.spellcheck=false;
       area.style.cssText='width:100%;height:320px;margin-top:8px;background:#040a07;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:12px monospace;white-space:pre';
-      box.append(area);b.textContent='💾 Guardar cambios';return}
+      box.append(area);b.textContent='Guardar cambios';return}
     const next=area.value,msg=[...chat].reverse().find(m=>m.role==='model'&&m.text.includes(code));
     if(msg){msg.text=msg.text.replace(code,()=>next);saveHistory()}
-    code=next;pre.textContent=code;if(frame)frame.srcdoc=code;area.remove();area=null;b.textContent='✏️ Editar';
+    code=next;pre.textContent=code;if(frame)frame.srcdoc=code;area.remove();area=null;b.textContent='Editar';
   });
   box.append(view);return box;
 }
@@ -1255,7 +1255,7 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'F'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
-            <application android:label="${APK_LABEL}" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <application android:label="${APK_LABEL}" android:icon="@drawable/ic_bagac" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
               </activity>
@@ -1278,14 +1278,15 @@ jobs:
           }
           F
           echo plantilla > app/src/main/assets/index.html
+          mkdir -p app/src/main/res/drawable-nodpi
+          echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d > app/src/main/res/drawable-nodpi/ic_bagac.png
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../plantilla.apk
           cd ..
           git config user.name bagac
           git config user.email bagac@users.noreply.github.com
           git add plantilla.apk
-          git commit -m "plantilla APK"
-          git push
+          git diff --cached --quiet || (git commit -m "plantilla APK" && git push)
 `;
 const enc=s=>new TextEncoder().encode(s);
 const cat=(...a)=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
@@ -1354,40 +1355,61 @@ async function signApk([body,cd,eocd]){
   const end=eocd.slice();end.set(le(body.length+block.length),16);
   return cat(body,block,cd,end);
 }
-async function buildApk(template,html,name){
+// La foto elegida (o la inicial del nombre) como icono cuadrado
+async function apkIcon(photo,name){
+  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=192;
+  if(photo){
+    const img=await createImageBitmap(photo),side=Math.min(img.width,img.height);
+    g.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,192,192);
+  }else{
+    g.fillStyle='#153d27';g.fillRect(0,0,192,192);g.fillStyle='#3fd66f';g.font='bold 110px sans-serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillText(name.charAt(0).toUpperCase(),96,102);
+  }
+  const blob=await new Promise(done=>c.toBlob(done,'image/png'));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+async function buildApk(template,html,name,photo){
   const files=readZip(template).filter(f=>!f.name.startsWith('META-INF/')&&f.name!=='assets/index.html');
   const manifest=files.find(f=>f.name==='AndroidManifest.xml');
   const xml=manifest.method?await inflate(manifest.data):manifest.data.slice();
-  const label=(name.replace(/\.html?$/i,'').normalize('NFD').replace(/[^A-Za-z0-9 _-]/g,'').replace(/[-_]+/g,' ').trim()||'Mi app').slice(0,APK_LABEL.length);
+  const label=(name.normalize('NFC').replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'Mi app').slice(0,APK_LABEL.length);
   patch(xml,APK_LABEL,label.padEnd(APK_LABEL.length));
   patch(xml,APK_ID,'com.bagac.app'+[...(await sha(enc(label))).slice(0,8)].map(b=>'abcdefghijklmnop'[b&15]).join(''));
   Object.assign(manifest,{method:0,data:xml,size:xml.length,crc:crc32(xml)});
+  const icon=files.find(f=>/^res\/.*ic_bagac\.png$/.test(f.name));
+  if(!icon)throw Error('tu plantilla es la anterior. Copia la receta nueva, reemplaza plantilla.yml y ejecútala otra vez');
+  const png=await apkIcon(photo,label);
+  Object.assign(icon,{method:0,data:png,size:png.length,crc:crc32(png)});
   const page=enc(html);
   files.push({name:'assets/index.html',method:0,data:page,size:page.length,crc:crc32(page)});
   return signApk(writeZip(files));
 }
 function apkBox(html,name){
-  const box=document.createElement('div'),make=document.createElement('button'),help=document.createElement('small');
-  box.className='code';make.type='button';make.textContent='📦 Descargar APK';help.style.display='block';
+  const box=document.createElement('div'),title=document.createElement('input'),pick=document.createElement('label'),photo=document.createElement('input'),preview=document.createElement('img'),make=document.createElement('button'),recipe=document.createElement('button'),help=document.createElement('small');
+  box.className='code';
+  title.type='text';title.maxLength=APK_LABEL.length;title.placeholder='Nombre de tu app';title.setAttribute('aria-label','Nombre de tu app');title.style.cssText='width:100%;margin-bottom:8px';
+  photo.type='file';photo.accept='image/*';photo.style.cssText='display:block;width:100%;margin:4px 0 8px';
+  pick.append('Foto de la app (opcional)',photo);
+  preview.hidden=true;preview.alt='Icono elegido';preview.style.cssText='width:72px;height:72px;object-fit:cover;border-radius:16px;margin-bottom:8px';
+  photo.onchange=()=>{const f=photo.files[0];preview.hidden=!f;if(f)preview.src=URL.createObjectURL(f)};
+  make.type=recipe.type='button';make.textContent='Descargar APK';recipe.textContent='Copiar receta';recipe.hidden=true;help.style.display='block';
+  recipe.onclick=async()=>{try{await navigator.clipboard.writeText(APK_RECETA);recipe.textContent='Receta copiada'}catch(e){recipe.textContent='No se pudo copiar'}};
   make.onclick=async()=>{
-    make.disabled=true;help.textContent='Creando tu APK…';
+    const app=title.value.trim();
+    if(!app){help.textContent='Escribe primero el nombre de tu app.';title.focus();return}
+    make.disabled=true;recipe.hidden=true;help.textContent='Creando tu APK…';
     try{
       const res=await fetch('plantilla.apk',{cache:'no-store'});
-      if(!res.ok){
-        help.textContent='Falta la plantilla (solo se crea una vez). En tu repositorio crea .github/workflows/plantilla.yml, pega la receta y en Actions toca Run workflow.';
-        const b=document.createElement('button');b.type='button';b.textContent='Copiar receta';
-        b.onclick=async()=>{try{await navigator.clipboard.writeText(APK_RECETA);b.textContent='Receta copiada'}catch(e){b.textContent='No se pudo copiar'}};
-        help.append(document.createElement('br'),b);return;
-      }
-      const apk=await buildApk(new Uint8Array(await res.arrayBuffer()),html,name);
-      const file=name.replace(/\.html?$/i,'')+'.apk',a=document.createElement('a');
+      if(!res.ok){recipe.hidden=false;throw Error('falta la plantilla. Copia la receta, ponla en .github/workflows/plantilla.yml y ejecútala')}
+      const apk=await buildApk(new Uint8Array(await res.arrayBuffer()),html,app,photo.files[0]);
+      const file=(app.replace(/[\\/:*?"<>|]/g,'')||'app')+'.apk',a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([apk],{type:'application/vnd.android.package-archive'}));
       a.download=file;a.textContent='Abrir '+file;a.style.cssText='display:block;color:var(--green)';
       help.textContent='';help.append(a);a.click();
-    }catch(e){help.textContent='No pude crear el APK: '+e.message}
+    }catch(e){help.textContent='No pude crear el APK: '+e.message;if(/receta/.test(e.message))recipe.hidden=false}
     finally{make.disabled=false}
   };
-  box.append(make,help);return box;
+  box.append(title,pick,preview,make,recipe,help);return box;
 }
 function render(el,text){
   text=codeMode?String(text):clean(text);
@@ -1530,7 +1552,7 @@ function preview(el,a){
   if(a.type.startsWith('image/')){
     node=document.createElement('img');node.src=a.url;node.alt=a.name;const box=album;node.onclick=()=>{const urls=[...box.querySelectorAll('img')].map(i=>i.src);urls.length>1?gallery(urls):view(a.url)};
   }else{
-    node=document.createElement('a');node.href=a.url;node.target='_blank';node.textContent='📄 '+a.name;
+    node=document.createElement('a');node.href=a.url;node.target='_blank';node.textContent=''+a.name;
     if(!a.type.includes('pdf'))node.download=a.name;
   }
   album.append(node);
@@ -1662,7 +1684,7 @@ function drawAtt(){
     const item=document.createElement('div');item.className='att';
     const isImg=a.type.startsWith('image/'),view_=document.createElement(isImg?'img':'span');
     if(isImg){view_.src=a.url;view_.alt='Imagen adjunta';view_.onclick=()=>view(a.url)}else view_.textContent=a.name;
-    const del=document.createElement('button');del.type='button';del.textContent='✕';del.setAttribute('aria-label','Quitar adjunto');
+    const del=document.createElement('button');del.type='button';del.textContent='X';del.setAttribute('aria-label','Quitar adjunto');
     del.onclick=e=>{e.stopPropagation();att=att.filter(x=>x!==a);if(!att.length)att=null;drawAtt()};
     item.append(view_,del);box.append(item);
   });
@@ -1864,7 +1886,7 @@ async function send(){
     /^(?:cuanto es |cuanto vale |calcula |resultado de )?[0-9\s.,()+\-*/×÷^π²³pi]+(?:\s+de\s+[0-9\s.,()+\-*/×÷^π²³pi]+)?[?!. ]*$/i.test(normalized);
   const shortConversation=!!typed&&!hasAttachment&&!math&&!coding&&typed.length<=110&&
     !/(\d|palabras|caracteres|traduce|traducci[oó]n|escribe|redacta|dame|haz|explica|calcula|resuelve|define|qu[eé] es|qui[eé]n|cu[aá]ndo|d[oó]nde|por qu[eé]|c[oó]mo se)/i.test(normalized);
-  const praise=!codeMode&&!hasAttachment&&/^(?:[\s,.!¡?❤️😍👏🥰]*(?:w+o+w+|a+w+|gu+a+u+|genial|incre[ií]ble|hermos[oa]|bonit[oa]|padr[ií]simo|excelente|perfecto|(?:me )?(?:ha )?(?:encant(?:[óoa]|ado)|gust(?:[óoa]|ado))(?: mucho| much[ií]simo)?|(?:muchas )?gracias|muy bien|est[aá] (?:genial|muy bien|padre)|qu[eé] (?:bonito|padre|chido|genial)|vale)[\s,.!¡?❤️😍👏🥰]*)+$/i.test(typed);
+  const praise=!codeMode&&!hasAttachment&&/^(?:[\s,.!¡?\u2764\uFE0F\uD83D\uDE0D\uD83D\uDC4F\uD83E\uDD70]*(?:w+o+w+|a+w+|gu+a+u+|genial|incre[ií]ble|hermos[oa]|bonit[oa]|padr[ií]simo|excelente|perfecto|(?:me )?(?:ha )?(?:encant(?:[óoa]|ado)|gust(?:[óoa]|ado))(?: mucho| much[ií]simo)?|(?:muchas )?gracias|muy bien|est[aá] (?:genial|muy bien|padre)|qu[eé] (?:bonito|padre|chido|genial)|vale)[\s,.!¡?\u2764\uFE0F\uD83D\uDE0D\uD83D\uDC4F\uD83E\uDD70]*)+$/i.test(typed);
   const followUp=/^(ahora|hazl[oa]|haz|ponl[eo]|pon|a[ñn]ade|agrega|quita|cambia|que sea|m[aá]s|menos|otr[oa]|con|sin|mej[oó]ra|no\b)|color|grande|peque[ñn]|detalle|tama[ñn]o|mezcl|orden/i.test(typed.trim());
   const wantsGraph=!codeMode&&!isQR&&!praise&&(/gr[aá]fi|model[ao]|logo|esqueleto|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
   const wantsImage=!codeMode&&!isQR&&/(gener|crea|haz|hazme|dise[ñn]a|edita|convierte).{0,40}(imagen|fotograf[ií]a|\bfoto\b|ilustraci[oó]n|wallpaper|fondo de pantalla|p[oó]ster)/i.test(typed)&&!/3d|gr[aá]fi/i.test(typed);
@@ -1923,15 +1945,15 @@ async function send(){
     if(!wants)system+=' Si el usuario pide una tabla, un cuadro comparativo o los datos se entienden mejor así, usa una tabla en formato Markdown (fila de encabezados, fila de guiones y filas separadas con |), sin ponerla dentro de un bloque de código.';
     if(simple&&!hasAttachment&&!wantsGraph)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
-    if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
+    if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. No uses emojis.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     if(!wants&&!simple)system+=QR_RULE;
-    if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY+' SI PIDEN UN APK O UNA APP PARA ANDROID: entrega un solo archivo HTML completo (funcionará dentro de un WebView) y di que toquen «Descargar APK»; no afirmes que el APK ya está compilado.';
+    if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY+' SI PIDEN UN APK O UNA APP PARA ANDROID: entrega un solo archivo HTML completo (funcionará dentro de un WebView) y di que toquen «Descargar APK», donde pueden poner nombre y foto; no afirmes que el APK ya está compilado.';
     const writer=typer(out);let text;
-    try{text=praise?['¡Qué alegría que te haya gustado! ✨','¡Me encanta que te guste! 😊','¡Con mucho gusto! 💚'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
+    try{text=praise?['¡Qué alegría que te haya gustado!','¡Me encanta que te guste!','¡Con mucho gusto!'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
     if(codeMode)text=await improveCode(text,typed,progress);
-    if(codeMode&&(text.match(/^[ \t]*```/gm)||[]).length%2)text=text.replace(/^([ \t]*)```/m,'$1~~~')+'\n\n⚠️ El código quedó incompleto y no lo guardé como versión actual. Pídeme que lo genere de nuevo.';
+    if(codeMode&&(text.match(/^[ \t]*```/gm)||[]).length%2)text=text.replace(/^([ \t]*)```/m,'$1~~~')+'\n\nEl código quedó incompleto y no lo guardé como versión actual. Pídeme que lo genere de nuevo.';
     text=text.replace(/"mezclado"\s*:\s*(true|\d+)/g,()=>'"mezclado":'+(2+Math.floor(Math.random()*1e9)));
     if(wants){
       out.hidden=false;
