@@ -725,6 +725,111 @@ function faceParts(scan){
   return{parts:out,skin:hex(skin)};
 }
 
+// ---- Generación de imágenes ----
+let imageModels;
+async function findImageModels(){
+  if(imageModels)return imageModels;
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',{headers:{'x-goog-api-key':key}});
+  if(!r.ok)throw Error('No pude consultar los modelos de tu clave (error '+r.status+').');
+  const rank=n=>(/nano-banana/.test(n)?100:0)+(parseFloat((n.match(/\d+(\.\d+)?/)||[0])[0])*10)-(/preview/.test(n)?1:0)-(/pro/.test(n)?2:0);
+  const names=((await r.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/image|nano-banana/.test(m.name)).map(m=>m.name.replace('models/','')).sort((a,b)=>rank(b)-rank(a));
+  if(!names.length)throw Error('Tu clave no tiene ningún modelo de imágenes disponible.');
+  return imageModels=names;
+}
+async function generateImage(prompt,refs=[]){
+  if(!key)throw Error('Primero configura tu clave.');
+  const parts=[{text:prompt},...refs.map(u=>({inlineData:{mimeType:u.slice(5,u.indexOf(';')),data:u.slice(u.indexOf(',')+1)}}))];
+  let last='No se pudo generar la imagen.';
+  for(const model of (await findImageModels()).slice(0,3)){
+    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseModalities:['TEXT','IMAGE']}}),signal:AbortSignal.timeout(120000)});
+    const data=await r.json().catch(()=>({}));
+    const img=(data.candidates?.[0]?.content?.parts||[]).find(p=>p.inlineData&&!p.thought)?.inlineData;
+    if(img)return`data:${img.mimeType};base64,${img.data}`;
+    last=r.status===429?'Se agotó la cuota de imágenes de tu clave. Puede que necesites activar la facturación en Google AI Studio.':(data.error?.message||'El modelo no devolvió una imagen.');
+  }
+  throw Error(last);
+}
+function toData(img,max=1024){
+  const k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.round(img.naturalWidth*k);cv.height=Math.round(img.naturalHeight*k);
+  const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(img,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.92);
+}
+const loadPicture=url=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error('No pude abrir la imagen.'));i.src=url});
+function photoFor(node){
+  const bubble=node.closest('#log>*');let prev=bubble&&bubble.previousElementSibling;
+  for(let i=0;prev&&i<4;i++,prev=prev.previousElementSibling)if(prev.classList.contains('u'))return prev.querySelector('img');
+  return null;
+}
+async function cachedImage(id,make){
+  let url;try{url=await loadImage(id)}catch(e){}
+  if(url)return toData(await loadPicture(url),1536);
+  url=await make();try{await saveImage(id,url)}catch(e){}
+  return url;
+}
+const hashText=t=>{let h=5381;for(let i=0;i<t.length;i+=Math.max(1,t.length/4000|0))h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)+t.length.toString(36)};
+function picture(url){const i=document.createElement('img');i.src=url;i.alt='Imagen generada';i.style.cssText='width:100%;border-radius:12px;display:block;margin:8px 0';i.onclick=()=>view(url);return i}
+
+// bloque ```imagen del chat
+function imageBox(code){
+  const box=document.createElement('div'),note=document.createElement('small'),retry=document.createElement('button');retry.type='button';retry.textContent='Reintentar';retry.hidden=true;box.append(note,retry);
+  const run=async()=>{retry.hidden=true;note.textContent='Generando la imagen…';
+    try{const v=JSON.parse(code),photo=v.usar_foto&&photoFor(box),refs=photo?[toData(photo)]:[];
+      const url=await cachedImage('gen-'+hashText(v.prompt+(refs[0]||'')),()=>generateImage(v.prompt,refs));note.textContent='';box.prepend(picture(url))}
+    catch(e){note.textContent=e.message+' ';retry.hidden=false}};
+  retry.onclick=run;setTimeout(run,300);return box;
+}
+
+// ---- Modelo completo: vistas generadas de frente y espalda, infladas en 3D ----
+function cutout(img){
+  const H=560,W=Math.max(40,Math.round(H*img.naturalWidth/img.naturalHeight)),cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data;
+  const edge=[];for(let x=0;x<W;x++)edge.push(x,(H-1)*W+x);for(let y=0;y<H;y++)edge.push(y*W,y*W+W-1);
+  const bgc=[0,1,2].map(c=>edge.map(n=>d[n*4+c]).sort((a,b)=>a-b)[edge.length>>1]),bg=new Uint8Array(W*H),stack=edge.slice();
+  while(stack.length){const n=stack.pop();if(bg[n]||Math.hypot(d[n*4]-bgc[0],d[n*4+1]-bgc[1],d[n*4+2]-bgc[2])>34)continue;bg[n]=1;const x=n%W;if(x)stack.push(n-1);if(x<W-1)stack.push(n+1);if(n>=W)stack.push(n-W);if(n<W*(H-1))stack.push(n+W)}
+  let x0=W,x1=0,y0=H,y1=0;for(let n=0;n<W*H;n++)if(!bg[n]){const x=n%W,y=n/W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  if(x1<=x0||y1<=y0)throw Error('No pude separar la figura del fondo. Vuelve a intentarlo.');
+  return{W,H,d,bg,x0,x1,y0,y1};
+}
+function inflate(front,back){
+  const {W,H,d,bg,x0,x1,y0,y1}=front,dist=new Float32Array(W*H);
+  for(let n=0;n<W*H;n++)dist[n]=bg[n]?0:1e6;
+  const relax=(n,m,c)=>{if(dist[m]+c<dist[n])dist[n]=dist[m]+c};
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const n=y*W+x;relax(n,n-1,1);relax(n,n-W,1);relax(n,n-W-1,1.4);relax(n,n-W+1,1.4)}
+  for(let y=H-2;y>0;y--)for(let x=W-2;x>0;x--){const n=y*W+x;relax(n,n+1,1);relax(n,n+W,1);relax(n,n+W+1,1.4);relax(n,n+W-1,1.4)}
+  const S=8/(y1-y0),R=(y1-y0)*.065,cx=(x0+x1)/2,cy=(y0+y1)/2,step=2,out=[];
+  const depth=(x,y)=>{const v=Math.min(R,dist[Math.min(H-1,y)*W+Math.min(W-1,x)]);return Math.sqrt(v*(2*R-v))*S};
+  const hex=(src,x,y)=>{const n=(Math.min(H-1,Math.max(0,y))*src.W+Math.min(src.W-1,Math.max(0,x)))*4;return'#'+[0,1,2].map(c=>src.d[n+c].toString(16).padStart(2,'0')).join('')};
+  for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
+    const mx=x+1,my=y+1;if(mx>=W||my>=H||bg[my*W+mx])continue;
+    const corners=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]],quad=side=>corners.map(([a,b])=>[(a-cx)*S,side*depth(a,b),(cy-b)*S]);
+    out.push({tipo:'poligono',brillo:true,color:hex(front,mx,my),puntos:quad(-1)});
+    let color=hex(front,mx,my);
+    if(back){const bx=Math.round(back.x1-(mx-x0)/(x1-x0)*(back.x1-back.x0)),by=Math.round(back.y0+(my-y0)/(y1-y0)*(back.y1-back.y0));if(bx>=0&&bx<back.W&&by>=0&&by<back.H&&!back.bg[by*back.W+bx])color=hex(back,bx,by)}
+    out.push({tipo:'poligono',brillo:true,color,puntos:quad(1)});
+  }
+  return out;
+}
+const FRONT_PROMPT='Using the person in the attached photo, create a full-body studio image of exactly this same person: identical face, hairstyle, skin tone and clothing. Complete the parts of the body and outfit that are not visible in a natural, coherent way. Standing straight, facing the camera, arms relaxed and slightly separated from the torso, legs slightly apart, whole body from the top of the hair to the shoes inside the frame. Soft even lighting, pure white seamless background (#ffffff), no floor shadow, no objects, no text.';
+const BACK_PROMPT='Show exactly the same person and outfit as in the attached images, seen directly from behind (back view), same standing pose, same scale and framing, whole body visible, pure white seamless background (#ffffff), no floor shadow, no objects, no text.';
+function completeButton(box,human,refresh){
+  const b=document.createElement('button'),note=document.createElement('small'),pics=document.createElement('div');b.type='button';b.textContent='Completar modelo con imágenes';note.style.display='block';pics.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
+  b.onclick=async()=>{
+    const photo=photoFor(box);if(!photo){note.textContent='Para completarlo necesito la foto en el mensaje anterior.';return}
+    b.disabled=true;
+    try{
+      const ref=toData(photo),id=hashText(ref);
+      note.textContent='1 de 2: generando el cuerpo completo de frente…';
+      const front=await cachedImage('front-'+id,()=>generateImage(FRONT_PROMPT,[ref]));
+      pics.replaceChildren(picture(front));
+      note.textContent='2 de 2: generando la espalda…';
+      let back=null;try{back=await cachedImage('back-'+id,()=>generateImage(BACK_PROMPT,[front,ref]));pics.append(picture(back))}catch(e){}
+      human._solid=inflate(cutout(await loadPicture(front)),back?cutout(await loadPicture(back)):null);human.cuerpo='completo';
+      refresh();note.textContent=back?'Modelo completo. Gíralo con el dedo.':'Modelo creado; no pude generar la espalda, así que repite el frente.';b.hidden=true;
+    }catch(e){note.textContent=e.message;b.disabled=false}
+  };
+  box.append(b,note,pics);
+}
+const IMAGE_RULE=' IMÁGENES: la aplicación sí genera imágenes. Responde con una frase breve y un bloque que empiece con ```imagen y termine con ```, con solo JSON: {"prompt":"descripción detallada de la imagen","usar_foto":false}. Pon usar_foto en true cuando pidan editar o basarse en la foto que acaban de enviar.';
+
 function figure(spec){
   const flat=spec.dim!==3,params={},box=document.createElement('div'),cv=document.createElement('canvas');box.className='graph';box.append(cv);
   const low=spec.figuras.some(f=>f.tipo==='agujero_negro'),space=low||spec.figuras.some(f=>f.tipo==='estrellas'),person=spec.figuras.find(f=>f.tipo==='persona'),yaw0=spec.figuras.some(f=>f.tipo==='logo')?.3:spec.figuras.some(f=>f.tipo==='esqueleto')?.35:person?(person.pose==='sentado'?.85:.3):spec.figuras.some(f=>f.tipo==='animal')?.55:spec.figuras.some(f=>f.tipo==='vehiculo')?.75:-.6,pitch0=person||spec.figuras.some(f=>f.tipo==='logo'||f.tipo==='esqueleto')?.12:.45;
@@ -744,7 +849,7 @@ function figure(spec){
     const P=a=>{a=(a||[0,0,0]).map(num);return flat?[a[0]||0,0,a[1]||0]:[a[0]||0,a[1]||0,a[2]||0]};
     const parts=spec.figuras.flatMap(f=>{
       if(f.tipo==='animal')return animalParts(f);
-      if(f.tipo==='persona')return personParts(f);
+      if(f.tipo==='persona')return f._solid||personParts(f);
       if(f.tipo==='esqueleto')return skeletonParts(f);
       if(f.tipo==='logo')return f._parts||[];
       if(['mueble','vehiculo','arbol','casa','flor','revolucion'].includes(f.tipo))return objectParts(f);
@@ -907,9 +1012,10 @@ function figure(spec){
     for(let i=0;prev&&i<4;i++,prev=prev.previousElementSibling)if(prev.classList.contains('u')){img=prev.querySelector('img');break}
     if(!box.isConnected||!img||!img.complete||img.naturalWidth<60){if(++tries<16)setTimeout(find,250);return}
     note.textContent='Escaneando el rostro de la foto…';
-    try{const found=await scanFace(img);if(found){human._face=found;human.cuerpo=human.cuerpo||'busto';faces=null;view=null;if(human.cuerpo==='busto')zoom=1.2;draw();note.textContent='Rostro tomado de la foto. Gíralo con el dedo.'}else note.textContent='No encontré un rostro claro en la foto; muestro un modelo aproximado.'}
+    try{const found=await scanFace(img);if(human._solid)return;if(found){human._face=found;human.cuerpo=human.cuerpo||'busto';faces=null;view=null;if(human.cuerpo==='busto')zoom=1.2;draw();note.textContent='Rostro tomado de la foto. Gíralo con el dedo.'}else note.textContent='No encontré un rostro claro en la foto; muestro un modelo aproximado.'}
     catch(e){note.textContent='No pude cargar el escáner de rostro; muestro un modelo aproximado.'}
   };setTimeout(find,0)}
+  if(human)completeButton(box,human,()=>{faces=null;view=null;yaw=.25;zoom=1;draw()});
   const logo=spec.figuras.find(f=>f.tipo==='logo');
   if(logo){let tries=0;const find=()=>{
     const img=box.isConnected&&[...document.querySelectorAll('img')].filter(i=>i.compareDocumentPosition(box)&Node.DOCUMENT_POSITION_FOLLOWING&&!i.closest('#viewer')&&i.complete&&i.naturalWidth>40).pop();
@@ -1014,6 +1120,7 @@ function render(el,text){
   text.split(/^[ \t]*```/m).forEach((part,i)=>{
     if(i%2){
       const code=part.replace(/^[^\n]*\n/,'').replace(/\n$/,'');
+      if(/^imagen\b/i.test(part)){el.append(imageBox(part.replace(/^imagen/i,'').trim()));return}
       if(/^gr[aá]fica/i.test(part)){try{el.append(graph(JSON.parse(code)));return}catch(e){}}
       const box=document.createElement('div'),btn=document.createElement('button'),pre=document.createElement('pre');
       box.className='code';btn.type='button';btn.textContent='Copiar código';pre.textContent=code;
@@ -1480,7 +1587,8 @@ async function send(){
   const praise=!hasAttachment&&/^(?:[\s,.!¡?❤️😍👏🥰]*(?:w+o+w+|a+w+|gu+a+u+|genial|incre[ií]ble|hermos[oa]|bonit[oa]|padr[ií]simo|excelente|perfecto|(?:me )?(?:ha )?(?:encant(?:[óoa]|ado)|gust(?:[óoa]|ado))(?: mucho| much[ií]simo)?|(?:muchas )?gracias|muy bien|est[aá] (?:genial|muy bien|padre)|qu[eé] (?:bonito|padre|chido|genial)|vale)[\s,.!¡?❤️😍👏🥰]*)+$/i.test(typed);
   const followUp=/^(ahora|hazl[oa]|haz|ponl[eo]|pon|a[ñn]ade|agrega|quita|cambia|que sea|m[aá]s|menos|otr[oa]|con|sin|mej[oó]ra|no\b)|color|grande|peque[ñn]|detalle|tama[ñn]o|mezcl|orden/i.test(typed.trim());
   const wantsGraph=!praise&&(/gr[aá]fi|model[ao]|logo|esqueleto|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
-  const simple=praise||!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation);
+  const wantsImage=/(gener|crea|haz|hazme|dise[ñn]a|edita|convierte).{0,40}(imagen|fotograf[ií]a|\bfoto\b|ilustraci[oó]n|wallpaper|fondo de pantalla|p[oó]ster)/i.test(typed)&&!/3d|gr[aá]fi/i.test(typed);
+  const simple=!wantsImage&&praise||!wantsImage&&!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation);
   const out=say('');
   out.hidden=true;
   // Panel separado con avances observables; no muestra razonamiento privado literal.
@@ -1524,7 +1632,7 @@ async function send(){
     if(math&&!simple)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     if(math&&!simple&&!wants&&typed)system+='\nFORMATO OBLIGATORIO (tiene prioridad sobre cualquier otra indicación de formato): escribe para una pantalla de celular. Usa apartados cortos y pasos numerados, con una sola idea por paso en una o dos frases. Toda ecuación o fracción va sola en su propia línea entre $$ y $$, con una línea en blanco antes y después; nunca la metas dentro de un párrafo. Dentro del texto solo símbolos cortos como $x$. Parte las cadenas largas de igualdades en varias ecuaciones. Termina con el apartado Resultado y la respuesta final sola en su línea. PROCEDIMIENTO COMPLETO: no resumas pasos. En una integral definida muestra: la integral de cada término con la regla usada, la antiderivada completa, la sustitución del límite superior y del inferior, cada potencia y producto ya calculado, la resta y el total. Haz lo mismo de detallado en otros cálculos. MÉTODO: primero anota datos, incógnita y unidades; elige el método y justifícalo; al final comprueba con un segundo camino (derivar la primitiva, sustituir la solución o revisar unidades y orden de magnitud). Antes de dar el resultado, compruébalo ejecutando código; el resultado final debe coincidir con los pasos.';
-    if(wantsGraph)system+=GRAPH_RULE;
+    if(wantsImage)system+=IMAGE_RULE;else if(wantsGraph)system+=GRAPH_RULE;
     if(!wants)system+=' Si el usuario pide una tabla, un cuadro comparativo o los datos se entienden mejor así, usa una tabla en formato Markdown (fila de encabezados, fila de guiones y filas separadas con |), sin ponerla dentro de un bloque de código.';
     if(simple&&!hasAttachment&&!wantsGraph)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
