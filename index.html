@@ -1218,6 +1218,177 @@ async function improveCode(text,request,progress){
   }catch(e){}
   return text;
 }
+// ===== APK: rellena plantilla.apk con el HTML y la firma (esquema v2) en el navegador =====
+const APK_ID='com.bagac.appxxxxxxxx',APK_LABEL='NOMBRE_APP_BAGAC_XXXXXXXXXX';
+const APK_RECETA=`name: Plantilla APK
+on: [workflow_dispatch]
+permissions: {contents: write}
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Crear y guardar la plantilla
+        run: |
+          mkdir -p t/app/src/main/java/com/bagac/base t/app/src/main/assets
+          cd t
+          cat > settings.gradle <<'F'
+          pluginManagement{repositories{google();mavenCentral();gradlePluginPortal()}}
+          dependencyResolutionManagement{repositories{google();mavenCentral()}}
+          include ':app'
+          F
+          cat > build.gradle <<'F'
+          plugins{id 'com.android.application' version '8.5.2' apply false}
+          F
+          cat > app/build.gradle <<'F'
+          plugins{id 'com.android.application'}
+          android{
+            namespace 'com.bagac.base'
+            compileSdk 34
+            defaultConfig{applicationId '${APK_ID}';minSdk 24;targetSdk 34;versionCode 1;versionName '1.0'}
+          }
+          F
+          cat > app/src/main/AndroidManifest.xml <<'F'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="${APK_LABEL}" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          F
+          cat > app/src/main/java/com/bagac/base/MainActivity.java <<'F'
+          package com.bagac.base;
+          public class MainActivity extends android.app.Activity {
+            @Override protected void onCreate(android.os.Bundle b){
+              super.onCreate(b);
+              android.webkit.WebView w=new android.webkit.WebView(this);
+              w.getSettings().setJavaScriptEnabled(true);
+              w.getSettings().setDomStorageEnabled(true);
+              w.setWebViewClient(new android.webkit.WebViewClient());
+              w.setWebChromeClient(new android.webkit.WebChromeClient());
+              setContentView(w);
+              w.loadUrl("file:///android_asset/index.html");
+            }
+          }
+          F
+          echo plantilla > app/src/main/assets/index.html
+          gradle assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../plantilla.apk
+          cd ..
+          git config user.name bagac
+          git config user.email bagac@users.noreply.github.com
+          git add plantilla.apk
+          git commit -m "plantilla APK"
+          git push
+`;
+const enc=s=>new TextEncoder().encode(s);
+const cat=(...a)=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+const le=(v,n=4)=>Uint8Array.from({length:n},(_,i)=>Math.floor(v/256**i)&255);
+const lp=(...a)=>{const d=cat(...a);return cat(le(d.length),d)};
+const sha=async d=>new Uint8Array(await crypto.subtle.digest('SHA-256',d));
+const b64=u=>{let s='';for(const b of u)s+=String.fromCharCode(b);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const crc32=d=>{let c=~0;for(const b of d){c^=b;for(let k=0;k<8;k++)c=c>>>1^(0xEDB88320&-(c&1))}return~c>>>0};
+async function inflate(d){return new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
+function readZip(u){
+  const v=new DataView(u.buffer,u.byteOffset,u.length);let e=u.length-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error('plantilla.apk dañada');
+  let p=v.getUint32(e+16,true);
+  return Array.from({length:v.getUint16(e+10,true)},()=>{
+    const method=v.getUint16(p+10,true),crc=v.getUint32(p+16,true),csize=v.getUint32(p+20,true),size=v.getUint32(p+24,true),n=v.getUint16(p+28,true),at=v.getUint32(p+42,true);
+    const name=new TextDecoder().decode(u.subarray(p+46,p+46+n)),start=at+30+v.getUint16(at+26,true)+v.getUint16(at+28,true);
+    p+=46+n+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+    return{name,method,crc,size,data:u.subarray(start,start+csize)};
+  });
+}
+function writeZip(files){
+  const parts=[],dir=[];let pos=0;
+  for(const f of files){
+    const n=enc(f.name),pad=f.method?0:(4-(pos+30+n.length)%4)%4;
+    const common=cat(le(0,2),le(f.method,2),le(0,2),le(33,2),le(f.crc),le(f.data.length),le(f.size),le(n.length,2));
+    const head=cat(le(0x04034b50),le(20,2),common,le(pad,2),n,new Uint8Array(pad));
+    dir.push(cat(le(0x02014b50),le(20,2),le(20,2),common,new Uint8Array(12),le(pos),n));
+    parts.push(head,f.data);pos+=head.length+f.data.length;
+  }
+  const cd=cat(...dir);
+  return[cat(...parts),cd,cat(le(0x06054b50),le(0),le(files.length,2),le(files.length,2),le(cd.length),le(pos),le(0,2))];
+}
+// Cambia un texto UTF-16 del manifiesto por otro de la misma longitud
+function patch(data,from,to){
+  const wide=s=>Uint8Array.from([...s].flatMap(c=>[c.charCodeAt(0),0])),a=wide(from),b=wide(to);let hits=0;
+  for(let i=0;i<=data.length-a.length;i++)if(a.every((x,k)=>data[i+k]===x)){data.set(b,i);hits++}
+  if(!hits)throw Error('La plantilla no coincide; vuelve a crearla con la receta');
+}
+const der=(tag,...a)=>{const d=cat(...a),n=d.length,len=n<128?[n]:n<256?[0x81,n]:[0x82,n>>8,n&255];return cat(Uint8Array.from([tag,...len]),d)};
+// La llave se guarda en este navegador para poder actualizar las apps ya instaladas
+async function apkKey(){
+  const alg={name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'};
+  let saved;try{saved=JSON.parse(localStorage.getItem('bagac_apk_key'))}catch(e){}
+  if(saved)return{key:await crypto.subtle.importKey('pkcs8',unb64(saved.k),alg,false,['sign']),cert:unb64(saved.c),pub:unb64(saved.p)};
+  const pair=await crypto.subtle.generateKey(alg,true,['sign','verify']);
+  const pub=new Uint8Array(await crypto.subtle.exportKey('spki',pair.publicKey));
+  const rsa=der(0x30,der(6,Uint8Array.from([42,134,72,134,247,13,1,1,11])),der(5));
+  const name=der(0x30,der(0x31,der(0x30,der(6,Uint8Array.from([85,4,3])),der(12,enc('BAGAC')))));
+  const tbs=der(0x30,der(0xa0,der(2,le(2,1))),der(2,le(1,1)),rsa,name,der(0x30,der(23,enc('250101000000Z')),der(23,enc('491231235959Z'))),name,pub);
+  const sig=new Uint8Array(await crypto.subtle.sign(alg.name,pair.privateKey,tbs));
+  const cert=der(0x30,tbs,rsa,der(3,le(0,1),sig));
+  try{localStorage.setItem('bagac_apk_key',JSON.stringify({k:b64(new Uint8Array(await crypto.subtle.exportKey('pkcs8',pair.privateKey))),c:b64(cert),p:b64(pub)}))}catch(e){}
+  return{key:pair.privateKey,cert,pub};
+}
+async function signApk([body,cd,eocd]){
+  const chunks=[];
+  for(const s of [body,cd,eocd])for(let i=0;i<s.length;i+=1048576){const c=s.subarray(i,i+1048576);chunks.push(await sha(cat(le(0xa5,1),le(c.length),c)))}
+  const top=await sha(cat(le(0x5a,1),le(chunks.length),...chunks)),{key,cert,pub}=await apkKey();
+  const signed=cat(lp(lp(le(0x103),lp(top))),lp(lp(cert)),lp());
+  const sig=new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,signed));
+  const value=lp(lp(lp(signed),lp(lp(le(0x103),lp(sig))),lp(pub)));
+  const pairs=cat(le(value.length+4,8),le(0x7109871a),value),size=le(pairs.length+24,8);
+  const block=cat(size,pairs,size,enc('APK Sig Block 42'));
+  const end=eocd.slice();end.set(le(body.length+block.length),16);
+  return cat(body,block,cd,end);
+}
+async function buildApk(template,html,name){
+  const files=readZip(template).filter(f=>!f.name.startsWith('META-INF/')&&f.name!=='assets/index.html');
+  const manifest=files.find(f=>f.name==='AndroidManifest.xml');
+  const xml=manifest.method?await inflate(manifest.data):manifest.data.slice();
+  const label=(name.replace(/\.html?$/i,'').normalize('NFD').replace(/[^A-Za-z0-9 _-]/g,'').replace(/[-_]+/g,' ').trim()||'Mi app').slice(0,APK_LABEL.length);
+  patch(xml,APK_LABEL,label.padEnd(APK_LABEL.length));
+  patch(xml,APK_ID,'com.bagac.app'+[...(await sha(enc(label))).slice(0,8)].map(b=>'abcdefghijklmnop'[b&15]).join(''));
+  Object.assign(manifest,{method:0,data:xml,size:xml.length,crc:crc32(xml)});
+  const page=enc(html);
+  files.push({name:'assets/index.html',method:0,data:page,size:page.length,crc:crc32(page)});
+  return signApk(writeZip(files));
+}
+function apkBox(html,name){
+  const box=document.createElement('div'),make=document.createElement('button'),help=document.createElement('small');
+  box.className='code';make.type='button';make.textContent='📦 Descargar APK';help.style.display='block';
+  make.onclick=async()=>{
+    make.disabled=true;help.textContent='Creando tu APK…';
+    try{
+      const res=await fetch('plantilla.apk',{cache:'no-store'});
+      if(!res.ok){
+        help.textContent='Falta la plantilla (solo se crea una vez). En tu repositorio crea .github/workflows/plantilla.yml, pega la receta y en Actions toca Run workflow.';
+        const b=document.createElement('button');b.type='button';b.textContent='Copiar receta';
+        b.onclick=async()=>{try{await navigator.clipboard.writeText(APK_RECETA);b.textContent='Receta copiada'}catch(e){b.textContent='No se pudo copiar'}};
+        help.append(document.createElement('br'),b);return;
+      }
+      const apk=await buildApk(new Uint8Array(await res.arrayBuffer()),html,name);
+      const file=name.replace(/\.html?$/i,'')+'.apk',a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([apk],{type:'application/vnd.android.package-archive'}));
+      a.download=file;a.textContent='Abrir '+file;a.style.cssText='display:block;color:var(--green)';
+      help.textContent='';help.append(a);a.click();
+    }catch(e){help.textContent='No pude crear el APK: '+e.message}
+    finally{make.disabled=false}
+  };
+  box.append(make,help);return box;
+}
 function render(el,text){
   text=codeMode?String(text):clean(text);
   el.textContent='';
@@ -1227,7 +1398,7 @@ function render(el,text){
       if(/^qr\b/i.test(part)){el.append(qrBox(code));return}
       if(/^imagen\b/i.test(part)){el.append(imageBox(part.replace(/^imagen/i,'').trim()));return}
       if(/^gr[aá]fica/i.test(part)){try{el.append(graph(JSON.parse(code)));return}catch(e){}}
-      if(codeMode){el.append(fileCard(part.split('\n')[0],code));return}
+      if(codeMode){const head=part.split('\n')[0],info=fileInfo(head,code);el.append(fileCard(head,code));if(info.ext==='html')el.append(apkBox(code,info.name));return}
       const box=document.createElement('div'),btn=document.createElement('button'),pre=document.createElement('pre');
       box.className='code';btn.type='button';btn.textContent='Copiar código';pre.textContent=code;
       btn.onclick=async()=>{
@@ -1236,6 +1407,7 @@ function render(el,text){
         setTimeout(()=>btn.textContent='Copiar código',2000);
       };
       box.append(btn,pre);el.append(box);
+      if(/^html\b/i.test(part))el.append(apkBox(code,'mi-app.html'));
     }else if(part.trim()){
       part.split(/((?:^[ \t]*\|.*\|[ \t]*(?:\n|$)){2,})/m).forEach((piece,n)=>{
         if(!piece.trim())return;
@@ -1754,7 +1926,7 @@ async function send(){
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     if(!wants&&!simple)system+=QR_RULE;
-    if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY;
+    if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY+' SI PIDEN UN APK O UNA APP PARA ANDROID: entrega un solo archivo HTML completo (funcionará dentro de un WebView) y di que toquen «Descargar APK»; no afirmes que el APK ya está compilado.';
     const writer=typer(out);let text;
     try{text=praise?['¡Qué alegría que te haya gustado! ✨','¡Me encanta que te guste! 😊','¡Con mucho gusto! 💚'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
