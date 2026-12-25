@@ -1698,7 +1698,7 @@ document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dat
   $('status').textContent='Preparando…';let error='';
   for(const f of files){
     if((att||[]).length>=6){error='Puedes adjuntar hasta 6 archivos a la vez.';break}
-    try{const item={part:await toPart(f),name:f.name,type:f.type,url:URL.createObjectURL(f)};att=[...(att||[]),item];drawAtt()}
+    try{const item={part:await toPart(f),name:f.name,type:f.type,url:URL.createObjectURL(f),file:f};att=[...(att||[]),item];drawAtt()}
     catch(x){error=x.message||'No pude abrir el archivo.'}
   }
   $('status').textContent=error;
@@ -1856,9 +1856,25 @@ function evaluateQuickMath(input){
   const value=add();if(i!==tokens.length||!Number.isFinite(value))throw Error('resultado');return value;
 }
 
+// Un HTML completo (pegado o adjunto) pasa directo a APK, sin consultar a la IA
+async function directApk(typed){
+  const asks=/\bapk\b/i.test(typed);
+  const attached=att?.find(a=>a.file&&/\.html?$/i.test(a.name));
+  const pasted=typed.match(/(<!doctype html|<html[\s>])[\s\S]*<\/html>/i);
+  let code,name='mi-app.html';
+  if(attached&&(!typed||asks)){code=await attached.file.text();name=attached.name}
+  else if(pasted&&(asks||pasted[0]===typed))code=pasted[0];
+  else return false;
+  $('q').value='';
+  say(attached?'APK de '+name:'APK de mi código','u');
+  if(attached)clearAtt();
+  say('Ponle nombre y foto a tu app y toca Descargar APK.').append(apkBox(code,name));
+  return true;
+}
 async function send(){
   const typed=$('q').value.trim();
   if((!typed&&!att)||busy)return;
+  if(await directApk(typed))return;
   const q=typed||(att[0].part.inlineData?.mimeType==='audio/wav'?'(Te envié un audio. Si es un mensaje mío hablándote, responde a lo que digo como si lo hubiera escrito, sin transcribirlo. Si es otra grabación, haz lo que venga al caso según la conversación.)':'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)');
 
   if(!key){showKey(true);$('key').focus();return}
