@@ -295,7 +295,7 @@ function animalParts(f){
 
 function personParts(f){
   const scan=f._face&&faceParts(f._face);
-  if(scan)f={...f,piel:scan.skin,barba:false,bigote:false,estatua:false};
+  if(scan)f={...f,piel:scan.skin,barba:false,bigote:false,estatua:false,...(scan.cloth?{playera:scan.cloth,estampado:'liso'}:{}),...(scan.hair?{cabello:scan.hair}:{})};
   if(f.estatua){const m=colorHex(f.estatua,'#dcd8cf');f={...f,piel:m,cabello:colorHex(f.cabello,'#c9c4b8'),ojos:'#b9b4a8',labios:m,playera:colorHex(f.playera,m),playera2:m,lentes:false}}
   const hex=colorHex,is=(v,x)=>String(v||'').toLowerCase()===x;
   const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
@@ -350,7 +350,7 @@ function personParts(f){
       lock([[x*.3,-.15,1.3,.14],[x*.75,-.82,1.02+rnd()*.08,.2],[x*1.02+.07,-.99+x*x*.22,end+.17,.12],[x*1.04+.13,-.97+x*x*.24,end,.01]])}
     if(mid)for(const s of [-1,1])for(let i=0;i<5;i++){const y=-.55+i*.3;lock([[s*.6,y*.6,1.18,.14],[s*1,y,.62,.2],[s*1.04,y-.05,.05,.15],[s*.96,y-.12,-.35+rnd()*.15,.01]])}
     if(kindHair==='cortina')for(const s of [-1,1])for(let i=0;i<5;i++)lock([[s*.06,-.45+i*.12,1.32,.1],[s*(.35+i*.1),-.98+i*.09,1.02-i*.06,.17],[s*(.68+i*.07),-.9+i*.12,.55-i*.08,.1],[s*.93,-.65+i*.14,.15,.01]]);
-    if(kindHair==='corto')for(let i=0;i<70;i++){const x=(rnd()*2-1)*.8,y=(rnd()*2-1)*.75,z=.26+1.06*Math.sqrt(Math.max(.1,1-x*x/1.05-y*y/1.15));ball([x*w,y+.06,z-.04],[.15,.19,.09],shade(),{baja:true})}
+    if(kindHair==='corto')for(let i=0;i<13;i++){const x=-.78+i*.13;lock([[x,-.88+x*x*.3,.86,.04],[x,-.45,1.28-x*x*.4,.14],[x,.3,1.29-x*x*.4,.14],[x*.9,.85,.8,.04]])}
     if(kindHair==='lado')for(let i=0;i<11;i++){const y=-.8+i*.16;lock([[-.45,y*.9,1.15,.08],[.05,y-.1,1.4-y*y*.3,.2],[.6,y-.05,1.17-y*y*.25,.18],[1,y,.62,.03]])}
     if(kindHair==='atras')for(let i=0;i<13;i++){const x=-.78+i*.13;lock([[x,-.85+x*x*.3,.88,.07],[x,-.4,1.34-x*x*.4,.17],[x,.35,1.34-x*x*.4,.17],[x*.9,.9,.75,.04]])}
     if(kindHair==='copete')for(let i=0;i<9;i++){const x=-.62+i*.155;lock([[x,-.82,.92,.08],[x*1.05,-1,1.45-x*x*.4,.22],[x,-.35,1.62-x*x*.5,.19],[x*.8,.45,1.2,.03]])}
@@ -359,6 +359,7 @@ function personParts(f){
     if(kindHair==='cola')tube([[0,.95,.55,.3],[0,1.38,.1,.34],[0,1.32,-.8,.23],[0,1.1,-1.6,.03]],hair);
     if(kindHair==='chongo')ball([0,.45,1.36],.46,hair);
   }
+  if(scan&&scan.masked)out.length=hairStart;
   if(scan)for(const q of out.slice(hairStart)){if(q.centro)q.centro=[q.centro[0],q.centro[1],q.centro[2]+.02];if(q.puntos)q.puntos=q.puntos.map(p=>[p[0],p[1],p[2]+.02,...p.slice(3)]);if(q.corte)q.corte=q.corte.map(v=>v+.02)}
   if(f.gorra){const cap=hex(f.gorra,'#c0392b');ball([0,.05,.55],[1.08,1.1,.86],cap,{corte:[.1,.1,-.1]});ball([0,-1.14,.68],[.66,.5,.06],cap);ball([0,.05,1.43],.08,cap)}
   if(f.lentes){
@@ -372,7 +373,10 @@ function personParts(f){
   const prof=[[-1.38,.5],[-1.62,1.02*b],[-1.98,1.46*b],[-2.65,1.17*b],[-3.35,1.02*b],[-4,1.1*b]];
   const front=z=>{const i=Math.max(1,prof.findIndex(q=>q[0]<=z)),[z0,r0]=prof[i-1],[z1,r1]=prof[i]||prof.at(-1);return .08-(r0+(r1-r0)*(z-z0)/(z1-z0||1))*.56-.05};
   const cloth=f.estampado&&f.estampado!=='liso'?{rayas:f.estampado,color2:shirt2}:{};
-  tube(prof.map(([z,r])=>[0,.08,z,r]),shirt,{achatar:.56,...cloth});
+  if(scan&&scan.clothAt){const R=z=>(.03-front(z))/.56,NZ=60,NA=64,at=(i,j)=>{const z=-1.38-2.62*i/NZ,a=j/NA*2*Math.PI,r=R(z);return[r*Math.cos(a),.08+.56*r*Math.sin(a),z]};
+    for(let i=0;i<NZ;i++)for(let j=0;j<NA;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)],x=(q[0][0]+q[2][0])/2,z=(q[0][2]+q[2][2])/2,ahead=j>=NA/2;
+      out.push({tipo:'poligono',brillo:ahead,color:ahead?scan.clothAt(x,z):shirt,puntos:q})}}
+  else tube(prof.map(([z,r])=>[0,.08,z,r]),shirt,{achatar:.56,...cloth});
   const line=(pts,r,color,extra={})=>tube(pts.map(([x,z])=>[x,front(z),Math.max(z,-3.85),r]),color,extra),collar=hex(f.cuello_color,mix(shirt,'#000000',.12));
   const buttons=(z0,n,color)=>{for(let i=0;i<n;i++)ball([0,front(z0-i*.36)-.05,z0-i*.36],[.055,.03,.055],color,{baja:true})};
   if(kind==='polo'||kind==='camisa'){
@@ -689,16 +693,18 @@ function loadFaceTool(){
     const model=await lib.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:4});
     const edges=lib.FaceLandmarker.FACE_LANDMARKS_TESSELATION,tris=[];
     for(let i=0;i+2<edges.length;i+=3){const t=[...new Set(edges.slice(i,i+3).flatMap(e=>[e.start,e.end]))];if(t.length===3)tris.push(t)}
-    return{model,tris};
+    let seg=null;try{seg=await lib.ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite'},runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:false})}catch(e){}
+    return{model,tris,seg};
   })().catch(e=>{faceTool=null;throw e}));
 }
 async function scanFace(img){
-  const {model,tris}=await loadFaceTool(),k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');
+  const {model,tris,seg}=await loadFaceTool(),k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');
   cv.width=Math.round(img.naturalWidth*k);cv.height=Math.round(img.naturalHeight*k);const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,cv.width,cv.height);
   const found=model.detect(cv).faceLandmarks||[];if(!found.length)return null;
   // elige el rostro más grande y más de frente
   const score=p=>Math.abs(p[454].x-p[234].x)/(1+8*Math.abs(p[454].z-p[234].z)/(Math.abs(p[454].x-p[234].x)||1));
-  return{points:found.sort((a,b)=>score(b)-score(a))[0],tris,pixels:g.getImageData(0,0,cv.width,cv.height)};
+  let mask=null;try{const r=seg&&seg.segment(cv),m=r&&r.categoryMask;if(m){mask={d:m.getAsUint8Array().slice(),W:m.width,H:m.height};r.close()}}catch(e){}
+  return{points:found.sort((a,b)=>score(b)-score(a))[0],tris,mask,pixels:g.getImageData(0,0,cv.width,cv.height)};
 }
 function faceParts(scan){
   const {points,tris,pixels}=scan,W=pixels.width,H=pixels.height,d=pixels.data;
@@ -722,7 +728,28 @@ function faceParts(scan){
   const K=14,ring=OVAL.map(i=>({p:V[i],c:photo(i)})),shell=(o,k)=>{const t=k/K*Math.PI/2,cs=Math.pow(Math.max(0,Math.cos(t)),.55),sn=Math.sin(t),[x,y,z]=o.p;return[x*cs*(1+.14*Math.sin(2*t)),y+(.95-y)*sn,.1+(z-.1)*cs*(1+(z>.1?.38:.05)*Math.sin(2*t))]};
   for(let k=0;k<K;k++)ring.forEach((o,i)=>{const n=ring[(i+1)%ring.length],m=Math.min(1,(k+.5)/4);
     out.push({tipo:'poligono',color:hex(o.c.map((v,c)=>(v+n.c[c])/2*(1-m)+skin[c]*m)),puntos:[shell(o,k),shell(n,k),shell(n,k+1),shell(o,k+1)]})});
-  return{parts:out,skin:hex(skin)};
+  // pelo y ropa medidos en la foto
+  const {mask}=scan,chin=[points[152].x*W,points[152].y*H],unitPx=Math.hypot((points[454].x-points[234].x)*W,(points[454].y-points[234].y)*H)/1.74||1;
+  const cls=(x,y)=>!mask||x<0||y<0||x>=W||y>=H?0:mask.d[(y*mask.H/H|0)*mask.W+(x*mask.W/W|0)];
+  const seen={1:[],4:[]};let low=0;
+  for(let y=0;y<H;y+=3)for(let x=0;x<W;x+=3){const c=cls(x,y);if(seen[c]&&Math.abs(x-chin[0])<unitPx*2.6){seen[c].push(rgb(x,y));if(c===1&&y>low)low=y}}
+  const median=a=>[0,1,2].map(c=>a.map(p=>p[c]).sort((i,j)=>i-j)[a.length>>1]),faceArea=unitPx*unitPx*3/9;
+  const hair=seen[1].length>faceArea*.06?median(seen[1]):null,cloth=seen[4].length>faceArea*.1?median(seen[4]):null;
+  // color de la ropa en la posición (x,z) del torso
+  const clothAt=(x,z)=>{const px=chin[0]+x*unitPx,py=chin[1]+(-1.13-z)*unitPx;return cls(px|0,py|0)===4?hex(rgb(px,py)):hex(cloth)};
+  if(hair){
+    const top=V[10][2]-.1,line=y=>y<-.45?top:y<.15?top+(.12-top)*(y+.45)/.6:.12-.8*Math.min(1,(y-.15)/.6);
+    const C=[0,.1,.1],J=4,shade=(i,j)=>hex(hair.map(v=>v*(.9+.2*Math.abs(Math.sin(i*12.9+j*4.1)))));
+    ring.forEach((o,i)=>{const n=ring[(i+1)%ring.length];
+      for(let j=0;j<J;j++)for(let k=0;k<K;k++){
+        const at=(u,q)=>{const a=shell(o,q),b=shell(n,q),p=a.map((v,c)=>v+(b[c]-v)*u/J),grow=1.012+.1*Math.min(1,Math.max(0,(p[2]-line(p[1]))/.3));return p.map((v,c)=>C[c]+(v-C[c])*grow)};
+        const q=[at(j,k),at(j+1,k),at(j+1,k+1),at(j,k+1)],m=[0,1,2].map(c=>(q[0][c]+q[2][c])/2);
+        if(m[2]>line(m[1]))out.push({tipo:'poligono',color:shade(i*J+j,k>>2),puntos:q})}});
+    // melena si el pelo baja del mentón
+    if(low>chin[1]+unitPx*.25){const end=Math.max(-2.6,-1.13-(low-chin[1])/unitPx);
+      for(let i=0;i<=16;i++){const a=-.25+i/16*(Math.PI+.5),x=Math.cos(a),y=Math.sin(a);out.push({tipo:'tubo',fino:true,color:shade(i,1),puntos:[[x*.8,y*.75,.45,.2],[x*1.05,y*.95,-.4,.24],[x*1.05,y*.95,(end-.4)/2,.2],[x*.92,y*.85,end,.03]]})}}
+  }
+  return{parts:out,skin:hex(skin),hair:hair&&hex(hair),cloth:cloth&&hex(cloth),clothAt:cloth&&clothAt,masked:!!mask};
 }
 
 // ---- Generación de imágenes ----
@@ -778,56 +805,6 @@ function imageBox(code){
   retry.onclick=run;setTimeout(run,300);return box;
 }
 
-// ---- Modelo completo: vistas generadas de frente y espalda, infladas en 3D ----
-function cutout(img){
-  const H=560,W=Math.max(40,Math.round(H*img.naturalWidth/img.naturalHeight)),cv=document.createElement('canvas');cv.width=W;cv.height=H;
-  const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,W,H);const d=g.getImageData(0,0,W,H).data;
-  const edge=[];for(let x=0;x<W;x++)edge.push(x,(H-1)*W+x);for(let y=0;y<H;y++)edge.push(y*W,y*W+W-1);
-  const bgc=[0,1,2].map(c=>edge.map(n=>d[n*4+c]).sort((a,b)=>a-b)[edge.length>>1]),bg=new Uint8Array(W*H),stack=edge.slice();
-  while(stack.length){const n=stack.pop();if(bg[n]||Math.hypot(d[n*4]-bgc[0],d[n*4+1]-bgc[1],d[n*4+2]-bgc[2])>34)continue;bg[n]=1;const x=n%W;if(x)stack.push(n-1);if(x<W-1)stack.push(n+1);if(n>=W)stack.push(n-W);if(n<W*(H-1))stack.push(n+W)}
-  let x0=W,x1=0,y0=H,y1=0;for(let n=0;n<W*H;n++)if(!bg[n]){const x=n%W,y=n/W|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
-  if(x1<=x0||y1<=y0)throw Error('No pude separar la figura del fondo. Vuelve a intentarlo.');
-  return{W,H,d,bg,x0,x1,y0,y1};
-}
-function inflate(front,back){
-  const {W,H,d,bg,x0,x1,y0,y1}=front,dist=new Float32Array(W*H);
-  for(let n=0;n<W*H;n++)dist[n]=bg[n]?0:1e6;
-  const relax=(n,m,c)=>{if(dist[m]+c<dist[n])dist[n]=dist[m]+c};
-  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const n=y*W+x;relax(n,n-1,1);relax(n,n-W,1);relax(n,n-W-1,1.4);relax(n,n-W+1,1.4)}
-  for(let y=H-2;y>0;y--)for(let x=W-2;x>0;x--){const n=y*W+x;relax(n,n+1,1);relax(n,n+W,1);relax(n,n+W+1,1.4);relax(n,n+W-1,1.4)}
-  const S=8/(y1-y0),R=(y1-y0)*.065,cx=(x0+x1)/2,cy=(y0+y1)/2,step=2,out=[];
-  const depth=(x,y)=>{const v=Math.min(R,dist[Math.min(H-1,y)*W+Math.min(W-1,x)]);return Math.sqrt(v*(2*R-v))*S};
-  const hex=(src,x,y)=>{const n=(Math.min(H-1,Math.max(0,y))*src.W+Math.min(src.W-1,Math.max(0,x)))*4;return'#'+[0,1,2].map(c=>src.d[n+c].toString(16).padStart(2,'0')).join('')};
-  for(let y=y0;y<=y1;y+=step)for(let x=x0;x<=x1;x+=step){
-    const mx=x+1,my=y+1;if(mx>=W||my>=H||bg[my*W+mx])continue;
-    const corners=[[x,y],[x+step,y],[x+step,y+step],[x,y+step]],quad=side=>corners.map(([a,b])=>[(a-cx)*S,side*depth(a,b),(cy-b)*S]);
-    out.push({tipo:'poligono',brillo:true,color:hex(front,mx,my),puntos:quad(-1)});
-    let color=hex(front,mx,my);
-    if(back){const bx=Math.round(back.x1-(mx-x0)/(x1-x0)*(back.x1-back.x0)),by=Math.round(back.y0+(my-y0)/(y1-y0)*(back.y1-back.y0));if(bx>=0&&bx<back.W&&by>=0&&by<back.H&&!back.bg[by*back.W+bx])color=hex(back,bx,by)}
-    out.push({tipo:'poligono',brillo:true,color,puntos:quad(1)});
-  }
-  return out;
-}
-const FRONT_PROMPT='Using the person in the attached photo, create a full-body studio image of exactly this same person: identical face, hairstyle, skin tone and clothing. Complete the parts of the body and outfit that are not visible in a natural, coherent way. Standing straight, facing the camera, arms relaxed and slightly separated from the torso, legs slightly apart, whole body from the top of the hair to the shoes inside the frame. Soft even lighting, pure white seamless background (#ffffff), no floor shadow, no objects, no text.';
-const BACK_PROMPT='Show exactly the same person and outfit as in the attached images, seen directly from behind (back view), same standing pose, same scale and framing, whole body visible, pure white seamless background (#ffffff), no floor shadow, no objects, no text.';
-function completeButton(box,human,refresh){
-  const b=document.createElement('button'),note=document.createElement('small'),pics=document.createElement('div');b.type='button';b.textContent='Completar modelo con imágenes';note.style.display='block';pics.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px';
-  b.onclick=async()=>{
-    const photo=photoFor(box);if(!photo){note.textContent='Para completarlo necesito la foto en el mensaje anterior.';return}
-    b.disabled=true;
-    try{
-      const ref=toData(photo),id=hashText(ref);
-      note.textContent='1 de 2: generando el cuerpo completo de frente…';
-      const front=await cachedImage('front-'+id,()=>generateImage(FRONT_PROMPT,[ref]));
-      pics.replaceChildren(picture(front));
-      note.textContent='2 de 2: generando la espalda…';
-      let back=null;try{back=await cachedImage('back-'+id,()=>generateImage(BACK_PROMPT,[front,ref]));pics.append(picture(back))}catch(e){}
-      human._solid=inflate(cutout(await loadPicture(front)),back?cutout(await loadPicture(back)):null);human.cuerpo='completo';
-      refresh();note.textContent=back?'Modelo completo. Gíralo con el dedo.':'Modelo creado; no pude generar la espalda, así que repite el frente.';b.hidden=true;
-    }catch(e){note.textContent=e.message;b.disabled=false}
-  };
-  box.append(b,note,pics);
-}
 const IMAGE_RULE=' IMÁGENES: la aplicación sí genera imágenes. Responde con una frase breve y un bloque que empiece con ```imagen y termine con ```, con solo JSON: {"prompt":"descripción detallada de la imagen","usar_foto":false}. Pon usar_foto en true cuando pidan editar o basarse en la foto que acaban de enviar.';
 
 function figure(spec){
@@ -849,7 +826,7 @@ function figure(spec){
     const P=a=>{a=(a||[0,0,0]).map(num);return flat?[a[0]||0,0,a[1]||0]:[a[0]||0,a[1]||0,a[2]||0]};
     const parts=spec.figuras.flatMap(f=>{
       if(f.tipo==='animal')return animalParts(f);
-      if(f.tipo==='persona')return f._solid||personParts(f);
+      if(f.tipo==='persona')return personParts(f);
       if(f.tipo==='esqueleto')return skeletonParts(f);
       if(f.tipo==='logo')return f._parts||[];
       if(['mueble','vehiculo','arbol','casa','flor','revolucion'].includes(f.tipo))return objectParts(f);
@@ -1012,10 +989,9 @@ function figure(spec){
     for(let i=0;prev&&i<4;i++,prev=prev.previousElementSibling)if(prev.classList.contains('u')){img=prev.querySelector('img');break}
     if(!box.isConnected||!img||!img.complete||img.naturalWidth<60){if(++tries<16)setTimeout(find,250);return}
     note.textContent='Escaneando el rostro de la foto…';
-    try{const found=await scanFace(img);if(human._solid)return;if(found){human._face=found;human.cuerpo=human.cuerpo||'busto';faces=null;view=null;if(human.cuerpo==='busto')zoom=1.2;draw();note.textContent='Rostro tomado de la foto. Gíralo con el dedo.'}else note.textContent='No encontré un rostro claro en la foto; muestro un modelo aproximado.'}
+    try{const found=await scanFace(img);if(found){human._face=found;human.cuerpo=human.cuerpo||'completo';faces=null;view=null;if(human.cuerpo==='busto')zoom=1.2;draw();note.textContent='Rostro tomado de la foto. Gíralo con el dedo.'}else note.textContent='No encontré un rostro claro en la foto; muestro un modelo aproximado.'}
     catch(e){note.textContent='No pude cargar el escáner de rostro; muestro un modelo aproximado.'}
   };setTimeout(find,0)}
-  if(human)completeButton(box,human,()=>{faces=null;view=null;yaw=.25;zoom=1;draw()});
   const logo=spec.figuras.find(f=>f.tipo==='logo');
   if(logo){let tries=0;const find=()=>{
     const img=box.isConnected&&[...document.querySelectorAll('img')].filter(i=>i.compareDocumentPosition(box)&Node.DOCUMENT_POSITION_FOLLOWING&&!i.closest('#viewer')&&i.complete&&i.naturalWidth>40).pop();
