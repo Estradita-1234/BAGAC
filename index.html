@@ -362,7 +362,8 @@ function personParts(f){
   if(scan&&scan.masked)out.length=hairStart;
   if(scan)for(const q of out.slice(hairStart)){if(q.centro)q.centro=[q.centro[0],q.centro[1],q.centro[2]+.02];if(q.puntos)q.puntos=q.puntos.map(p=>[p[0],p[1],p[2]+.02,...p.slice(3)]);if(q.corte)q.corte=q.corte.map(v=>v+.02)}
   if(f.gorra){const cap=hex(f.gorra,'#c0392b');ball([0,.05,.55],[1.08,1.1,.86],cap,{corte:[.1,.1,-.1]});ball([0,-1.14,.68],[.66,.5,.06],cap);ball([0,.05,1.43],.08,cap)}
-  if(f.lentes){
+  if(f.lentes&&scan){const c=hex(f.lentes,'#1a1a1a');for(const s of [-1,1])tube([[s*.78*w,-.82,.07,.022],[s*.96*w,-.45,.1,.024],[s*.98*w,.03,.06,.022]],c)}
+  if(f.lentes&&!scan){
     const frame=hex(f.lentes,'#1a1a1a'),round=is(f.armazon,'redondo'),thick=is(f.armazon_grosor,'delgado')?.014:is(f.armazon_grosor,'grueso')?.045:.026,p=round?1:.5,sg=v=>Math.sign(v)*Math.abs(v)**p;
     for(const side of [-1,1]){tube(Array.from({length:15},(_,i)=>{const a=i/14*2*Math.PI;return[side*.36*w+sg(Math.cos(a))*(round?.25:.29),-1.06,.06+sg(Math.sin(a))*(round?.23:.19),thick]}),frame);
       tube([[side*.64*w,-1.04,.12,thick],[side*.95*w,-.55,.13,thick],[side*.97*w,.03,.08,thick]],frame)}
@@ -374,8 +375,8 @@ function personParts(f){
   const front=z=>{const i=Math.max(1,prof.findIndex(q=>q[0]<=z)),[z0,r0]=prof[i-1],[z1,r1]=prof[i]||prof.at(-1);return .08-(r0+(r1-r0)*(z-z0)/(z1-z0||1))*.56-.05};
   const cloth=f.estampado&&f.estampado!=='liso'?{rayas:f.estampado,color2:shirt2}:{};
   if(scan&&scan.clothAt){const R=z=>(.03-front(z))/.56,NZ=60,NA=64,at=(i,j)=>{const z=-1.38-2.62*i/NZ,a=j/NA*2*Math.PI,r=R(z);return[r*Math.cos(a),.08+.56*r*Math.sin(a),z]};
-    for(let i=0;i<NZ;i++)for(let j=0;j<NA;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)],x=(q[0][0]+q[2][0])/2,z=(q[0][2]+q[2][2])/2,ahead=j>=NA/2;
-      out.push({tipo:'poligono',brillo:ahead,color:ahead?scan.clothAt(x,z):shirt,puntos:q})}}
+    for(let i=0;i<NZ;i++)for(let j=0;j<NA;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)],ahead=j>=NA/2;
+      const cols=q.map(p=>ahead?scan.clothAt(p[0],p[2]):shirt);out.push({tipo:'poligono',brillo:ahead,tela:true,color:cols[0],colores:cols,puntos:q})}}
   else tube(prof.map(([z,r])=>[0,.08,z,r]),shirt,{achatar:.56,...cloth});
   const line=(pts,r,color,extra={})=>tube(pts.map(([x,z])=>[x,front(z),Math.max(z,-3.85),r]),color,extra),collar=hex(f.cuello_color,mix(shirt,'#000000',.12));
   const buttons=(z0,n,color)=>{for(let i=0;i<n;i++)ball([0,front(z0-i*.36)-.05,z0-i*.36],[.055,.03,.055],color,{baja:true})};
@@ -404,6 +405,7 @@ function personParts(f){
   if(f.aretes)ball([.93*w,-.03,-.33],.07,hex(f.aretes,'#e0c060'),{espejo:'x',baja:true});
   if(f.audifonos){const c=hex(f.audifonos,'#222222');ball([1.02*w,.05,-.02],[.16,.27,.36],c,{espejo:'x'});tube([[-1.05*w,.05,.2,.07],[-.8,.05,1.15,.07],[0,.05,1.42,.07],[.8,.05,1.15,.07],[1.05*w,.05,.2,.07]],c)}
   // brazos
+  const clothStart=out.length;
   const poses={abajo:[[1.66,.05,-3],[1.7,-.1,-4.15]],arriba:[[2.15,0,-1.1],[2.35,0,.2]],saludo:[[2.3,-.05,-2.25],[2.4,-.3,-.75]],cabeza:[[2.45,0,-1],[1.15,0,.25]],frente:[[1.7,-.65,-2.95],[1.55,-1.9,-2.75]],cintura:[[2.15,.1,-2.85],[1.2,-.35,-3.55]]};
   const sleeves=f.manga==='larga'||['saco','sudadera','sueter','toga'].includes(kind);
   for(const side of [-1,1]){
@@ -419,6 +421,7 @@ function personParts(f){
     tube([[...palm,.06],[palm[0]-side*.24+d[0]*.15,palm[1]-.06+d[1]*.15,palm[2]+d[2]*.15,.038]],skin,{fino:false});
     if(f.reloj&&side<0)ball(hand,[.2,.18,.09],hex(f.reloj,'#222222'));
   }
+  if(scan)for(const q of out.slice(clothStart))if(q.color===shirt)q.tela=true;
   if(!bust){
     tube([[0,.08,-3.8,1.08*b],[0,.08,-4.3,1.12*b],[0,.08,-4.65,.8]],pants,{achatar:.6});
     if(kind==='vestido'){tube([[0,.08,-3.4,1*b],[0,.08,-4.6,1.35*b],[0,.08,-5.9,1.7*b]],shirt,{achatar:.6,...cloth});tube([[.55,.08,-5.8,.3],[.64,.06,-7.45,.19]],skin,{espejo:'x'})}
@@ -476,7 +479,9 @@ function mesh(faces){
     return u});
   const data=[];
   solid.forEach((f,i)=>{const u=normals[i];if(!u)return;const col=[1,3,5].map(j=>parseInt(f.color.slice(j,j+2),16)/255),unlit=f.edge==='unlit'?1:0;
-    const vert=p=>{const s=sum.get(key(p)),l=Math.hypot(...s)||1,dot=(s[0]*u[0]+s[1]*u[1]+s[2]*u[2])/l;data.push(...p,...(Math.abs(dot)>.76?s.map(v=>v/l*Math.sign(dot)):u),...col,unlit)};
+    const vert=p=>{const s=sum.get(key(p)),l=Math.hypot(...s)||1,dot=(s[0]*u[0]+s[1]*u[1]+s[2]*u[2])/l;const i2=f.pts.indexOf(p),base=f.cols&&f.cols[i2]?[1,3,5].map(j=>parseInt(f.cols[i2].slice(j,j+2),16)/255):col;
+      const grain=f.tela?1+.16*(Math.abs(Math.sin(p[0]*91.7+p[1]*47.3+p[2]*131.9)*437.5)%1-.5):1;
+      data.push(...p,...(Math.abs(dot)>.76?s.map(v=>v/l*Math.sign(dot)):u),...base.map(v=>Math.min(1,v*grain+(grain-1)*.12)),unlit)};
     for(const t of triangles(f.pts,u))for(const n of t)vert(f.pts[n]);});
   return new Float32Array(data);
 }
@@ -745,6 +750,24 @@ function faceParts(scan){
         const at=(u,q)=>{const a=shell(o,q),b=shell(n,q),p=a.map((v,c)=>v+(b[c]-v)*u/J),grow=1.012+.1*Math.min(1,Math.max(0,(p[2]-line(p[1]))/.3));return p.map((v,c)=>C[c]+(v-C[c])*grow)};
         const q=[at(j,k),at(j+1,k),at(j+1,k+1),at(j,k+1)],m=[0,1,2].map(c=>(q[0][c]+q[2][c])/2);
         if(m[2]>line(m[1]))out.push({tipo:'poligono',color:shade(i*J+j,k>>2),puntos:q})}});
+    // mechones: cintas finas que siguen la forma de la cabeza
+    let seed=9;const rnd=()=>(seed=seed*48271%2147483647)/2147483647;
+    const tone=()=>{const k=.65+rnd()*.75,l=rnd()<.15?18:0;return hex(hair.map(v=>v*k+l))};
+    const ribbon=(pts,width,color,tip)=>{for(let i=0;i+1<pts.length;i++){const a=pts[i],b=pts[i+1],d=b.map((v,c)=>v-a[c]),o=a.map((v,c)=>v-C[c]);
+      let side=[d[1]*o[2]-d[2]*o[1],d[2]*o[0]-d[0]*o[2],d[0]*o[1]-d[1]*o[0]];const l=Math.hypot(...side)||1;side=side.map(v=>v/l);
+      const wa=width*(1-i/pts.length),wb=width*(1-(i+1)/pts.length),move=(p,w)=>p.map((v,c)=>v+side[c]*w);
+      out.push({tipo:'poligono',color,colores:[color,color,tip,tip],puntos:[move(a,-wa),move(a,wa),move(b,wb),move(b,-wb)]})}};
+    const N=ring.length,surfAt=(u,q,lift)=>{const i=Math.floor(u),t=u-i,a=shell(ring[(i%N+N)%N],q),b=shell(ring[((i+1)%N+N)%N],q),p=a.map((v,c)=>v+(b[c]-v)*t),g=1.012+.1*Math.min(1,Math.max(0,(p[2]-line(p[1]))/.3))+lift;return p.map((v,c)=>C[c]+(v-C[c])*g)};
+    for(let n=0;n<520;n++){const u=rnd()*N,start=K*(.15+rnd()*.85),len=K*(.25+rnd()*.3),bend=(rnd()-.5)*2.5,lift=.008+rnd()*.035,pts=[];
+      for(let i=0;i<=5;i++){const t=i/5,q=Math.max(0,start-len*t),p=surfAt(u+bend*t*t,q,lift);if(p[2]>line(p[1])-.06)pts.push(p)}
+      if(pts.length>2)ribbon(pts,.022+rnd()*.022,tone(),tone())}
+    // flequillo según hasta dónde baja el pelo en la frente
+    const fy=V[10][1],fz=V[10][2],y10=points[10].y*H;
+    for(let n=0;n<170;n++){const x=(rnd()*2-1)*.82,px=chin[0]+x*unitPx;let py=null;
+      for(let y=y10-unitPx*.15;y<y10+unitPx*.55;y+=2)if(cls(px|0,y|0)===1)py=y;
+      if(py===null||py<y10+unitPx*.04)continue;
+      const end=fz-(py-y10)/unitPx+(rnd()-.5)*.12,top=fz+.22-x*x*.12,sweep=(rnd()-.3)*.18,back=x*x*.35;
+      ribbon([[x*.6,fy+.3+back,top],[x*.85,fy-.06+back,top-.03],[x*.98+sweep*.4,fy-.16+back,(top+end)/2],[x+sweep,fy-.14+back,end]],.03+rnd()*.025,tone(),tone())}
     // melena si el pelo baja del mentón
     if(low>chin[1]+unitPx*.25){const end=Math.max(-2.6,-1.13-(low-chin[1])/unitPx);
       for(let i=0;i<=16;i++){const a=-.25+i/16*(Math.PI+.5),x=Math.cos(a),y=Math.sin(a);out.push({tipo:'tubo',fino:true,color:shade(i,1),puntos:[[x*.8,y*.75,.45,.2],[x*1.05,y*.95,-.4,.24],[x*1.05,y*.95,(end-.4)/2,.2],[x*.92,y*.85,end,.03]]})}}
@@ -839,6 +862,7 @@ function figure(spec){
     });
     let prev=null;
     const modify=()=>{
+      if(prev&&prev.f.tela)for(let i=prev.start;i<out.length;i++)out[i].tela=true;
       if(!prev)return;const{f,start}=prev;prev=null;if(!(f.rotar||f.espejo||f.repetir)||out.length===start)return;
       let group=out.splice(start);
       const map=(list,fn,dir)=>list.map(q=>({...q,pts:q.pts.map(fn),ext:q.ext&&q.ext.map(fn),nor:q.nor&&dir(q.nor)}));
@@ -888,7 +912,7 @@ function figure(spec){
         for(let i=0;i<rings.length-1;i++)for(let j=0,size=rings[i].length;j<size;j++){const n=(j+1)%size,q=[rings[i][j],rings[i][n],rings[i+1][n],rings[i+1][j]];add(q,spot(q),true)}
         add(rings[0],spot(rings[0]),true);add(rings.at(-1),spot(rings.at(-1)),true);
       }else if(f.tipo==='circulo'){const pts=ring(c,[1,0,0],[0,0,1],R[0],R[1],60);add(f.relleno?pts:[...pts,pts[0]],color,!!f.relleno,!f.relleno)}
-      else if(f.tipo==='linea'||f.tipo==='poligono'){const pts=(f.puntos||[]).map(P);if(f.tipo==='poligono'||f.relleno)add(pts,color,true,f.brillo?'unlit':false);else add(pts,color,false,true)}
+      else if(f.tipo==='linea'||f.tipo==='poligono'){const pts=(f.puntos||[]).map(P);if(f.tipo==='poligono'||f.relleno){add(pts,color,true,f.brillo?'unlit':false);if(f.colores)out[out.length-1].cols=f.colores;if(f.tela)out[out.length-1].tela=true}else add(pts,color,false,true)}
       else if(f.tipo==='esfera'){
         const ns=f.baja?6:16,nm=f.baja?10:24,at=(i,j)=>{const a=i/ns*Math.PI-Math.PI/2,b=j/nm*2*Math.PI;return[c[0]+R[0]*Math.cos(a)*Math.cos(b),c[1]+R[1]*Math.cos(a)*Math.sin(b),c[2]+R[2]*Math.sin(a)]};
         for(let i=0;i<ns;i++)for(let j=0;j<nm;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)];if(f.corte){const [y,z]=[1,2].map(k=>q.reduce((a,p)=>a+p[k],0)/4),dy=y-c[1],lim=f.corte[dy<-.45*R[1]?0:dy>.3*R[1]?2:1];if(f.arriba?z>lim:z<lim)continue}
@@ -984,13 +1008,13 @@ function figure(spec){
   cv.ondblclick=()=>{yaw=flat?0:yaw0;pitch=flat?0:low?.2:pitch0;zoom=low?1.35:spec.figuras.some(f=>f.tipo==='vehiculo')?1.3:1;panX=panY=0;draw()};
   faces=build();new ResizeObserver(draw).observe(cv);
   const human=spec.figuras.find(f=>f.tipo==='persona');
-  if(human){const note=document.createElement('small');box.append(note);let tries=0;const find=async()=>{
+  if(human){const note=document.createElement('small');box.append(note);let tries=0;cv.style.visibility='hidden';note.textContent='Creando tu modelo…';const show=()=>{cv.style.visibility=''};const find=async()=>{
     const bubble=box.closest('#log>*')||box.parentElement;let prev=bubble&&bubble.previousElementSibling,img=null;
     for(let i=0;prev&&i<4;i++,prev=prev.previousElementSibling)if(prev.classList.contains('u')){img=prev.querySelector('img');break}
-    if(!box.isConnected||!img||!img.complete||img.naturalWidth<60){if(++tries<16)setTimeout(find,250);return}
-    note.textContent='Escaneando el rostro de la foto…';
+    if(!box.isConnected||!img||!img.complete||img.naturalWidth<60){if(++tries<16)setTimeout(find,250);else{show();note.textContent=''}return}
     try{const found=await scanFace(img);if(found){human._face=found;human.cuerpo=human.cuerpo||'completo';faces=null;view=null;if(human.cuerpo==='busto')zoom=1.2;draw();note.textContent='Rostro tomado de la foto. Gíralo con el dedo.'}else note.textContent='No encontré un rostro claro en la foto; muestro un modelo aproximado.'}
     catch(e){note.textContent='No pude cargar el escáner de rostro; muestro un modelo aproximado.'}
+    show();
   };setTimeout(find,0)}
   const logo=spec.figuras.find(f=>f.tipo==='logo');
   if(logo){let tries=0;const find=()=>{
