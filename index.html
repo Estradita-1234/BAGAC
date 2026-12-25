@@ -294,6 +294,8 @@ function animalParts(f){
 }
 
 function personParts(f){
+  const scan=f._face&&faceParts(f._face);
+  if(scan)f={...f,piel:scan.skin,barba:false,bigote:false,estatua:false};
   if(f.estatua){const m=colorHex(f.estatua,'#dcd8cf');f={...f,piel:m,cabello:colorHex(f.cabello,'#c9c4b8'),ojos:'#b9b4a8',labios:m,playera:colorHex(f.playera,m),playera2:m,lentes:false}}
   const hex=colorHex,is=(v,x)=>String(v||'').toLowerCase()===x;
   const mix=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
@@ -306,11 +308,12 @@ function personParts(f){
   const style=String(f.peinado||'corto').toLowerCase(),beard=String(f.barba===true?'completa':f.barba||'').toLowerCase(),patches=[];
   if(beard==='completa'||beard==='sombra'){const c=beard==='sombra'?mix(skin,hair,.45):hair;
     for(const [x,y,z,r] of [[0,-.82,-.92,.3],[-.35,-.74,-.78,.3],[.35,-.74,-.78,.3],[-.62,-.55,-.62,.3],[.62,-.55,-.62,.3],[-.8,-.3,-.42,.27],[.8,-.3,-.42,.27],[0,-.9,-.43,.17],[-.2,-.88,-.45,.14],[.2,-.88,-.45,.14]])patches.push({centro:[x*w,y,z],radio:r,color:c})}
+  const headStart=out.length;
   const nw=is(f.nariz,'ancha')?1.45:is(f.nariz,'delgada')?.75:1,surf=headSurface(w,jaw,chin,nw);
   {const NZ=64,NA=80,at=(i,j)=>surf(-1.15+2.29*i/NZ,j/NA*2*Math.PI);
     for(let i=0;i<NZ;i++)for(let j=0;j<NA;j++){const q=[at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j)],m=[0,1,2].map(k=>(q[0][k]+q[2][k])/2);
-      const hit=patches.find(p=>Math.hypot(...m.map((v,k)=>v-p.centro[k]))*(1+.12*Math.sin(23*m[0]+9*m[2])*Math.sin(19*m[2]))<p.radio);
-      out.push({tipo:'poligono',color:hit?hit.color:skin,puntos:q})}}
+      let t=0,c=skin;for(const p of patches){const v=Math.min(1,Math.max(0,(p.radio+.05-Math.hypot(...m.map((v,k)=>v-p.centro[k])))/.14));if(v>t){t=v;c=p.color}}
+      out.push({tipo:'poligono',color:t?mix(skin,c,t*(.88+.12*Math.sin(41*m[0]+17*m[2])*Math.sin(37*m[2]))):skin,puntos:q})}}
   if(['completa','rizada','larga'].includes(beard)&&(f.estatua||beard!=='completa'))for(let i=0;i<260;i++){const z=-1.14+rnd()*.66,t=(rnd()*2-1)*1.45,p=surf(z,t);if(z>-.68&&Math.abs(p[0])<.34)continue;
     ball([p[0]*1.02,p[1]-.025,p[2]-(beard==='larga'?rnd()*.45:0)],.055+rnd()*.05,mix(hair,'#000000',rnd()*.14),{baja:true})}
   tube([[0,.08,-.7,.4],[0,.11,-1.7,.46]],mix(skin,shadow,.35));
@@ -331,6 +334,8 @@ function personParts(f){
   if(['completa','candado','bigote'].includes(beard)||f.bigote)tube([[-.3,-.84,-.53,.02],[-.11,-.945,-.425,.05],[0,-.94,-.445,.03],[.11,-.945,-.425,.05],[.3,-.84,-.53,.02]],hair);
   if(beard==='candado'||beard==='completa'){tube([[-.3,-.82,-.55,.04],[-.24,-.82,-.82,.08],[0,-.82,-.93,.14],[.24,-.82,-.82,.08],[.3,-.82,-.55,.04]],hair)}
   // cabello: mechones irregulares
+  if(scan){out.splice(headStart);ball([.9,.12,-.05],[.09,.17,.27],skin,{espejo:'x'});tube([[0,.14,-.5,.5],[0,.12,-1.1,.47],[0,.11,-1.75,.52]],skin);out.push(...scan.parts)}
+  const hairStart=out.length;
   const kindHair={rapado:'rapado',degradado:'degradado',fade:'degradado',corto:'corto',flequillo:'flequillo',medio:'medio',hongo:'medio',despeinado:'medio',cortina:'cortina',lado:'lado',raya:'lado',atras:'atras',copete:'copete',largo:'largo',cola:'cola',chongo:'chongo',rizado:'rizado',chinos:'rizado',afro:'afro',calvo:'calvo'}[style]||'corto';
   const shade=()=>mix(hair,rnd()<.5?'#000000':'#c9a78a',rnd()*.12);
   const cap=(rx,ry,rz,z,cut,color=hair)=>ball([0,.06,z],[rx*w,ry,rz],color,{corte:cut});
@@ -354,6 +359,7 @@ function personParts(f){
     if(kindHair==='cola')tube([[0,.95,.55,.3],[0,1.38,.1,.34],[0,1.32,-.8,.23],[0,1.1,-1.6,.03]],hair);
     if(kindHair==='chongo')ball([0,.45,1.36],.46,hair);
   }
+  if(scan)for(const q of out.slice(hairStart)){if(q.centro)q.centro=[q.centro[0],q.centro[1],q.centro[2]+.02];if(q.puntos)q.puntos=q.puntos.map(p=>[p[0],p[1],p[2]+.02,...p.slice(3)]);if(q.corte)q.corte=q.corte.map(v=>v+.02)}
   if(f.gorra){const cap=hex(f.gorra,'#c0392b');ball([0,.05,.55],[1.08,1.1,.86],cap,{corte:[.1,.1,-.1]});ball([0,-1.14,.68],[.66,.5,.06],cap);ball([0,.05,1.43],.08,cap)}
   if(f.lentes){
     const frame=hex(f.lentes,'#1a1a1a'),round=is(f.armazon,'redondo'),thick=is(f.armazon_grosor,'delgado')?.014:is(f.armazon_grosor,'grueso')?.045:.026,p=round?1:.5,sg=v=>Math.sign(v)*Math.abs(v)**p;
@@ -672,6 +678,53 @@ function traceImage(img,depth){
   return out;
 }
 
+// ---- Rostro escaneado de la foto (malla de 468 puntos con la imagen como piel) ----
+const OVAL=[10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109];
+const HOLES=[[33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246],[263,249,390,373,374,380,381,382,362,398,384,385,386,387,388,466],[78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191]];
+let faceTool;
+function loadFaceTool(){
+  return faceTool||(faceTool=(async()=>{
+    const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const lib=await import(base+'/vision_bundle.mjs'),files=await lib.FilesetResolver.forVisionTasks(base+'/wasm');
+    const model=await lib.FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'},runningMode:'IMAGE',numFaces:4});
+    const edges=lib.FaceLandmarker.FACE_LANDMARKS_TESSELATION,tris=[];
+    for(let i=0;i+2<edges.length;i+=3){const t=[...new Set(edges.slice(i,i+3).flatMap(e=>[e.start,e.end]))];if(t.length===3)tris.push(t)}
+    return{model,tris};
+  })().catch(e=>{faceTool=null;throw e}));
+}
+async function scanFace(img){
+  const {model,tris}=await loadFaceTool(),k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');
+  cv.width=Math.round(img.naturalWidth*k);cv.height=Math.round(img.naturalHeight*k);const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,cv.width,cv.height);
+  const found=model.detect(cv).faceLandmarks||[];if(!found.length)return null;
+  // elige el rostro más grande y más de frente
+  const score=p=>Math.abs(p[454].x-p[234].x)/(1+8*Math.abs(p[454].z-p[234].z)/(Math.abs(p[454].x-p[234].x)||1));
+  return{points:found.sort((a,b)=>score(b)-score(a))[0],tris,pixels:g.getImageData(0,0,cv.width,cv.height)};
+}
+function faceParts(scan){
+  const {points,tris,pixels}=scan,W=pixels.width,H=pixels.height,d=pixels.data;
+  const raw=points.map(p=>[p.x*W,p.z*W,-p.y*H]),sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
+  // endereza la cabeza aunque en la foto esté girada o inclinada
+  const rx=unit(sub(raw[454],raw[234])),u0=sub(raw[10],raw[152]),rz=unit(sub(u0,rx.map(v=>v*dot(u0,rx)))),ry=[rz[1]*rx[2]-rz[2]*rx[1],rz[2]*rx[0]-rz[0]*rx[2],rz[0]*rx[1]-rz[1]*rx[0]];
+  const turned=raw.map(p=>[dot(p,rx),dot(p,ry),dot(p,rz)]),S=1.74/(Math.abs(turned[454][0]-turned[234][0])||1);
+  const cx=(turned[454][0]+turned[234][0])/2,eye=(turned[33][2]+turned[263][2])/2,tip=turned[1][1];
+  const V=turned.map(p=>[(p[0]-cx)*S,(p[1]-tip)*S-1.1,(p[2]-eye)*S+.07]);
+  const rgb=(px,py)=>{const x=Math.min(W-1.001,Math.max(0,px)),y=Math.min(H-1.001,Math.max(0,py)),x0=x|0,y0=y|0,fx=x-x0,fy=y-y0;
+    return[0,1,2].map(c=>{const at=(i,j)=>d[((y0+j)*W+x0+i)*4+c];return(at(0,0)*(1-fx)+at(1,0)*fx)*(1-fy)+(at(0,1)*(1-fx)+at(1,1)*fx)*fy})};
+  const hex=c=>'#'+c.map(v=>Math.round(Math.min(255,Math.max(0,v))).toString(16).padStart(2,'0')).join('');
+  const photo=i=>rgb(points[i].x*W,points[i].y*H),skin=[0,1,2].map(c=>[151,50,280,4].reduce((a,i)=>a+photo(i)[c],0)/4);
+  const out=[],face=(a,b,c,n)=>{
+    const A=V[a],B=V[b],C=V[c],at=(i,j)=>A.map((v,k)=>v+(B[k]-v)*i/n+(C[k]-v)*j/n),uv=(i,j,k)=>points[a][k]+(points[b][k]-points[a][k])*i/n+(points[c][k]-points[a][k])*j/n;
+    const tri=(p,q,r)=>{const i=(p[0]+q[0]+r[0])/3,j=(p[1]+q[1]+r[1])/3;out.push({tipo:'poligono',brillo:true,color:hex(rgb(uv(i,j,'x')*W,uv(i,j,'y')*H)),puntos:[at(...p),at(...q),at(...r)]})};
+    for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){tri([i,j],[i+1,j],[i,j+1]);if(i+j<n-1)tri([i+1,j],[i+1,j+1],[i,j+1])}};
+  for(const [a,b,c] of tris)face(a,b,c,8);
+  for(const loop of HOLES)for(let i=1;i<loop.length-1;i++)face(loop[0],loop[i],loop[i+1],8);
+  // cráneo unido al borde del rostro, sin costuras
+  const K=14,ring=OVAL.map(i=>({p:V[i],c:photo(i)})),shell=(o,k)=>{const t=k/K*Math.PI/2,cs=Math.pow(Math.max(0,Math.cos(t)),.55),sn=Math.sin(t),[x,y,z]=o.p;return[x*cs*(1+.14*Math.sin(2*t)),y+(.95-y)*sn,.1+(z-.1)*cs*(1+(z>.1?.38:.05)*Math.sin(2*t))]};
+  for(let k=0;k<K;k++)ring.forEach((o,i)=>{const n=ring[(i+1)%ring.length],m=Math.min(1,(k+.5)/4);
+    out.push({tipo:'poligono',color:hex(o.c.map((v,c)=>(v+n.c[c])/2*(1-m)+skin[c]*m)),puntos:[shell(o,k),shell(n,k),shell(n,k+1),shell(o,k+1)]})});
+  return{parts:out,skin:hex(skin)};
+}
+
 function figure(spec){
   const flat=spec.dim!==3,params={},box=document.createElement('div'),cv=document.createElement('canvas');box.className='graph';box.append(cv);
   const low=spec.figuras.some(f=>f.tipo==='agujero_negro'),space=low||spec.figuras.some(f=>f.tipo==='estrellas'),person=spec.figuras.find(f=>f.tipo==='persona'),yaw0=spec.figuras.some(f=>f.tipo==='logo')?.3:spec.figuras.some(f=>f.tipo==='esqueleto')?.35:person?(person.pose==='sentado'?.85:.3):spec.figuras.some(f=>f.tipo==='animal')?.55:spec.figuras.some(f=>f.tipo==='vehiculo')?.75:-.6,pitch0=person||spec.figuras.some(f=>f.tipo==='logo'||f.tipo==='esqueleto')?.12:.45;
@@ -848,6 +901,15 @@ function figure(spec){
   };
   cv.ondblclick=()=>{yaw=flat?0:yaw0;pitch=flat?0:low?.2:pitch0;zoom=low?1.35:spec.figuras.some(f=>f.tipo==='vehiculo')?1.3:1;panX=panY=0;draw()};
   faces=build();new ResizeObserver(draw).observe(cv);
+  const human=spec.figuras.find(f=>f.tipo==='persona');
+  if(human){const note=document.createElement('small');box.append(note);let tries=0;const find=async()=>{
+    const bubble=box.closest('#log>*')||box.parentElement;let prev=bubble&&bubble.previousElementSibling,img=null;
+    for(let i=0;prev&&i<4;i++,prev=prev.previousElementSibling)if(prev.classList.contains('u')){img=prev.querySelector('img');break}
+    if(!box.isConnected||!img||!img.complete||img.naturalWidth<60){if(++tries<16)setTimeout(find,250);return}
+    note.textContent='Escaneando el rostro de la foto…';
+    try{const found=await scanFace(img);if(found){human._face=found;human.cuerpo=human.cuerpo||'busto';faces=null;view=null;if(human.cuerpo==='busto')zoom=1.2;draw();note.textContent='Rostro tomado de la foto. Gíralo con el dedo.'}else note.textContent='No encontré un rostro claro en la foto; muestro un modelo aproximado.'}
+    catch(e){note.textContent='No pude cargar el escáner de rostro; muestro un modelo aproximado.'}
+  };setTimeout(find,0)}
   const logo=spec.figuras.find(f=>f.tipo==='logo');
   if(logo){let tries=0;const find=()=>{
     const img=box.isConnected&&[...document.querySelectorAll('img')].filter(i=>i.compareDocumentPosition(box)&Node.DOCUMENT_POSITION_FOLLOWING&&!i.closest('#viewer')&&i.complete&&i.naturalWidth>40).pop();
