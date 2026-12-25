@@ -75,6 +75,13 @@ main{padding-top:80px}
 .m:has(.graph){align-self:stretch;width:auto}
 .tabla{overflow-x:auto;margin:8px 0;white-space:normal;line-height:1.4}.tabla table{border-collapse:collapse;min-width:100%;font-size:14px}.tabla th,.tabla td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top;min-width:70px;overflow-wrap:normal}.tabla th{background:#153d27;color:var(--green)}
 .m:has(.tabla){align-self:stretch;width:auto}
+#codeTab{border-radius:999px;padding:8px 16px;font-weight:700}
+body.codemode{--bg:#080b14;--card:#10162a;--line:#2b3a6b;--green:#6ea8ff}
+body.codemode pre,body.codemode #q{font-family:ui-monospace,monospace;font-size:13px}
+body.codemode .code button{margin-right:6px}
+.preview{width:100%;height:360px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:8px}
+.codeword{display:block;font:700 .24em/1.3 ui-monospace,monospace;letter-spacing:0;text-indent:0;color:var(--green)}
+#codeTab{display:block;width:100%;flex:none;margin:0 0 12px;border-radius:14px;border-color:var(--green);color:var(--green);text-align:left}
 </style>
 </head>
 <body>
@@ -95,13 +102,13 @@ main{padding-top:80px}
 <div class="row" id="rec" hidden><small id="time">Grabando 0:00</small><button type="button" id="cancel">Cancelar</button><button type="button" class="go" id="stop">Enviar audio</button></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pic" accept="image/*" multiple hidden>
-<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,image/*,audio/*" multiple hidden>
+<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,.html,.js,.css,.json,.py,.java,.c,.cpp,.ts,.jsx,.php,.sql,image/*,audio/*" multiple hidden>
 <div class="row" id="chip" hidden></div>
-<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe tu consulta" enterkeyhint="send"></div><button type="button" class="go" id="send">Enviar</button></div>
+<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe tu consulta" enterkeyhint="enter"></div><button type="button" class="go" id="send">Enviar</button></div>
 
 </div>
 </main>
-<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
+<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">✕</button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">＋ Nueva conversación</button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -116,7 +123,7 @@ main{padding-top:80px}
 <script>
 const $=id=>document.getElementById(id);
 let busy=false,chat=[],key='',att=null,lastMath=false;
-const HISTORY_KEY='bagac_conversations_v1';let conversations=[],currentConversationId='';
+const HISTORY_KEY='bagac_conversations_v1';let conversations=[],currentConversationId='',codeMode=false;
 try{key=sessionStorage.getItem('bagac_key')||localStorage.getItem('bagac_key')||'';if(key)sessionStorage.setItem('bagac_key',key);localStorage.removeItem('bagac_key');localStorage.removeItem('bagac')}catch(e){}
 function showKey(open){$('keybox').hidden=!open;$('change').hidden=open}
 showKey(!key);
@@ -155,7 +162,7 @@ function saveHistory(){
   if(!currentConversationId)return;
   const first=chat.find(x=>x.role==='user'&&x.text?.trim());
   let item=conversations.find(x=>x.id===currentConversationId);
-  if(!item){item={id:currentConversationId,title:'Nueva conversación',updated:Date.now(),messages:[]};conversations.unshift(item)}
+  if(!item){item={id:currentConversationId,title:'Nueva conversación',updated:Date.now(),messages:[],code:codeMode};conversations.unshift(item)}
   if(first&&(!item.title||item.title==='Nueva conversación'))item.title=first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación';
   item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||''),shown:x.shown,imgs:x.imgs}));
   autoTitle(item);
@@ -172,7 +179,7 @@ function drawHistory(){
   drawTitle();
   const list=$('historyList');if(!list)return;list.textContent='';
   if(!conversations.length){const empty=document.createElement('small');empty.textContent='Tus conversaciones aparecerán aquí.';list.append(empty);return}
-  for(const c of conversations){
+  for(const c of conversations.filter(x=>!!x.code===codeMode)){
     const b=document.createElement('button');b.type='button';b.textContent=c.title||'Nueva conversación';b.className=c.id===currentConversationId?'active':'';b.title=c.title||'';
     b.onclick=()=>openConversation(c.id);
     b.oncontextmenu=e=>{e.preventDefault();chatMenu(c.id)};list.append(b);
@@ -230,9 +237,18 @@ function initHistory(){
   conversations=conversations.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages));
   conversations.sort((a,b)=>b.updated-a.updated);
   // Al abrir la página siempre empieza un chat nuevo (reutiliza uno vacío si ya existe)
-  const empty=conversations.find(x=>!x.messages.length);
+  const empty=conversations.find(x=>!x.messages.length&&!x.code);
   currentConversationId=empty?empty.id:makeId();chat=[];saveHistory();
 }
+function setSection(code){
+  if(busy)return;codeMode=code;document.body.classList.toggle('codemode',code);
+  document.querySelector('header h1').innerHTML=code?'BAGAC<span class="codeword">&lt;CODE/&gt;</span>':'BAGAC';
+  $('codeTab').textContent=code?'← Volver a BAGAC':'</> BAGAC CODE';
+  $('q').dataset.hint=code?'Describe tu programa o pega tu código':'Escribe tu consulta';
+  const empty=conversations.find(x=>!x.messages.length&&!!x.code===code);
+  currentConversationId=empty?empty.id:makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';saveHistory();
+}
+$('codeTab').onclick=()=>{if(busy)return;setSection(!codeMode);showHistory(false)};
 $('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChat').onclick=newConversation;$('newChatSide').onclick=newConversation;
 
 const NEON=['#ff3fd0','#36b6ff','#ffffff','#ffe34d','#ff7a3d'];
@@ -1144,6 +1160,19 @@ function render(el,text){
         setTimeout(()=>btn.textContent='Copiar código',2000);
       };
       box.append(btn,pre);el.append(box);
+      if(codeMode){
+        const lang=part.split('\n')[0].trim().toLowerCase();
+        const ext={html:'html',javascript:'js',js:'js',jsx:'jsx',typescript:'ts',ts:'ts',python:'py',py:'py',java:'java',c:'c',cpp:'cpp','c++':'cpp',csharp:'cs',css:'css',json:'json',sql:'sql',php:'php',bash:'sh',sh:'sh',kotlin:'kt',swift:'swift',go:'go',rust:'rs'}[lang]||'txt';
+        const down=document.createElement('button');down.type='button';down.textContent='Descargar .'+ext;
+        down.onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}));a.download=(ext==='html'?'index':'codigo')+'.'+ext;a.click()};
+        btn.after(down);
+        if(ext==='html'){
+          const run=document.createElement('button');run.type='button';run.textContent='▶ Vista previa';let frame;
+          run.onclick=()=>{if(frame){frame.remove();frame=null;run.textContent='▶ Vista previa';return}
+            frame=document.createElement('iframe');frame.className='preview';frame.sandbox='allow-scripts';frame.srcdoc=code;box.append(frame);run.textContent='Cerrar vista previa'};
+          down.after(run);
+        }
+      }
     }else if(part.trim()){
       part.split(/((?:^[ \t]*\|.*\|[ \t]*(?:\n|$)){2,})/m).forEach((piece,n)=>{
         if(!piece.trim())return;
@@ -1388,7 +1417,7 @@ async function toPart(f){
     return{inlineData:{mimeType:'application/pdf',data:await base64(f)}};
   }
   if(n.endsWith('.docx'))return{text:'Documento adjunto:\n'+(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value};
-  if(/\.(txt|csv|md)$/.test(n))return{text:'Documento adjunto:\n'+await f.text()};
+  if(/\.(txt|csv|md|html|js|css|json|py|java|c|cpp|ts|jsx|php|sql)$/.test(n))return{text:'Documento adjunto:\n'+await f.text()};
   throw Error('Ese tipo de archivo no lo puedo leer. Usa foto, PDF, Word (.docx) o TXT.');
 }
 function clearAtt(){att=null;drawAtt()}
@@ -1586,7 +1615,7 @@ async function send(){
   const file=att&&att.map(a=>a.part);clearAtt();
   const isQR=/\bqr\b/i.test(typed);
   const prev=chat.at(-1)?.text||'';
-  const coding=!(/\bqr\b/i.test(typed)&&!/html|programa|script|p[aá]gina|\bapp\b/i.test(typed))&&!/gr[aá]fic|plano cartesiano/i.test(typed)&&/(dame|haz|hazme|crea|escribe|genera|programa|arregla|corrige|mejora)\b.*(c[oó]digo|p[aá]gina|programa|script|html|juego|\bapp\b|funci[oó]n)/i.test(typed)
+  const coding=codeMode||!(/\bqr\b/i.test(typed)&&!/html|programa|script|p[aá]gina|\bapp\b/i.test(typed))&&!/gr[aá]fic|plano cartesiano/i.test(typed)&&/(dame|haz|hazme|crea|escribe|genera|programa|arregla|corrige|mejora)\b.*(c[oó]digo|p[aá]gina|programa|script|html|juego|\bapp\b|funci[oó]n)/i.test(typed)
     ||(prev.includes('```')&&(!typed&&!!file||/error|falla|arregla|corrige|cambia|agrega|añade|quita|mejora|no (sirve|funciona|jala)/i.test(typed)));
   const math=!coding&&(/porcentaje|promedio|inter[eé]s|[aá]rea|volumen|velocidad|aceleraci|cu[aá]nt[oa]s? .*\d|\d.*cu[aá]nt|estad[ií]stic|integral|integra\b|deriv|ecuaci|inecuaci|l[ií]mite|demuestr|demostra|teorema|resu[eé]lv|resolver|calcul|matri[zc]|vector|probabilidad|factoriza|potencial|momento angular|[oó]rbita|binet|lagrang|hamilton|\\frac|serie de|sucesi[oó]n|logaritm|trigonom|geometr|[aá]lgebra|f[ií]sica|n[uú]meros? (primos?|enteros?)|[=∫∑√π^²³]|\d\s*[+*×÷\/]\s*\d/i.test(typed)
     ||(!typed&&!!bubble.querySelector('img'))
@@ -1600,11 +1629,11 @@ async function send(){
     /^(?:cuanto es |cuanto vale |calcula |resultado de )?[0-9\s.,()+\-*/×÷^π²³pi]+(?:\s+de\s+[0-9\s.,()+\-*/×÷^π²³pi]+)?[?!. ]*$/i.test(normalized);
   const shortConversation=!!typed&&!hasAttachment&&!math&&!coding&&typed.length<=110&&
     !/(\d|palabras|caracteres|traduce|traducci[oó]n|escribe|redacta|dame|haz|explica|calcula|resuelve|define|qu[eé] es|qui[eé]n|cu[aá]ndo|d[oó]nde|por qu[eé]|c[oó]mo se)/i.test(normalized);
-  const praise=!hasAttachment&&/^(?:[\s,.!¡?❤️😍👏🥰]*(?:w+o+w+|a+w+|gu+a+u+|genial|incre[ií]ble|hermos[oa]|bonit[oa]|padr[ií]simo|excelente|perfecto|(?:me )?(?:ha )?(?:encant(?:[óoa]|ado)|gust(?:[óoa]|ado))(?: mucho| much[ií]simo)?|(?:muchas )?gracias|muy bien|est[aá] (?:genial|muy bien|padre)|qu[eé] (?:bonito|padre|chido|genial)|vale)[\s,.!¡?❤️😍👏🥰]*)+$/i.test(typed);
+  const praise=!codeMode&&!hasAttachment&&/^(?:[\s,.!¡?❤️😍👏🥰]*(?:w+o+w+|a+w+|gu+a+u+|genial|incre[ií]ble|hermos[oa]|bonit[oa]|padr[ií]simo|excelente|perfecto|(?:me )?(?:ha )?(?:encant(?:[óoa]|ado)|gust(?:[óoa]|ado))(?: mucho| much[ií]simo)?|(?:muchas )?gracias|muy bien|est[aá] (?:genial|muy bien|padre)|qu[eé] (?:bonito|padre|chido|genial)|vale)[\s,.!¡?❤️😍👏🥰]*)+$/i.test(typed);
   const followUp=/^(ahora|hazl[oa]|haz|ponl[eo]|pon|a[ñn]ade|agrega|quita|cambia|que sea|m[aá]s|menos|otr[oa]|con|sin|mej[oó]ra|no\b)|color|grande|peque[ñn]|detalle|tama[ñn]o|mezcl|orden/i.test(typed.trim());
-  const wantsGraph=!isQR&&!praise&&(/gr[aá]fi|model[ao]|logo|esqueleto|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
-  const wantsImage=!isQR&&/(gener|crea|haz|hazme|dise[ñn]a|edita|convierte).{0,40}(imagen|fotograf[ií]a|\bfoto\b|ilustraci[oó]n|wallpaper|fondo de pantalla|p[oó]ster)/i.test(typed)&&!/3d|gr[aá]fi/i.test(typed);
-  const simple=!isQR&&!wantsImage&&praise||!isQR&&!wantsImage&&!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation);
+  const wantsGraph=!codeMode&&!isQR&&!praise&&(/gr[aá]fi|model[ao]|logo|esqueleto|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
+  const wantsImage=!codeMode&&!isQR&&/(gener|crea|haz|hazme|dise[ñn]a|edita|convierte).{0,40}(imagen|fotograf[ií]a|\bfoto\b|ilustraci[oó]n|wallpaper|fondo de pantalla|p[oó]ster)/i.test(typed)&&!/3d|gr[aá]fi/i.test(typed);
+  const simple=!codeMode&&(!isQR&&!wantsImage&&praise||!isQR&&!wantsImage&&!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation));
   const out=say('');
   out.hidden=true;
   // Panel separado con avances observables; no muestra razonamiento privado literal.
@@ -1626,7 +1655,7 @@ async function send(){
     if(!file&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
       try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    const wants=/(\b(haz|hazlo|hazme|crea|genera|dame|quiero|necesito|exporta|ponlo)|vu[eé]lv|convi[eé]rt|p[aá]sa|desc[aá]rg|gu[aá]rda)[^.?]{0,80}\b(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b|\b(en|como) (un )?(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b/i.test(typed);
+    const wants=!codeMode&&(/(\b(haz|hazlo|hazme|crea|genera|dame|quiero|necesito|exporta|ponlo)|vu[eé]lv|convi[eé]rt|p[aá]sa|desc[aá]rg|gu[aá]rda)[^.?]{0,80}\b(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b|\b(en|como) (un )?(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b/i.test(typed));
     const format=/\bpdf\b/i.test(typed)?'pdf':/\btxt\b|archivo de texto|formato de texto|texto plano/i.test(typed)?'txt':'word';
     let system=(wants?'La aplicación convierte tu respuesta en el archivo PDF, Word o TXT que pide el usuario: nunca digas que no puedes. Tu respuesta completa será el contenido del archivo, así que escribe directamente el texto pedido, completo, sin saludos previos, anuncios, comentarios sobre el archivo ni preguntas al usuario, y sin etiquetas. Nunca inventes datos, estudios, muestras, resultados, citas ni referencias. Al final, en un renglón aparte, escribe RESUMEN_BAGAC: seguido de una frase breve, hablándole de tú, sobre de qué trata el documento; agrega qué revisar solo si hay datos o citas que comprobar. En el último renglón escribe NOMBRE_BAGAC: seguido de un nombre de archivo corto, de 2 a 6 palabras, que describa el contenido, sin extensión. Si se refiere a algo anterior, copia ese contenido completo sin las partes de conversación. Escribe las fórmulas con texto normal, sin LaTeX. ':'')+(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. En consultas que requieran explicación, muestra un resumen del método y los pasos verificables que llevan a la respuesta; separa datos, operaciones, comprobaciones y conclusión cuando sea útil. No presentes monólogo interno ni afirmes mostrar pensamientos privados; explica el procedimiento de forma didáctica y comprobable. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla de forma amable, natural y bien redactada, sin groserías ni modismos vulgares, aunque el usuario los use. Sin sermones ni advertencias que no vengan al caso. No te presentes ni menciones a tu creador salvo que te pregunten quién eres o quién te creó. Si preguntan qué modelo o tecnología usas, di la verdad: eres BAGAC, una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
@@ -1657,6 +1686,7 @@ async function send(){
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     if(!wants&&!simple)system+=QR_RULE;
+    if(codeMode)system='Eres BAGAC CODE, un asistente experto solo en programación y tecnología de software. Responde en español. Escribe código completo, correcto, seguro y listo para usar, sin omitir partes ni dejar marcadores como "resto del código". Cada archivo va en su propio bloque con ``` y el lenguaje (html, python, javascript, etc.). Para páginas web entrega un solo HTML con CSS y JS incluidos. Al corregir, explica en pocas líneas la causa y entrega el archivo corregido. No afirmes que ejecutaste o probaste el código. Si falta un dato esencial, haz una sola pregunta. Si piden algo ajeno a programar, invita amablemente a volver a BAGAC.';
     const writer=typer(out);let text;
     try{text=praise?['¡Qué alegría que te haya gustado! ✨','¡Me encanta que te guste! 😊','¡Con mucho gusto! 💚'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
@@ -1699,7 +1729,7 @@ async function send(){
   finally{busy=false;$('send').disabled=false}
 }
 initHistory();
-Object.defineProperty($('q'),'value',{get(){return this.textContent},set(v){this.textContent=v}});
+Object.defineProperty($('q'),'value',{get(){return this.innerText.replace(/\u00a0/g,' ')},set(v){this.textContent=v}});
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
 $('send').onclick=send;
 
@@ -1752,7 +1782,6 @@ $('phone').onclick=async()=>{
   try{awake=await navigator.wakeLock?.request('screen')}catch(e){}
 };
 $('hang').onclick=hang;
-$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
 </script>
 </body>
 </html>
