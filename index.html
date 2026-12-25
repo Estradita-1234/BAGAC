@@ -319,18 +319,20 @@ function personParts(f){
   ball([.89*w,.06,-.05],[.09,.16,.25],skin,{espejo:'x'});tube([[.93*w,.02,.12,.022],[.95*w,.14,.1,.032],[.95*w,.13,-.12,.028],[.94*w,.02,-.22,.02]],mix(skin,shadow,.25),{espejo:'x'});ball([.945*w,.02,-.06],[.04,.08,.13],shadow,{espejo:'x',baja:true});
   // ojos con párpados y cejas
   const gap=.33*w;
-  const flat={espejo:'x',baja:true};
-  ball([gap,-.853,.07],[.145,.05,.074],f.estatua?skin:'#f4eee9',flat);
-  ball([gap,-.899,.07],[.064,.016,.064],mix(eyes,'#000000',.35),flat);ball([gap,-.908,.068],[.052,.014,.052],eyes,flat);
-  ball([gap,-.919,.07],[.027,.01,.027],f.estatua?mix(skin,'#000000',.3):'#0b0806',flat);
-  ball([gap+.022,-.931,.092],.013,f.estatua?skin:'#ffffff',{baja:true});ball([-gap+.022,-.931,.092],.013,f.estatua?skin:'#ffffff',{baja:true});
+  const flat={espejo:'x'},iris=mix(eyes,'#c98f52',.22);
+  ball([gap,-.795,.075],[.16,.056,.092],f.estatua?skin:'#f7f3f0',flat);
+  ball([gap,-.842,.076],[.078,.016,.078],mix(eyes,'#000000',.5),flat);
+  ball([gap,-.85,.076],[.066,.014,.066],iris,flat);
+  ball([gap,-.855,.06],[.045,.012,.035],mix(iris,'#ffd9a0',.25),flat);
+  ball([gap,-.862,.078],[.032,.01,.032],f.estatua?mix(skin,'#000000',.3):'#080503',flat);
+  if(!f.estatua)for(const sd of [1,-1]){ball([sd*gap+.028,-.875,.106],.017,'#ffffff');ball([sd*gap-.022,-.874,.052],.007,'#ffffff')}
   // nariz y rubor
   ball([0,-1.015,-.235],[.072*nw,.062,.058],mix(skin,'#c4605a',.07));ball([.068*nw,-.975,-.262],[.047*nw,.045,.038],skin,{espejo:'x'});
-  tube([[gap-.155,-.87,.075,.01],[gap-.06,-.93,.135,.022],[gap+.05,-.935,.14,.024],[gap+.16,-.86,.1,.012]],mix(skin,'#000000',.68),{espejo:'x'});
-  tube([[gap-.15,-.87,.14,.008],[gap,-.925,.205,.018],[gap+.16,-.85,.15,.008]],mix(skin,shadow,.45),{espejo:'x'});
-  tube([[gap-.13,-.87,.03,.012],[gap,-.92,-.005,.018],[gap+.13,-.86,.035,.01]],shadow,{espejo:'x'});
+  tube([[gap-.168,-.8,.07,.009],[gap-.09,-.855,.145,.019],[gap+.02,-.872,.168,.022],[gap+.11,-.845,.147,.021],[gap+.185,-.79,.11,.008]],mix(skin,'#000000',.75),{espejo:'x'});
+  tube([[gap-.17,-.8,.14,.008],[gap,-.868,.218,.017],[gap+.18,-.775,.16,.008]],mix(skin,shadow,.5),{espejo:'x'});
+  tube([[gap-.16,-.8,.06,.008],[gap-.06,-.85,.002,.012],[gap+.07,-.845,-.002,.012],[gap+.165,-.79,.075,.007]],mix(skin,shadow,.55),{espejo:'x'});
   const brow=is(f.cejas,'gruesas')?.052:is(f.cejas,'delgadas')?.022:.036;
-  tube([[.13,-.94,.27,brow*.8],[gap,-.955,.34,brow],[gap+.23,-.82,.28,brow*.35]],hair,{espejo:'x'});
+  tube([[.12,-.875,.27,brow*.75],[gap-.02,-.9,.335,brow],[gap+.12,-.855,.35,brow*.8],[gap+.24,-.76,.29,brow*.3]],hair,{espejo:'x'});
   // fosas nasales
   ball([.05*nw,-1.02,-.288],[.026*nw,.028,.015],mix(skin,'#2a120c',.55),{espejo:'x',baja:true});
   const lip=hex(f.labios,mix(skin,'#b0353c',.45)),full=is(f.labios_grosor,'gruesos')?1.4:is(f.labios_grosor,'delgados')?.65:1,grin=is(f.sonrisa,'dientes'),lift=f.sonrisa===false?0:grin?.1:.06,drop=grin?.09:0;
@@ -346,29 +348,33 @@ function personParts(f){
   const sm=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
   const long=kindHair==='largo'||kindHair==='cola',mid=kindHair==='medio'||kindHair==='cortina';
   // punto sobre el cráneo: a=ángulo (0 frente), z=altura, lift=grosor
-  const on=(a,z,lift)=>{const p=surf(z,a),d=[p[0],p[1]-.08,p[2]-.1],n=Math.hypot(...d)||1;return p.map((v,i)=>v+d[i]/n*lift)};
+  const on=(a,z,lift)=>{let p=surf(z,a);
+    if(Math.cos(a)<-.3&&z<-.2){const q=surf(-.2,a),k=1-.2*(-.2-z);p=[q[0]*k,q[1]*k,z]}
+    const d=[p[0],p[1]-.08,p[2]-.1],n=Math.hypot(...d)||1;return p.map((v,i)=>v+d[i]/n*lift)};
   // línea de nacimiento: frente, sienes, sobre la oreja y nuca
-  const hairline=a=>{const q=Math.abs(Math.atan2(Math.sin(a),Math.cos(a))),K=[[0,.63],[.55,.66],[.9,.48],[1.15,.1],[1.3,.36],[1.85,.36],[2.2,long||mid?-.4:-.2],[3.15,long||mid?-.6:-.45]];
+  const hairline=a=>{const q=Math.abs(Math.atan2(Math.sin(a),Math.cos(a))),K=[[0,.63],[.55,.66],[.9,.48],[1.15,.1],[1.3,.36],[1.85,.36],[1.95,.3],[2.2,kindHair==='rapado'?-.2:-.85],[3.15,kindHair==='rapado'?-.45:-1.25]];
     let i=1;while(i<K.length-1&&K[i][0]<q)i++;const u=sm((q-K[i-1][0])/(K[i][0]-K[i-1][0]));return K[i-1][1]+(K[i][1]-K[i-1][1])*u};
   const TH={rapado:.012,degradado:.025,corto:.085,flequillo:.11,medio:.14,cortina:.14,lado:.13,atras:.1,copete:.11,rizado:.15,afro:.38,largo:.13,cola:.085,chongo:.085}[kindHair]||.1;
   const thick=(a,z)=>{let t=TH*(.25+.75*sm((z-hairline(a))/.25));const front=Math.max(0,Math.cos(a));
+    if(kindHair!=='rapado')t+=.11*Math.max(0,-Math.cos(a))*sm((z-hairline(a))/.35);
     if(kindHair==='copete')t+=.34*front**3*Math.exp(-(((z-.85)/.24)**2));
     if(kindHair==='lado')t+=.09*Math.max(0,Math.sin(a+.6))*sm((z-.55)/.3);
     if(kindHair==='degradado')t+=.11*sm((z-.62)/.2);
     return t};
   const flow=(a,z)=>kindHair==='lado'?a*5+z*17:kindHair==='atras'||kindHair==='copete'||kindHair==='cola'||kindHair==='chongo'?a*31+Math.sin(z*4):a*27+2.5*Math.sin(z*5+a*2);
   if(kindHair!=='calvo'){
-    const NA=96,NV=22,short=kindHair==='rapado'||kindHair==='degradado';
+    const NA=96,NV=32,short=kindHair==='rapado'||kindHair==='degradado';
     const pt=(i,j)=>{const a=i/NA*2*Math.PI,v=j/NV,z=hairline(a)+(1.14-hairline(a))*v;return on(a,z,thick(a,z)*(1+(short?0:.16*Math.sin(flow(a,z))))+.012)};
     const tint=(a,v)=>{const z=hairline(a)+(1.14-hairline(a))*v,g=Math.sin(flow(a,z)),shine=Math.exp(-(((v-.62)/.14)**2));
       let c=g>0?mix(hair,'#e0bd92',g*.13+shine*.14):mix(hair,'#000000',-g*.22);
-      const fade=kindHair==='rapado'?.3:kindHair==='degradado'?1-sm((z-.45)/.45):1-sm(v/.12);
+      const fade=kindHair==='rapado'?.3:kindHair==='degradado'?.4*(1-sm((z-.2)/.5))*Math.abs(Math.sin(a)):1-sm(v/.08);
       return fade>0?mix(c,skin,fade*(short?.6:.45)):c};
     for(let i=0;i<NA;i++)for(let j=0;j<NV;j++){const q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]],cols=q.map(([x,y])=>tint(x/NA*2*Math.PI,y/NV));
       out.push({tipo:'poligono',color:cols[0],colores:cols,puntos:q.map(([x,y])=>pt(x,y))})}
   }
   const strand=(a0,z0,a1,z1,r,lift=0)=>{const pts=[];for(let i=0;i<=6;i++){const t=i/6,a=a0+(a1-a0)*t,z=z0+(z1-z0)*t+.08*Math.sin(t*Math.PI);
     pts.push([...on(a,Math.min(1.1,z),thick(a,z)+lift*Math.sin(t*Math.PI)),r*(.25+Math.sin(t*3))])}tube(pts,shade())};
+  if(!['rapado','calvo','rizado','afro','largo'].includes(kindHair))for(let i=0;i<34;i++){const a=2.05+i*.129;strand(a+(rnd()-.5)*.15,.75+rnd()*.3,a,hairline(a)+.01+rnd()*.08,.05,.035)}
   if(kindHair==='corto'||kindHair==='degradado')for(let i=0;i<24;i++){const a=-1.3+i*.113;strand(a*1.5,1.02,a*.8,Math.max(hairline(a*.8),.7)-.02+rnd()*.06,.03,.02)}
   if(kindHair==='flequillo'||kindHair==='medio')for(let i=0;i<22;i++){const a=-1+i*.095;strand(a*1.3,1.05,a*.95+.1,.45+rnd()*.09+(Math.abs(a)>.6?-.1:0),.052,.05)}
   if(kindHair==='lado')for(let i=0;i<20;i++)strand(-.65,.68+i*.02,.5+i*.07,.72-i*.012+rnd()*.05,.045,.07);
