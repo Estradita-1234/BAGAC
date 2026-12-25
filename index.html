@@ -1183,6 +1183,41 @@ function fileCard(head,code){
   });
   box.append(view);return box;
 }
+const CODE_QUALITY=` CALIDAD: antes de escribir, planea por dentro las funciones, el estado y los controles. Entrega un producto pulido y completo, no una demostración mínima: pantalla de inicio, reinicio, retroalimentación visual, diseño cuidado y todo adaptado a celular (varios dedos a la vez, touch-action, preventDefault, touchcancel) y a PC. Cumple cada punto que pida el usuario.
+JUEGOS: usa delta time limitado, colisiones con obstáculos y límites del mapa, dificultad progresiva, puntuación, vida, sonidos con WebAudio, partículas, animaciones de caminar y disparo, y enemigos con estados. No uses alert para terminar.
+3D: Three.js r128 desde cdnjs (no existe CapsuleGeometry). En tercera persona, con adelante=(sin(giro),0,cos(giro)) la derecha es (-cos(giro),0,sin(giro)); joystick arriba avanza y derecha va a la derecha de la pantalla. Disparan hacia donde apunta la mira. El modelo mira hacia donde apunta. Reutiliza geometrías y materiales, limita pixelRatio a 2 y texturas pixeladas con canvas si el estilo es de bloques. No uses imágenes o archivos externos que puedan no existir.
+ERRORES QUE REPORTE EL USUARIO: busca la causa real en el código antes de cambiarlo y comprueba que el cambio la elimina.`;
+// Ejecuta el HTML oculto unos segundos y recoge sus errores
+function testHtml(code){
+  return new Promise(done=>{
+    const f=document.createElement('iframe'),errors=new Set(),id=Math.random().toString(36).slice(2);
+    f.sandbox='allow-scripts';f.style.cssText='position:fixed;left:0;top:0;width:360px;height:640px;opacity:.01;pointer-events:none;z-index:-1';
+    const spy='<script>(()=>{const s=m=>parent.postMessage({bagac:"'+id+'",m:String(m).slice(0,300)},"*");addEventListener("error",e=>s(e.message?e.message+" (línea "+e.lineno+")":"No cargó "+(e.target&&e.target.src)),true);addEventListener("unhandledrejection",e=>s(e.reason));const c=console.error;console.error=(...a)=>{s(a.join(" "));c(...a)};addEventListener("load",()=>setTimeout(()=>{const b=document.querySelector("button");b&&b.click()},600))})()<\/script>';
+    const hear=e=>{if(e.source===f.contentWindow&&e.data?.bagac===id)errors.add(e.data.m)};
+    addEventListener('message',hear);
+    f.srcdoc=/<head[^>]*>/i.test(code)?code.replace(/<head[^>]*>/i,m=>m+spy):spy+code;
+    document.body.append(f);
+    setTimeout(()=>{removeEventListener('message',hear);f.remove();done([...errors].slice(0,8))},3500);
+  });
+}
+// Segunda pasada: prueba, revisa y corrige antes de entregar
+async function improveCode(text,request,progress){
+  const files=[...text.matchAll(FENCE)].map(([,head,code])=>({...fileInfo(head,code),code}));
+  if(!files.length||(text.match(/^[ \t]*```/gm)||[]).length%2)return text;
+  try{
+    progress('BAGAC CODE: probando el código…');
+    const errors=[];for(const f of files)if(f.ext==='html')errors.push(...await testHtml(f.code));
+    progress(errors.length?'BAGAC CODE: corrigiendo errores…':'BAGAC CODE: revisando y puliendo…');
+    const answer=await ask('Eres un revisor de código muy exigente. Compara el código con la petición: busca errores de sintaxis y ejecución, botones sin función, controles invertidos, fallos en pantallas táctiles y requisitos sin cumplir. Si no hay nada que corregir responde solo OK. Si lo hay, devuelve cada archivo corregido y COMPLETO en un bloque ```lenguaje nombre.ext con el mismo nombre, sin quitar funciones y sin explicaciones.'+CODE_QUALITY,
+      [{role:'user',parts:[{text:'PETICIÓN:\n'+request+'\n\nERRORES AL EJECUTARLO:\n'+(errors.join('\n')||'ninguno detectado')+'\n\nCÓDIGO:\n'+files.map(f=>'```'+f.lang+' '+f.name+'\n'+f.code+'\n```').join('\n')}]}],false,true,()=>{});
+    if((answer.match(/^[ \t]*```/gm)||[]).length%2)return text;
+    for(const [,head,code] of answer.matchAll(FENCE)){
+      const old=files.find(f=>f.name===fileInfo(head,code).name);
+      if(old&&code.length>=old.code.length*.7)text=text.replace(old.code,()=>code);
+    }
+  }catch(e){}
+  return text;
+}
 function render(el,text){
   text=codeMode?String(text):clean(text);
   el.textContent='';
@@ -1514,8 +1549,8 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
           contents,
           ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
-            maxOutputTokens:codeMode?32768:drawing?20000:simple?1024:(math?8192:coding?4096:1200),
-            thinkingConfig:{thinkingLevel:math&&!simple&&!drawing?'HIGH':drawing||coding?'MEDIUM':(model.includes('lite')?'MINIMAL':'LOW')}
+            maxOutputTokens:codeMode?65536:drawing?20000:simple?1024:(math?8192:coding?4096:1200),
+            thinkingConfig:{thinkingLevel:codeMode||math&&!simple&&!drawing?'HIGH':drawing||coding?'MEDIUM':(model.includes('lite')?'MINIMAL':'LOW')}
           }
         })
       });
@@ -1719,10 +1754,11 @@ async function send(){
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. Algún emoji está bien, sin exagerar.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     if(!wants&&!simple)system+=QR_RULE;
-    if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.';
+    if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY;
     const writer=typer(out);let text;
     try{text=praise?['¡Qué alegría que te haya gustado! ✨','¡Me encanta que te guste! 😊','¡Con mucho gusto! 💚'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math,progress,simple);if(!wants)await writer.finish()}
     finally{writer.stop()}
+    if(codeMode)text=await improveCode(text,typed,progress);
     if(codeMode&&(text.match(/^[ \t]*```/gm)||[]).length%2)text=text.replace(/^([ \t]*)```/m,'$1~~~')+'\n\n⚠️ El código quedó incompleto y no lo guardé como versión actual. Pídeme que lo genere de nuevo.';
     text=text.replace(/"mezclado"\s*:\s*(true|\d+)/g,()=>'"mezclado":'+(2+Math.floor(Math.random()*1e9)));
     if(wants){
