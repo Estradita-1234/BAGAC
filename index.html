@@ -417,6 +417,16 @@ body.codemode .code button{margin-right:6px}
       body>*:not(main),body>main>*:not(#log),#log button{display:none!important}
       #log *{color:#000!important;background:transparent!important}
     }
+    #pair{display:flex;gap:6px;flex:none;align-self:center}
+    #pair button{width:54px;height:42px;margin:0;padding:0;border:0;border-radius:21px;display:flex;align-items:center;justify-content:center;background:#2a2a2c;color:#d4d3d9}
+    #pair #waveBtn{background:#f2f1f6;color:#1a1a1c}
+    #pair svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+    #send,#bar.typing #pair{display:none}
+    #bar.typing #send{display:block}
+    /* Audio y Llamada se usan con los botones de la barra */
+    #menu #voice,#menu #phone{display:none}
+    #pair button{width:48px}
+    #q:empty::before{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -447,8 +457,7 @@ body.codemode .code button{margin-right:6px}
 <input type="file" id="pic" accept="image/*,video/*" multiple hidden>
 <input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,.html,.js,.css,.json,.py,.java,.c,.cpp,.ts,.jsx,.php,.sql,image/*,audio/*,video/*" multiple hidden>
 <div class="row" id="chip" hidden></div>
-<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe tu consulta" enterkeyhint="enter"></div><button type="button" class="go" id="send">Enviar</button></div>
-
+<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe aquí" enterkeyhint="enter"></div><div id="pair"><button type="button" id="micBtn" aria-label="Grabar audio"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button type="button" id="waveBtn" aria-label="Llamada de voz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2M7 8v8M11 3v18M14.5 9v6M18 6v12M21.5 11v2"/></svg></button></div><button type="button" class="go" id="send">Enviar</button></div>
 </div>
 </main>
 <div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">X</button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="settingsBox" hidden><button type="button" id="themeBtn">Personalizar colores</button><div id="themeBox" hidden></div><button type="button" id="change">Cambiar clave</button></div><div id="drawerFoot"><button type="button" id="settingsBtn" aria-label="Configuración" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.47 2.74Q12.00 4.60 14.53 2.74A9.6 9.6 0 0116.76 3.66Q17.23 6.77 20.34 7.24A9.6 9.6 0 0121.26 9.47Q19.40 12.00 21.26 14.53A9.6 9.6 0 0120.34 16.76Q17.23 17.23 16.76 20.34A9.6 9.6 0 0114.53 21.26Q12.00 19.40 9.47 21.26A9.6 9.6 0 017.24 20.34Q6.77 17.23 3.66 16.76A9.6 9.6 0 012.74 14.53Q4.60 12.00 2.74 9.47A9.6 9.6 0 013.66 7.24Q6.77 6.77 7.24 3.66A9.6 9.6 0 019.47 2.74Z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button type="button" id="newChatSide" aria-label="Nuevo chat"><svg viewBox="724 724 484 484" aria-hidden="true"><path d="M938 1108Q952 1109 966 1109C1082 1109 1176 1033 1176 940S1082 773 966 773S757 848 757 940C757 997 793 1047 847 1079Q842 1119 820 1150C821 1168 883 1158 938 1108ZM1028 872V969M979 921H1077"/></svg></button></div></aside>
@@ -2185,7 +2194,8 @@ function drawAtt(){
 }
 function menu(open){$('menu').classList.toggle('open',open);$('plus').setAttribute('aria-expanded',open)}
 document.addEventListener('click',e=>{if(!e.target.closest('#menu,#plus'))menu(false)});
-$('plus').onclick=()=>menu(!$('menu').classList.contains('open'));
+$('plus').onclick=()=>{const open=!$('menu').classList.contains('open');if(open)$('q').blur();menu(open)};
+$('q').addEventListener('focus',()=>menu(false));
 document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dataset.f).click()});
 ['cam','pic','doc'].forEach(id=>$(id).onchange=async e=>{
   const files=[...e.target.files];e.target.value='';if(!files.length)return;
@@ -2511,6 +2521,17 @@ const toEnd=()=>{if(stuck)scrollTo(0,document.documentElement.scrollHeight)};
 addEventListener('scroll',()=>{stuck=innerHeight+scrollY>=document.documentElement.scrollHeight-80},{passive:true});
 addEventListener('resize',toEnd);
 new ResizeObserver(toEnd).observe($('bar'));
+// Micrófono y ondas sin teclado; «Enviar» al escribir o con algo por enviar
+const typing=()=>$('bar').classList.toggle('typing',document.activeElement===$('q')||!!$('q').textContent.trim()||!$('chip').hidden);
+for(const ev of ['focus','blur'])$('q').addEventListener(ev,typing);
+new MutationObserver(typing).observe($('q'),{childList:true,characterData:true,subtree:true});
+new MutationObserver(typing).observe($('chip'),{attributes:true,attributeFilter:['hidden']});
+$('send').onpointerdown=e=>e.preventDefault();
+$('micBtn').onclick=()=>$('voice').click();
+$('waveBtn').onclick=()=>$('phone').click();
+// Si se cierra el teclado con «atrás», vuelven los dos botones
+let lastH=innerHeight;
+addEventListener('resize',()=>{if(innerHeight-lastH>150&&document.activeElement===$('q'))$('q').blur();lastH=innerHeight});
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
 $('send').onclick=send;
 
