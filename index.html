@@ -12,7 +12,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif}
 main{max-width:640px;margin:auto;padding:16px 16px 0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 .topline{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.topline button{padding:8px 12px;font-size:18px}.topline .newchat{margin-left:auto;font-size:14px}
-#drawerShade{position:fixed;inset:0;background:#0009;z-index:19}#drawer{position:fixed;z-index:20;inset:0 auto 0 0;width:min(84vw,330px);background:var(--card);border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;transform:translateX(-105%);transition:transform .22s ease}#drawer.open{transform:translateX(0)}#drawerHead{display:flex;align-items:center;gap:8px;margin-bottom:12px}#drawerHead strong{font-size:21px}#historyList{overflow:auto;flex:1}#historyList button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#historyList button.active{background:color-mix(in srgb,var(--green) 30%,var(--bg));border-color:var(--green)}#drawerFoot{padding-top:10px;border-top:1px solid var(--line)}#drawerFoot button{width:100%}
+#drawerShade{position:fixed;inset:0;background:#0009;z-index:19}#drawer{position:fixed;z-index:20;inset:0 auto 0 0;width:min(72vw,270px);background:var(--card);border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;transform:translateX(-105%);transition:transform .22s ease}#drawer.open{transform:translateX(0)}#drawerHead{display:flex;align-items:center;gap:8px;margin-bottom:12px}#drawerHead strong{font-size:21px}#historyList{overflow:auto;flex:1}#historyList button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#historyList button.active{background:color-mix(in srgb,var(--green) 30%,var(--bg));border-color:var(--green)}#drawerFoot{padding-top:10px;border-top:1px solid var(--line)}#drawerFoot button{width:100%}
 #historyList button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 @media(prefers-reduced-motion:reduce){#drawer{transition:none}}
 #log{flex:1}
@@ -90,33 +90,51 @@ body.codemode .code button{margin-right:6px}
 #call>:not(#face):not(#state):not(#heard):not(#swipe){display:none!important}
 #call #state,#call #heard{color:#fff;text-align:center}
 #face{width:min(96vw,520px)}#face svg{width:100%;display:block;fill:none;stroke:#fff;stroke-width:34;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 9px #fff9)}
+#menu.row{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0;width:max-content;min-width:170px;max-width:100%;padding:0 6px;border:0 solid #3a3a3a;border-radius:20px;background:#242424}
+#menu.row.open{max-height:300px;padding:6px;border-width:1px;overflow-y:auto}
+#menu.row button{flex:none;display:flex;align-items:center;gap:12px;padding:8px 12px;border:0;border-radius:14px;background:none;color:#f5f5f5;font-size:15px;font-weight:400;text-align:left}
+#menu.row button:active{background:#333}
+#menu svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#historyToggle{box-sizing:border-box;flex:none;width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
+#historyToggle svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#settingsBox{flex:none;max-height:55vh;overflow-y:auto;padding-top:10px;border-top:1px solid var(--line)}#settingsBox[hidden]{display:none}
+#settingsBox #change{display:block;width:100%;margin:0 0 10px;padding:12px 16px;border-radius:14px;text-align:left}
+#settingsBox #change[hidden]{display:none}
+#drawer #drawerFoot{display:flex;flex-direction:row;align-items:center;gap:10px}
+#drawer #settingsBtn{box-sizing:border-box;flex:none;width:48px;height:48px;min-width:48px;margin:0;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ink) 9%,var(--card));color:var(--ink)}
+#drawer #settingsBtn svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round}
+#drawer #newChatSide{flex:1;min-width:0;margin:0}
+#drawer #drawerFoot{border:0;justify-content:space-between}
+#drawer #newChatSide{box-sizing:border-box;flex:none;width:48px;height:48px;min-width:48px;margin:0;padding:0;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ink) 9%,var(--card));color:var(--ink)}
+#drawer #newChatSide svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:25;stroke-linecap:round;stroke-linejoin:round}
+#settingsBox{border-top:0}
 </style>
 </head>
 <body>
 <main>
-<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial">≡</button><strong id="toptitle"></strong><button type="button" class="newchat" id="newChat">+ Nuevo chat</button></div>
+<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h19M3 16h16.5"/></svg></button><strong id="toptitle"></strong><button type="button" class="newchat" id="newChat">+ Nuevo chat</button></div>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
 <div id="log" aria-live="polite"></div>
 <div id="bar">
 <div class="row" id="menu">
-<button type="button" class="pick" data-f="cam">Cámara</button>
-<button type="button" class="pick" data-f="pic">Fotos</button>
-<button type="button" class="pick" data-f="doc">Archivo</button>
-<button type="button" id="voice">Audio</button>
-<button type="button" id="phone">Llamada</button>
+<button type="button" class="pick" data-f="cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l1.6-2.5h4.8L16 6h3a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"/><circle cx="12" cy="13" r="4"/><path d="M18 9h.01"/></svg><span>Cámara</span></button>
+<button type="button" class="pick" data-f="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><path d="M3 17l3.5-3c1-.8 2-.7 2.8.2l1.2 1.2 3.8-3.8c1-.9 2.2-.9 3.2 0L21 15"/></svg><span>Fotos</span></button>
+<button type="button" class="pick" data-f="doc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V5a2 2 0 012-2h4l3 3h7a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 9h18"/></svg><span>Archivos</span></button>
+<button type="button" id="voice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Audio</span></button>
+<button type="button" id="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z"/></svg><span>Llamada</span></button>
 </div>
 <div class="row" id="rec" hidden><small id="time">Grabando 0:00</small><button type="button" id="cancel">Cancelar</button><button type="button" class="go" id="stop">Enviar audio</button></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
-<input type="file" id="pic" accept="image/*" multiple hidden>
-<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,.html,.js,.css,.json,.py,.java,.c,.cpp,.ts,.jsx,.php,.sql,image/*,audio/*" multiple hidden>
+<input type="file" id="pic" accept="image/*,video/*" multiple hidden>
+<input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,.html,.js,.css,.json,.py,.java,.c,.cpp,.ts,.jsx,.php,.sql,image/*,audio/*,video/*" multiple hidden>
 <div class="row" id="chip" hidden></div>
 <div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe tu consulta" enterkeyhint="enter"></div><button type="button" class="go" id="send">Enviar</button></div>
 
 </div>
 </main>
-<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">X</button></div><button type="button" id="themeBtn">Personalizar colores</button><div id="themeBox" hidden></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="drawerFoot"><button type="button" id="change">Cambiar clave</button><button type="button" id="newChatSide" class="go">+ Nueva conversación</button></div></aside>
+<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">X</button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="settingsBox" hidden><button type="button" id="themeBtn">Personalizar colores</button><div id="themeBox" hidden></div><button type="button" id="change">Cambiar clave</button></div><div id="drawerFoot"><button type="button" id="settingsBtn" aria-label="Configuración" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.47 2.74Q12.00 4.60 14.53 2.74A9.6 9.6 0 0116.76 3.66Q17.23 6.77 20.34 7.24A9.6 9.6 0 0121.26 9.47Q19.40 12.00 21.26 14.53A9.6 9.6 0 0120.34 16.76Q17.23 17.23 16.76 20.34A9.6 9.6 0 0114.53 21.26Q12.00 19.40 9.47 21.26A9.6 9.6 0 017.24 20.34Q6.77 17.23 3.66 16.76A9.6 9.6 0 012.74 14.53Q4.60 12.00 2.74 9.47A9.6 9.6 0 013.66 7.24Q6.77 6.77 7.24 3.66A9.6 9.6 0 019.47 2.74Z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button type="button" id="newChatSide" aria-label="Nuevo chat"><svg viewBox="724 724 484 484" aria-hidden="true"><path d="M938 1108Q952 1109 966 1109C1082 1109 1176 1033 1176 940S1082 773 966 773S757 848 757 940C757 997 793 1047 847 1079Q842 1119 820 1150C821 1168 883 1158 938 1108ZM1028 872V969M979 921H1077"/></svg></button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -293,6 +311,7 @@ function setSection(code){
   currentConversationId=empty?empty.id:makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';saveHistory();
 }
 $('codeTab').onclick=()=>{if(busy)return;setSection(!codeMode);showHistory(false)};
+$('settingsBtn').onclick=()=>{const box=$('settingsBox');box.hidden=!box.hidden;$('settingsBtn').setAttribute('aria-expanded',String(!box.hidden))};
 $('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChat').onclick=newConversation;$('newChatSide').onclick=newConversation;
 
 const NEON=['#ff3fd0','#36b6ff','#ffffff','#ffe34d','#ff7a3d'];
@@ -1626,6 +1645,9 @@ function preview(el,a){
   if(a.type.startsWith('audio/')){
     const node=document.createElement('audio');node.controls=true;node.src=a.url;el.append(node);return;
   }
+  if(a.type.startsWith('video/')){
+    const node=document.createElement('video');node.controls=true;node.playsInline=true;node.src=a.url;node.style.cssText='display:block;max-width:100%;max-height:320px;border-radius:12px';el.append(node);return;
+  }
   let album=el.querySelector('.album');
   if(!album){album=document.createElement('div');album.className='album';el.append(album)}
   let node;
@@ -1723,7 +1745,30 @@ $('voice').onclick=async()=>{
     },1000);
   }catch(e){recorder=null;$('status').textContent='No pude usar el micrófono. Dale permiso a la página en tu navegador.'}
 };
+// Video pesado: se convierte en una hoja de 12 fotogramas (sin sonido)
+async function videoSheet(f){
+  const v=document.createElement('video'),url=URL.createObjectURL(f);
+  const wait=name=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('No pude leer ese video.')),15000);v.addEventListener(name,()=>{clearTimeout(t);ok()},{once:true});v.onerror=()=>{clearTimeout(t);no(Error('El navegador no puede abrir ese video.'))}});
+  try{
+    v.muted=true;v.playsInline=true;v.preload='auto';const loaded=wait('loadeddata');v.src=url;await loaded;
+    if(!isFinite(v.duration))throw Error('No pude saber cuánto dura el video.');
+    const w=480,h=Math.round(w*v.videoHeight/v.videoWidth),c=document.createElement('canvas');c.width=w*3;c.height=h*4+50;
+    const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.fillStyle='#fff';g.font='22px sans-serif';
+    g.fillText('12 fotogramas en orden de un video de '+Math.round(v.duration)+' s (sin audio)',12,32);
+    for(let i=0;i<12;i++){
+      const at=v.duration*(i+.5)/12,seeked=wait('seeked');v.currentTime=at;await seeked;
+      const x=i%3*w,y=50+Math.floor(i/3)*h;g.drawImage(v,x,y,w,h);
+      g.fillStyle='#000';g.fillRect(x,y,80,30);g.fillStyle='#fff';g.fillText(at.toFixed(1)+' s',x+8,y+22);
+    }
+    const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));
+    return{inlineData:{mimeType:'image/jpeg',data:await base64(blob)}};
+  }finally{URL.revokeObjectURL(url)}
+}
 async function toPart(f){
+  if(f.type.startsWith('video/')){
+    if(f.size<=14e6)return{inlineData:{mimeType:f.type==='video/quicktime'?'video/mov':f.type,data:await base64(f)}};
+    return videoSheet(f);
+  }
   if(f.type.startsWith('audio/'))return toWav(f);
   if(f.type.startsWith('image/')){
     let img;
@@ -1799,7 +1844,8 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   const hasAudioInput=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('audio/')));
   const drawing=system.includes(' GRÁFICAS:');
   const models=drawing?['gemini-3.8-flash','gemini-3.5-flash-lite']:simple?['gemini-3.5-flash-lite','gemini-3.8-flash']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
-  const totalBudget=codeMode?240000:simple?40000:(math?160000:coding?110000:(slow?60000:22000));
+  const hasVideo=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('video/')));
+  const totalBudget=hasVideo?180000:codeMode?240000:simple?40000:(math?160000:coding?110000:(slow?60000:22000));
   const deadline=started+(drawing?150000:totalBudget);
   let lastError='el servidor no respondió';
 
@@ -1808,7 +1854,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     onProgress(index===0?'BAGAC: Estoy organizando la consulta.':'BAGAC: Estoy usando una alternativa compatible.');
     const remaining=deadline-Date.now();
     if(remaining<=0)break;
-    const timeoutMs=Math.min(codeMode?(index===0?170000:70000):drawing?(index===0?100000:50000):simple?(index===0?8000:20000):(index===0?(math?100000:coding?65000:14000):(math||coding?45000:8000)),remaining);
+    const timeoutMs=Math.min(hasVideo?(index===0?110000:70000):codeMode?(index===0?170000:70000):drawing?(index===0?100000:50000):simple?(index===0?8000:20000):(index===0?(math?100000:coding?65000:14000):(math||coding?45000:8000)),remaining);
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
