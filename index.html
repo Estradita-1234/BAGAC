@@ -2122,19 +2122,6 @@ function face(name,mouth){
   faceBox.innerHTML=`<svg viewBox="200 560 1532 840" aria-hidden="true">${m.eyes}${MOUTHS[mouth]||m.mouth}</svg>`;
 }
 const still=()=>clearInterval(faceTimer);
-// Recorre las letras al ritmo de la voz; cada palabra que avisa el teléfono vuelve a sincronizar
-function lipSync(u,text){
-  let pos=0,last=0;
-  u.onstart=()=>{
-    still();pos=0;last=performance.now();
-    faceTimer=setInterval(()=>{
-      const now=performance.now();pos+=(now-last)*.0135*u.rate;last=now;
-      const c=(text[Math.floor(pos)]||' ').toLowerCase().normalize('NFD')[0];
-      face(mood,/a/.test(c)?'a':/[ei]/.test(c)?'e':/[ou]/.test(c)?'o':/[\s.,;:!?mbp]/.test(c)?'':shown.slice(mood.length)||'e');
-    },55);
-  };
-  u.onboundary=e=>{pos=e.charIndex;last=performance.now()};
-}
 let talking='',turn=0;
 const words=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]+/g)||[];
 // Distingue tu voz del eco de la propia BAGAC: tus palabras no están en lo que ella dice
@@ -2147,8 +2134,7 @@ function isEcho(heard){
   return !list.length||same/list.length>=.6;
 }
 function deaf(){if(ear){ear.onresult=ear.onend=ear.onerror=null;ear.abort();ear=null}}
-let audio,source;
-function hush(){still();turn++;if(source){source.onended=null;source.stop();source=null}talking='';speechSynthesis.cancel()}
+function hush(){still();turn++;talking='';speechSynthesis.cancel()}
 function listen(id){
   if(id!==call)return;
   deaf();
@@ -2170,67 +2156,83 @@ function listen(id){
   try{ear.start()}catch(e){setTimeout(()=>listen(id),500)}
 }
 async function answer(id,q){
+  const mine=++turn,alive=()=>id===call&&mine===turn;
   $('heard').textContent=q;phase('Pensando…');still();face('pensando');say(q,'u');const out=say('…');
   const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Tu tono es cariñoso, cálido y cercano, con empatía.';
   const feeling=' Empieza SIEMPRE con una sola etiqueta de tu estado de ánimo según lo que se está hablando: [feliz], [triste], [enojado], [sorprendido], [pena], [carino] o [normal]. Si te cuentan algo triste usa [triste]; si es una injusticia o te piden enojarte, [enojado]. La etiqueta no se lee en voz alta.';
-  const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
+  const contents=chat.slice(-8).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
-  let text,failed=false;
-  try{
-    text=await ask(system+feeling,contents,false,false,()=>{});
-    const tag=text.match(/\[\s*(feliz|triste|enojado|sorprendido|pena|cari[nñ]o|normal)\s*\]/i);
-    mood=tag?tag[1].toLowerCase().replace('ñ','n'):'normal';
-    text=text.replace(/\[\s*(feliz|triste|enojado|sorprendido|pena|cari[nñ]o|normal)\s*\]/gi,'').trim();
-    chat.push({role:'user',text:q},{role:'model',text});saveHistory();out.textContent=text}
-  catch(e){failed=true;mood='triste';text='No pude responder: '+e.message;out.textContent=text}
-  if(id!==call)return;
-  speak(id,text.replace(/[*#`$_]/g,''),failed);
-}
-// Voz generada como audio: la boca sigue el volumen real de lo que suena
-const STYLES={feliz:'happy and bubbly',triste:'sad and soft',enojado:'angry but still cute',sorprendido:'surprised and excited',pena:'shy and embarrassed',carino:'loving and tender',normal:'cheerful'};
-async function speak(id,text,failed){
-  const mine=++turn;
-  try{
-    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent',{method:'POST',
-      headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(20000),
-      body:JSON.stringify({contents:[{role:'user',parts:[{text,speech_metadata:{style:'very cute, sweet, high pitch, '+(STYLES[mood]||STYLES.normal)}}]}],
-        generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:'Leda'}}}})});
-    if(!res.ok)throw Error(res.status);
-    const data=(await res.json()).candidates[0].content.parts[0].inlineData.data;
-    const buffer=await audio.decodeAudioData(unb64(data).buffer);
-    if(mine!==turn||id!==call)return;
-    await audio.resume();
-    const meter=audio.createAnalyser();meter.fftSize=1024;
-    const wave=new Float32Array(meter.fftSize);let peak=.05;
-    source=audio.createBufferSource();source.buffer=buffer;source.connect(meter);meter.connect(audio.destination);
-    talking=lastSaid=text;phase('Hablando…');face(mood);
-    source.onended=()=>{if(mine!==turn||id!==call)return;source=null;talking='';saidAt=performance.now();still();deaf();face(mood);setTimeout(()=>{if(id===call&&mine===turn)listen(id)},300)};
-    source.start();still();
-    faceTimer=setInterval(()=>{
-      meter.getFloatTimeDomainData(wave);
-      const loud=Math.sqrt(wave.reduce((a,v)=>a+v*v,0)/wave.length);
-      peak=Math.max(loud,peak*.995);
-      const x=loud/peak;
-      face(mood,x<.12?'':x<.35?'o':x<.65?'e':'a');
-    },45);
-    listen(id);
-  }catch(e){if(mine===turn&&id===call)speakPhone(id,text,failed)}
-}
-// Respaldo con la voz del teléfono si no se pudo generar el audio
-function speakPhone(id,text,failed){
-  const mine=++turn,voices=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
-  const voice=voices.find(v=>/female|mujer|paulina|m[oó]nica|sabina|helena|dalia|paloma/i.test(v.name))||voices.find(v=>/es[-_](MX|US)/i.test(v.lang))||voices[0];
-  const pieces=text.match(/[^.!?\n]+[.!?]*/g)||[text];
-  talking=lastSaid=text;phase('Hablando…');
-  face(mood);
-  const finish=()=>{if(mine!==turn||id!==call)return;talking='';saidAt=performance.now();still();deaf();face(mood);setTimeout(()=>{if(id===call&&mine===turn)listen(id)},500)};
-  pieces.forEach((piece,i)=>{
-    const u=new SpeechSynthesisUtterance(piece);u.lang='es-MX';u.pitch=1.6;u.rate=1.08;if(voice)u.voice=voice;
-    if(i===pieces.length-1)u.onend=u.onerror=finish;
-    lipSync(u,piece);
+  const TAG=/\[\s*(feliz|triste|enojado|sorprendido|pena|cari[nñ]o|normal)\s*\]/gi;
+  let spoken=0,pending=0,complete=false,started=false;
+  const finish=()=>{if(!alive()||!complete||pending)return;talking='';saidAt=performance.now();still();deaf();face(mood);setTimeout(()=>{if(alive())listen(id)},350)};
+  const say1=piece=>{
+    piece=piece.replace(/[*#`$_]/g,'').trim();
+    if(!/[\p{L}\p{N}]/u.test(piece))return;
+    pending++;talking=lastSaid=(talking+' '+piece).trim();
+    const u=utterance(piece);u.addEventListener('end',()=>{pending--;finish()});u.addEventListener('error',()=>{pending--;finish()});
     speechSynthesis.speak(u);
-  });
-  listen(id);
+    if(!started){started=true;phase('Hablando…');listen(id)}
+  };
+  // Habla cada frase en cuanto llega, sin esperar la respuesta completa
+  const feed=(full,end)=>{
+    if(!alive())return;
+    if(!end&&/^\s*\[[^\]]*$/.test(full))return;
+    const tag=[...full.matchAll(TAG)][0];
+    if(tag)mood=tag[1].toLowerCase().replace('ñ','n');
+    const clean=full.replace(TAG,'').trimStart();
+    out.textContent=clean;
+    let m;
+    while((m=clean.slice(spoken).match(/^[\s\S]{2,}?[.!?…:;\n](?=\s)|^[\s\S]{30,}?,(?=\s)/))){spoken+=m[0].length;say1(m[0])}
+    if(end){say1(clean.slice(spoken));spoken=clean.length}
+  };
+  mood='normal';
+  let text;
+  try{
+    text=await ask(system+feeling,contents,false,false,t=>feed(t,false),false,()=>{},true);
+    feed(text,true);text=text.replace(TAG,'').trim();
+    chat.push({role:'user',text:q},{role:'model',text});saveHistory();
+  }catch(e){
+    if(!alive())return;
+    mood='triste';out.textContent='No pude responder: '+e.message;say1(out.textContent);
+  }
+  complete=true;finish();
+}
+// Voz del teléfono (no gasta API) con la boca marcada sílaba por sílaba
+let syllable=180;
+function utterance(text){
+  const u=new SpeechSynthesisUtterance(text),units=[];
+  for(const m of text.matchAll(/[aeiouáéíóúü]+|[0-9]|[.,;:!?…]/gi)){
+    const c=m[0].toLowerCase().normalize('NFD')[0];
+    units.push({at:m.index,w:/[.,;:!?…]/.test(c)?1.3:1,shape:/[.,;:!?…]/.test(c)?'':/a/.test(c)?'a':/[ou]/.test(c)?'o':'e'});
+  }
+  const voices=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
+  const voice=voices.find(v=>v.localService&&/es[-_](MX|US)/i.test(v.lang))||voices.find(v=>/es[-_](MX|US)/i.test(v.lang))||voices[0];
+  u.lang='es-MX';u.pitch=1.55;u.rate=1.12;if(voice)u.voice=voice;
+  const total=units.reduce((a,x)=>a+x.w,0);
+  let begin=0,clock=0;
+  u.onstart=()=>{
+    still();begin=clock=performance.now();
+    faceTimer=setInterval(()=>{
+      let t=(performance.now()-clock)/syllable;
+      for(const unit of units){
+        if(t<unit.w){face(mood,t<.25?'':unit.shape);return}
+        t-=unit.w;
+      }
+      face(mood);
+    },30);
+  };
+  // Si el teléfono avisa cada palabra, la boca se reajusta ahí
+  u.onboundary=e=>{
+    let before=0;
+    for(const unit of units){if(unit.at>=e.charIndex)break;before+=unit.w}
+    clock=performance.now()-before*syllable;
+  };
+  // Aprende la velocidad real de la voz de este teléfono
+  u.onend=()=>{
+    still();face(mood);
+    if(begin&&total>=4)syllable=Math.min(280,Math.max(110,syllable*.4+(performance.now()-begin)/total*.6));
+  };
+  return u;
 }
 function hang(){
   call++;deaf();hush();still();mood='normal';shown='';awake?.release();awake=null;$('call').hidden=true;
@@ -2241,7 +2243,6 @@ $('phone').onclick=async()=>{
   if(!Recognition||!window.speechSynthesis){$('status').textContent='Este navegador no permite llamadas. Prueba en Chrome.';return}
   if(busy||recorder)return;
   speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
-  audio||=new AudioContext();audio.resume();
   $('call').hidden=false;$('heard').textContent='';listen(++call);
   try{awake=await navigator.wakeLock?.request('screen')}catch(e){}
 };
