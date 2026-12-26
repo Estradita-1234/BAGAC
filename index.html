@@ -86,7 +86,8 @@ body.codemode .code button{margin-right:6px}
 #drawer #themeBtn,#drawer #codeTab{display:block;width:100%;flex:none;margin:0 0 10px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--green) 12%,var(--card));color:var(--ink);font-weight:700;text-align:left}
 #themeBox{flex:none;max-height:42vh;overflow-y:auto;margin:0 0 10px}#themeBox:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px}#themeBox button{margin:0;padding:8px;font-size:14px}#themeBox label,#themeBox button:last-child{grid-column:1/-1;margin:0}
 #historyList::before{content:'Conversaciones';display:block;margin:6px 4px 8px;font-size:13px;color:var(--mut)}
-#call{background:#000!important;color:#fff}#call>:not(#face):not(#state):not(#heard):not(#hang){display:none!important}
+#call{background:#000!important;color:#fff}#call{touch-action:none;user-select:none}#swipe{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#aaa;font-size:14px}#swipe b{display:block;width:18px;height:18px;margin:0 auto 8px;border-left:3px solid #fff;border-top:3px solid #fff;transform:rotate(45deg)}
+#call>:not(#face):not(#state):not(#heard):not(#swipe){display:none!important}
 #call #state,#call #heard{color:#fff;text-align:center}
 #face{width:min(96vw,520px)}#face svg{width:100%;display:block;fill:none;stroke:#fff;stroke-width:34;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 9px #fff9)}
 </style>
@@ -2099,22 +2100,40 @@ const phase=t=>$('state').textContent=t;
 const EYE=x=>`<rect x="${x}" y="727" width="283" height="477" rx="141"/>`,EYES=EYE(343)+EYE(1306);
 const ARC=x=>`<path d="M${x} 1012A141 143 0 0 1 ${x+283} 1012"/>`;
 const WAVE='<path d="M792 1161Q840 1215 885 1210C915 1205 930 1185 966 1185S1017 1205 1047 1210Q1092 1215 1141 1161"/>';
-const FACES={
-  normal:EYES+WAVE,
-  o:EYES+'<ellipse cx="966" cy="1205" rx="69" ry="82"/>',
-  oh:EYES+'<path d="M869 1200C869 1140 900 1125 966 1125S1064 1140 1064 1200C1064 1270 1025 1340 966 1340S869 1270 869 1200Z"/>',
-  feliz:ARC(343)+ARC(1306)+WAVE,
-  guino:EYE(343)+ARC(1306)+WAVE,
-  pensando:'<path d="M343 981Q506 1150 670 981M1262 981Q1426 1150 1590 981M874 1204H1058"/>',
-  risa:'<path d="M385 829L664 966L385 1103M1547 829L1268 966L1547 1103M788 1138H1144C1144 1250 1065 1338 966 1338S788 1250 788 1138Z"/>',
-  pena:EYES+'<path d="M806 1215Q850 1170 890 1182T966 1211T1042 1182T1126 1215M248 1262l42-58M308 1283l42-58M1597 1262l42-58M1657 1283l42-58"/>'
+const BLUSH='<path d="M248 1262l42-58M308 1283l42-58M1597 1262l42-58M1657 1283l42-58"/>';
+const EYE2=(x,y,h)=>`<rect x="${x}" y="${y}" width="283" height="${h}" rx="141"/>`;
+const MOODS={
+  normal:{eyes:EYES,mouth:WAVE},
+  feliz:{eyes:ARC(343)+ARC(1306),mouth:WAVE},
+  carino:{eyes:ARC(343)+ARC(1306)+BLUSH,mouth:WAVE},
+  triste:{eyes:EYE2(343,790,390)+EYE2(1306,790,390)+'<path d="M350 740L610 640M1322 640L1582 740M484 1240q-55 85 0 105q55-20 0-105"/>',mouth:'<path d="M830 1270Q966 1140 1102 1270"/>'},
+  enojado:{eyes:EYE2(343,790,370)+EYE2(1306,790,370)+'<path d="M350 620L640 750M1292 750L1582 620"/>',mouth:'<path d="M830 1250Q966 1150 1102 1250"/>'},
+  sorprendido:{eyes:EYE2(343,720,500)+EYE2(1306,720,500)+'<path d="M360 660Q484 590 608 660M1324 660Q1448 590 1572 660"/>',mouth:'<ellipse cx="966" cy="1270" rx="55" ry="65"/>'},
+  pena:{eyes:EYES+BLUSH,mouth:'<path d="M806 1235Q850 1190 890 1202T966 1231T1042 1202T1126 1235"/>'},
+  pensando:{eyes:'<path d="M343 981Q506 1150 670 981M1262 981Q1426 1150 1590 981"/>',mouth:'<path d="M874 1244H1058"/>'}
 };
+// Formas de la boca según el sonido
+const MOUTHS={a:'<ellipse cx="966" cy="1255" rx="100" ry="105"/>',e:'<ellipse cx="966" cy="1245" rx="130" ry="55"/>',o:'<ellipse cx="966" cy="1250" rx="68" ry="85"/>'};
 const faceBox=document.createElement('div');faceBox.id='face';$('call').insertBefore(faceBox,$('state'));
-let faceTimer;
-function face(...names){
-  clearInterval(faceTimer);let i=0;
-  const paint=()=>faceBox.innerHTML=`<svg viewBox="200 640 1532 740" aria-hidden="true">${FACES[names[i++%names.length]]}</svg>`;
-  paint();if(names.length>1)faceTimer=setInterval(paint,240);
+let faceTimer,mood='normal',shown='';
+function face(name,mouth){
+  const m=MOODS[name]||MOODS.normal,key=name+(mouth||'');
+  if(key===shown)return;shown=key;
+  faceBox.innerHTML=`<svg viewBox="200 560 1532 840" aria-hidden="true">${m.eyes}${MOUTHS[mouth]||m.mouth}</svg>`;
+}
+const still=()=>clearInterval(faceTimer);
+// Recorre las letras al ritmo de la voz; cada palabra que avisa el teléfono vuelve a sincronizar
+function lipSync(u,text){
+  let pos=0,last=0;
+  u.onstart=()=>{
+    still();pos=0;last=performance.now();
+    faceTimer=setInterval(()=>{
+      const now=performance.now();pos+=(now-last)*.0135*u.rate;last=now;
+      const c=(text[Math.floor(pos)]||' ').toLowerCase().normalize('NFD')[0];
+      face(mood,/a/.test(c)?'a':/[ei]/.test(c)?'e':/[ou]/.test(c)?'o':/[\s.,;:!?mbp]/.test(c)?'':shown.slice(mood.length)||'e');
+    },55);
+  };
+  u.onboundary=e=>{pos=e.charIndex;last=performance.now()};
 }
 let talking='',turn=0;
 const words=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]+/g)||[];
@@ -2125,16 +2144,16 @@ function isUser(heard){
   return fresh.length>=2&&fresh.length/list.length>.5;
 }
 function deaf(){if(ear){ear.onresult=ear.onend=ear.onerror=null;ear.abort();ear=null}}
-function hush(){turn++;talking='';speechSynthesis.cancel()}
+function hush(){still();turn++;talking='';speechSynthesis.cancel()}
 function listen(id){
   if(id!==call)return;
   deaf();
   let done=false,fatal='';
-  if(!talking){phase('Te escucho…');face('normal')}
+  if(!talking){phase('Te escucho…');face(mood)}
   ear=new Recognition();ear.lang='es-MX';ear.interimResults=true;
   ear.onresult=e=>{
     const r=e.results[e.results.length-1],heard=r[0].transcript;
-    if(talking){if(!isUser(heard))return;hush();phase('Te escucho…');face('oh')}
+    if(talking){if(!isUser(heard))return;hush();phase('Te escucho…');face('sorprendido')}
     $('heard').textContent=heard;
     if(r.isFinal&&!done&&heard.trim()){done=true;deaf();answer(id,heard)}
   };
@@ -2142,17 +2161,23 @@ function listen(id){
     if(e.error==='not-allowed'||e.error==='service-not-allowed')fatal='Dale permiso de micrófono a la página.';
     else if(e.error==='network'||e.error==='audio-capture')fatal='No pude usar el reconocimiento de voz.';
   };
-  ear.onend=()=>{if(id!==call||done)return;if(fatal){phase(fatal);face('pena')}else setTimeout(()=>{if(id===call)listen(id)},250)};
+  ear.onend=()=>{if(id!==call||done)return;if(fatal){phase(fatal);face('triste')}else setTimeout(()=>{if(id===call)listen(id)},250)};
   try{ear.start()}catch(e){setTimeout(()=>listen(id),500)}
 }
 async function answer(id,q){
-  $('heard').textContent=q;phase('Pensando…');face('pensando');say(q,'u');const out=say('…');
+  $('heard').textContent=q;phase('Pensando…');still();face('pensando');say(q,'u');const out=say('…');
   const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Tu tono es cariñoso, cálido y cercano, con empatía.';
+  const feeling=' Empieza SIEMPRE con una sola etiqueta de tu estado de ánimo según lo que se está hablando: [feliz], [triste], [enojado], [sorprendido], [pena], [carino] o [normal]. Si te cuentan algo triste usa [triste]; si es una injusticia o te piden enojarte, [enojado]. La etiqueta no se lee en voz alta.';
   const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
   let text,failed=false;
-  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q},{role:'model',text});saveHistory();out.textContent=text}
-  catch(e){failed=true;text='No pude responder: '+e.message;out.textContent=text}
+  try{
+    text=await ask(system+feeling,contents,false,false,()=>{});
+    const tag=text.match(/\[\s*(feliz|triste|enojado|sorprendido|pena|cari[nñ]o|normal)\s*\]/i);
+    mood=tag?tag[1].toLowerCase().replace('ñ','n'):'normal';
+    text=text.replace(/\[\s*(feliz|triste|enojado|sorprendido|pena|cari[nñ]o|normal)\s*\]/gi,'').trim();
+    chat.push({role:'user',text:q},{role:'model',text});saveHistory();out.textContent=text}
+  catch(e){failed=true;mood='triste';text='No pude responder: '+e.message;out.textContent=text}
   if(id!==call)return;
   speak(id,text.replace(/[*#`$_]/g,''),failed);
 }
@@ -2161,17 +2186,18 @@ function speak(id,text,failed){
   const voice=voices.find(v=>/female|mujer|paulina|m[oó]nica|sabina|helena|dalia|paloma/i.test(v.name))||voices.find(v=>/es[-_](MX|US)/i.test(v.lang))||voices[0];
   const pieces=text.match(/[^.!?\n]+[.!?]*/g)||[text];
   talking=text;phase('Hablando…');
-  if(failed)face('pena');else if(/jaj|jej/i.test(text))face('risa','feliz');else face('o','normal','oh','feliz','normal','guino');
-  const finish=()=>{if(mine!==turn||id!==call)return;talking='';deaf();face('feliz');setTimeout(()=>{if(id===call&&mine===turn)listen(id)},500)};
+  face(mood);
+  const finish=()=>{if(mine!==turn||id!==call)return;talking='';still();deaf();face(mood);setTimeout(()=>{if(id===call&&mine===turn)listen(id)},500)};
   pieces.forEach((piece,i)=>{
     const u=new SpeechSynthesisUtterance(piece);u.lang='es-MX';u.pitch=1.6;u.rate=1.08;if(voice)u.voice=voice;
     if(i===pieces.length-1)u.onend=u.onerror=finish;
+    lipSync(u,piece);
     speechSynthesis.speak(u);
   });
   listen(id);
 }
 function hang(){
-  call++;deaf();hush();clearInterval(faceTimer);awake?.release();awake=null;$('call').hidden=true;
+  call++;deaf();hush();still();mood='normal';shown='';awake?.release();awake=null;$('call').hidden=true;
 }
 $('phone').onclick=async()=>{
   menu(false);
@@ -2183,6 +2209,14 @@ $('phone').onclick=async()=>{
   try{awake=await navigator.wakeLock?.request('screen')}catch(e){}
 };
 $('hang').onclick=hang;
+// Colgar deslizando hacia arriba
+const swipe=document.createElement('div');swipe.id='swipe';swipe.innerHTML='<b></b><span>Desliza hacia arriba para colgar</span>';$('call').append(swipe);
+let startY=null,moved=0;
+const release=()=>{startY=null;moved=0;$('call').style.transform='';$('call').style.opacity=''};
+$('call').onpointerdown=e=>{startY=e.clientY;$('call').setPointerCapture(e.pointerId)};
+$('call').onpointermove=e=>{if(startY===null)return;moved=Math.max(0,startY-e.clientY);$('call').style.transform=`translateY(${-moved}px)`;$('call').style.opacity=String(Math.max(.3,1-moved/500))};
+$('call').onpointerup=()=>{const far=moved>130;release();if(far)hang()};
+$('call').onpointercancel=release;
 </script>
 </body>
 </html>
