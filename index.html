@@ -2138,9 +2138,13 @@ function lipSync(u,text){
 let talking='',turn=0;
 const words=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]+/g)||[];
 // Distingue tu voz del eco de la propia BAGAC: tus palabras no están en lo que ella dice
-function isUser(heard){
-  const said=new Set(words(talking));
-  return words(heard).some(w=>w.length>1&&!said.has(w));
+// Eco: la mayoría de lo "oído" es lo que BAGAC acaba de decir (aunque llegue cortado o tarde)
+let lastSaid='',saidAt=0;
+function isEcho(heard){
+  if(!talking&&performance.now()-saidAt>6000)return false;
+  const said=words(lastSaid),list=words(heard);
+  const same=list.filter(w=>said.some(x=>x===w||(w.length>3&&x.length>3&&x.slice(0,4)===w.slice(0,4)))).length;
+  return !list.length||same/list.length>=.6;
 }
 function deaf(){if(ear){ear.onresult=ear.onend=ear.onerror=null;ear.abort();ear=null}}
 let audio,source;
@@ -2153,7 +2157,8 @@ function listen(id){
   ear=new Recognition();ear.lang='es-MX';ear.interimResults=true;
   ear.onresult=e=>{
     const r=e.results[e.results.length-1],heard=r[0].transcript;
-    if(talking){if(!isUser(heard))return;hush();phase('Te escucho…');face('sorprendido')}
+    if(isEcho(heard))return;
+    if(talking){saidAt=performance.now();hush();phase('Te escucho…');face('sorprendido')}
     $('heard').textContent=heard;
     if(r.isFinal&&!done&&heard.trim()){done=true;deaf();answer(id,heard)}
   };
@@ -2198,8 +2203,8 @@ async function speak(id,text,failed){
     const meter=audio.createAnalyser();meter.fftSize=1024;
     const wave=new Float32Array(meter.fftSize);let peak=.05;
     source=audio.createBufferSource();source.buffer=buffer;source.connect(meter);meter.connect(audio.destination);
-    talking=text;phase('Hablando…');face(mood);
-    source.onended=()=>{if(mine!==turn||id!==call)return;source=null;talking='';still();deaf();face(mood);setTimeout(()=>{if(id===call&&mine===turn)listen(id)},300)};
+    talking=lastSaid=text;phase('Hablando…');face(mood);
+    source.onended=()=>{if(mine!==turn||id!==call)return;source=null;talking='';saidAt=performance.now();still();deaf();face(mood);setTimeout(()=>{if(id===call&&mine===turn)listen(id)},300)};
     source.start();still();
     faceTimer=setInterval(()=>{
       meter.getFloatTimeDomainData(wave);
@@ -2216,9 +2221,9 @@ function speakPhone(id,text,failed){
   const mine=++turn,voices=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
   const voice=voices.find(v=>/female|mujer|paulina|m[oó]nica|sabina|helena|dalia|paloma/i.test(v.name))||voices.find(v=>/es[-_](MX|US)/i.test(v.lang))||voices[0];
   const pieces=text.match(/[^.!?\n]+[.!?]*/g)||[text];
-  talking=text;phase('Hablando…');
+  talking=lastSaid=text;phase('Hablando…');
   face(mood);
-  const finish=()=>{if(mine!==turn||id!==call)return;talking='';still();deaf();face(mood);setTimeout(()=>{if(id===call&&mine===turn)listen(id)},500)};
+  const finish=()=>{if(mine!==turn||id!==call)return;talking='';saidAt=performance.now();still();deaf();face(mood);setTimeout(()=>{if(id===call&&mine===turn)listen(id)},500)};
   pieces.forEach((piece,i)=>{
     const u=new SpeechSynthesisUtterance(piece);u.lang='es-MX';u.pitch=1.6;u.rate=1.08;if(voice)u.voice=voice;
     if(i===pieces.length-1)u.onend=u.onerror=finish;
