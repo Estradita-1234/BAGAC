@@ -86,6 +86,9 @@ body.codemode .code button{margin-right:6px}
 #drawer #themeBtn,#drawer #codeTab{display:block;width:100%;flex:none;margin:0 0 10px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--green) 12%,var(--card));color:var(--ink);font-weight:700;text-align:left}
 #themeBox{flex:none;max-height:42vh;overflow-y:auto;margin:0 0 10px}#themeBox:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px}#themeBox button{margin:0;padding:8px;font-size:14px}#themeBox label,#themeBox button:last-child{grid-column:1/-1;margin:0}
 #historyList::before{content:'Conversaciones';display:block;margin:6px 4px 8px;font-size:13px;color:var(--mut)}
+#call{background:#000!important;color:#fff}#call>:not(#face):not(#state):not(#heard):not(#hang){display:none!important}
+#call #state,#call #heard{color:#fff;text-align:center}
+#face{width:min(96vw,520px)}#face svg{width:100%;display:block;fill:none;stroke:#fff;stroke-width:34;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 9px #fff9)}
 </style>
 </head>
 <body>
@@ -2092,41 +2095,83 @@ $('send').onclick=send;
 let call=0,ear,awake;
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 const phase=t=>$('state').textContent=t;
+// Caritas de la llamada
+const EYE=x=>`<rect x="${x}" y="727" width="283" height="477" rx="141"/>`,EYES=EYE(343)+EYE(1306);
+const ARC=x=>`<path d="M${x} 1012A141 143 0 0 1 ${x+283} 1012"/>`;
+const WAVE='<path d="M792 1161Q840 1215 885 1210C915 1205 930 1185 966 1185S1017 1205 1047 1210Q1092 1215 1141 1161"/>';
+const FACES={
+  normal:EYES+WAVE,
+  o:EYES+'<ellipse cx="966" cy="1205" rx="69" ry="82"/>',
+  oh:EYES+'<path d="M869 1200C869 1140 900 1125 966 1125S1064 1140 1064 1200C1064 1270 1025 1340 966 1340S869 1270 869 1200Z"/>',
+  feliz:ARC(343)+ARC(1306)+WAVE,
+  guino:EYE(343)+ARC(1306)+WAVE,
+  pensando:'<path d="M343 981Q506 1150 670 981M1262 981Q1426 1150 1590 981M874 1204H1058"/>',
+  risa:'<path d="M385 829L664 966L385 1103M1547 829L1268 966L1547 1103M788 1138H1144C1144 1250 1065 1338 966 1338S788 1250 788 1138Z"/>',
+  pena:EYES+'<path d="M806 1215Q850 1170 890 1182T966 1211T1042 1182T1126 1215M248 1262l42-58M308 1283l42-58M1597 1262l42-58M1657 1283l42-58"/>'
+};
+const faceBox=document.createElement('div');faceBox.id='face';$('call').insertBefore(faceBox,$('state'));
+let faceTimer;
+function face(...names){
+  clearInterval(faceTimer);let i=0;
+  const paint=()=>faceBox.innerHTML=`<svg viewBox="200 640 1532 740" aria-hidden="true">${FACES[names[i++%names.length]]}</svg>`;
+  paint();if(names.length>1)faceTimer=setInterval(paint,240);
+}
+let talking='',turn=0;
+const words=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]+/g)||[];
+// Distingue tu voz del eco de la propia BAGAC: tus palabras no están en lo que ella dice
+function isUser(heard){
+  const said=new Set(words(talking)),list=words(heard),fresh=list.filter(w=>!said.has(w));
+  if(fresh.some(w=>['oye','espera','para','alto','bagac','callate'].includes(w)))return true;
+  return fresh.length>=2&&fresh.length/list.length>.5;
+}
+function deaf(){if(ear){ear.onresult=ear.onend=ear.onerror=null;ear.abort();ear=null}}
+function hush(){turn++;talking='';speechSynthesis.cancel()}
 function listen(id){
   if(id!==call)return;
-  let got=false,fatal='';
-  phase('Te escucho…');$('skip').hidden=true;
-  ear=new Recognition();ear.lang='es-MX';
-  ear.onresult=e=>{got=true;answer(id,e.results[0][0].transcript)};
+  deaf();
+  let done=false,fatal='';
+  if(!talking){phase('Te escucho…');face('normal')}
+  ear=new Recognition();ear.lang='es-MX';ear.interimResults=true;
+  ear.onresult=e=>{
+    const r=e.results[e.results.length-1],heard=r[0].transcript;
+    if(talking){if(!isUser(heard))return;hush();phase('Te escucho…');face('oh')}
+    $('heard').textContent=heard;
+    if(r.isFinal&&!done&&heard.trim()){done=true;deaf();answer(id,heard)}
+  };
   ear.onerror=e=>{
     if(e.error==='not-allowed'||e.error==='service-not-allowed')fatal='Dale permiso de micrófono a la página.';
     else if(e.error==='network'||e.error==='audio-capture')fatal='No pude usar el reconocimiento de voz.';
   };
-  ear.onend=()=>{if(id!==call||got)return;if(fatal)phase(fatal);else setTimeout(()=>listen(id),300)};
-  ear.start();
+  ear.onend=()=>{if(id!==call||done)return;if(fatal){phase(fatal);face('pena')}else setTimeout(()=>{if(id===call)listen(id)},250)};
+  try{ear.start()}catch(e){setTimeout(()=>listen(id),500)}
 }
 async function answer(id,q){
-  $('heard').textContent=q;phase('Pensando…');say(q,'u');const out=say('…');
+  $('heard').textContent=q;phase('Pensando…');face('pensando');say(q,'u');const out=say('…');
   const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Tu tono es cariñoso, cálido y cercano, con empatía.';
   const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
-  let text;
+  let text,failed=false;
   try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q},{role:'model',text});saveHistory();out.textContent=text}
-  catch(e){text='No pude responder: '+e.message;out.textContent=text}
+  catch(e){failed=true;text='No pude responder: '+e.message;out.textContent=text}
   if(id!==call)return;
-  phase('Hablando…');$('skip').hidden=false;
-  const pieces=text.replace(/[*#`$_]/g,'').match(/[^.!?\n]+[.!?]*/g)||[text];
-  let turn=true;
-  const next=()=>{if(turn&&id===call){turn=false;listen(id)}};
-  $('skip').onclick=()=>{speechSynthesis.cancel();next()};
+  speak(id,text.replace(/[*#`$_]/g,''),failed);
+}
+function speak(id,text,failed){
+  const mine=++turn,voices=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
+  const voice=voices.find(v=>/female|mujer|paulina|m[oó]nica|sabina|helena|dalia|paloma/i.test(v.name))||voices.find(v=>/es[-_](MX|US)/i.test(v.lang))||voices[0];
+  const pieces=text.match(/[^.!?\n]+[.!?]*/g)||[text];
+  talking=text;phase('Hablando…');
+  if(failed)face('pena');else if(/jaj|jej/i.test(text))face('risa','feliz');else face('o','normal','oh','feliz','normal','guino');
+  const finish=()=>{if(mine!==turn||id!==call)return;talking='';deaf();face('feliz');setTimeout(()=>{if(id===call&&mine===turn)listen(id)},500)};
   pieces.forEach((piece,i)=>{
-    const u=new SpeechSynthesisUtterance(piece);u.lang='es-MX';
-    if(i===pieces.length-1)u.onend=u.onerror=()=>setTimeout(next,300);
+    const u=new SpeechSynthesisUtterance(piece);u.lang='es-MX';u.pitch=1.6;u.rate=1.08;if(voice)u.voice=voice;
+    if(i===pieces.length-1)u.onend=u.onerror=finish;
     speechSynthesis.speak(u);
   });
+  listen(id);
 }
 function hang(){
-  call++;ear?.abort();speechSynthesis?.cancel();awake?.release();awake=null;$('call').hidden=true;
+  call++;deaf();hush();clearInterval(faceTimer);awake?.release();awake=null;$('call').hidden=true;
 }
 $('phone').onclick=async()=>{
   menu(false);
