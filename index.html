@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>BAGAC</title>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
@@ -41,7 +41,7 @@ button.go{background:var(--green);color:var(--on,#04210f)}
 #key{-webkit-text-security:disc}
 #q{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:12px;max-height:120px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere}
 #q:empty::before{content:attr(data-hint);color:var(--mut);pointer-events:none}
-html,body{overflow-x:hidden}
+html,body{overflow-x:clip}
 #menu{flex-wrap:wrap}#menu button{flex:1 1 28%;min-width:0;padding:10px 4px}
 .thumb{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-top:6px;cursor:zoom-in}
 .m audio{display:block;width:100%;margin-top:6px}
@@ -2505,6 +2505,12 @@ async function send(){
 }
 initHistory();
 Object.defineProperty($('q'),'value',{get(){return this.innerText.replace(/\u00a0/g,' ')},set(v){this.textContent=v}});
+// Si el chat estaba al final, sigue al final al abrir el teclado o el menú de +
+let stuck=true;
+const toEnd=()=>{if(stuck)scrollTo(0,document.documentElement.scrollHeight)};
+addEventListener('scroll',()=>{stuck=innerHeight+scrollY>=document.documentElement.scrollHeight-80},{passive:true});
+addEventListener('resize',toEnd);
+new ResizeObserver(toEnd).observe($('bar'));
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
 $('send').onclick=send;
 
