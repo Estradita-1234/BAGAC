@@ -83,6 +83,9 @@ body.codemode .code button{margin-right:6px}
 .codeword{display:block;font:700 .24em/1.3 ui-monospace,monospace;letter-spacing:0;text-indent:0;color:var(--green)}
 #codeTab{display:block;width:100%;flex:none;margin:0 0 12px;border-radius:14px;border-color:var(--green);color:var(--green);text-align:left}
 #themeBox{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:12px}#themeBox label{display:flex;justify-content:space-between;align-items:center;margin:6px 0}#themeBox button{margin:3px}#themeBox input{width:56px;height:32px;padding:0;border:0;background:none}
+#drawer #themeBtn,#drawer #codeTab{display:block;width:100%;flex:none;margin:0 0 10px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--green) 12%,var(--card));color:var(--ink);font-weight:700;text-align:left}
+#themeBox{flex:none;max-height:42vh;overflow-y:auto;margin:0 0 10px}#themeBox:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px}#themeBox button{margin:0;padding:8px;font-size:14px}#themeBox label,#themeBox button:last-child{grid-column:1/-1;margin:0}
+#historyList::before{content:'Conversaciones';display:block;margin:6px 4px 8px;font-size:13px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -2108,7 +2111,7 @@ async function answer(id,q){
   const contents=chat.slice(-12).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
   let text;
-  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q,shown:typed,imgs},{role:'model',text});saveHistory();out.textContent=text}
+  try{text=await ask(system,contents,false,false,()=>{});chat.push({role:'user',text:q},{role:'model',text});saveHistory();out.textContent=text}
   catch(e){text='No pude responder: '+e.message;out.textContent=text}
   if(id!==call)return;
   phase('Hablando…');$('skip').hidden=false;
