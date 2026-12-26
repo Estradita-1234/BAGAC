@@ -2139,12 +2139,12 @@ let talking='',turn=0;
 const words=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').match(/[a-z0-9]+/g)||[];
 // Distingue tu voz del eco de la propia BAGAC: tus palabras no están en lo que ella dice
 function isUser(heard){
-  const said=new Set(words(talking)),list=words(heard),fresh=list.filter(w=>!said.has(w));
-  if(fresh.some(w=>['oye','espera','para','alto','bagac','callate'].includes(w)))return true;
-  return fresh.length>=2&&fresh.length/list.length>.5;
+  const said=new Set(words(talking));
+  return words(heard).some(w=>w.length>1&&!said.has(w));
 }
 function deaf(){if(ear){ear.onresult=ear.onend=ear.onerror=null;ear.abort();ear=null}}
-function hush(){still();turn++;talking='';speechSynthesis.cancel()}
+let audio,source;
+function hush(){still();turn++;if(source){source.onended=null;source.stop();source=null}talking='';speechSynthesis.cancel()}
 function listen(id){
   if(id!==call)return;
   deaf();
@@ -2181,7 +2181,38 @@ async function answer(id,q){
   if(id!==call)return;
   speak(id,text.replace(/[*#`$_]/g,''),failed);
 }
-function speak(id,text,failed){
+// Voz generada como audio: la boca sigue el volumen real de lo que suena
+const STYLES={feliz:'happy and bubbly',triste:'sad and soft',enojado:'angry but still cute',sorprendido:'surprised and excited',pena:'shy and embarrassed',carino:'loving and tender',normal:'cheerful'};
+async function speak(id,text,failed){
+  const mine=++turn;
+  try{
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent',{method:'POST',
+      headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(20000),
+      body:JSON.stringify({contents:[{role:'user',parts:[{text,speech_metadata:{style:'very cute, sweet, high pitch, '+(STYLES[mood]||STYLES.normal)}}]}],
+        generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:'Leda'}}}})});
+    if(!res.ok)throw Error(res.status);
+    const data=(await res.json()).candidates[0].content.parts[0].inlineData.data;
+    const buffer=await audio.decodeAudioData(unb64(data).buffer);
+    if(mine!==turn||id!==call)return;
+    await audio.resume();
+    const meter=audio.createAnalyser();meter.fftSize=1024;
+    const wave=new Float32Array(meter.fftSize);let peak=.05;
+    source=audio.createBufferSource();source.buffer=buffer;source.connect(meter);meter.connect(audio.destination);
+    talking=text;phase('Hablando…');face(mood);
+    source.onended=()=>{if(mine!==turn||id!==call)return;source=null;talking='';still();deaf();face(mood);setTimeout(()=>{if(id===call&&mine===turn)listen(id)},300)};
+    source.start();still();
+    faceTimer=setInterval(()=>{
+      meter.getFloatTimeDomainData(wave);
+      const loud=Math.sqrt(wave.reduce((a,v)=>a+v*v,0)/wave.length);
+      peak=Math.max(loud,peak*.995);
+      const x=loud/peak;
+      face(mood,x<.12?'':x<.35?'o':x<.65?'e':'a');
+    },45);
+    listen(id);
+  }catch(e){if(mine===turn&&id===call)speakPhone(id,text,failed)}
+}
+// Respaldo con la voz del teléfono si no se pudo generar el audio
+function speakPhone(id,text,failed){
   const mine=++turn,voices=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
   const voice=voices.find(v=>/female|mujer|paulina|m[oó]nica|sabina|helena|dalia|paloma/i.test(v.name))||voices.find(v=>/es[-_](MX|US)/i.test(v.lang))||voices[0];
   const pieces=text.match(/[^.!?\n]+[.!?]*/g)||[text];
@@ -2205,6 +2236,7 @@ $('phone').onclick=async()=>{
   if(!Recognition||!window.speechSynthesis){$('status').textContent='Este navegador no permite llamadas. Prueba en Chrome.';return}
   if(busy||recorder)return;
   speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(' '));
+  audio||=new AudioContext();audio.resume();
   $('call').hidden=false;$('heard').textContent='';listen(++call);
   try{awake=await navigator.wakeLock?.request('screen')}catch(e){}
 };
