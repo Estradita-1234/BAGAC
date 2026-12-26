@@ -396,6 +396,27 @@ body.codemode .code button{margin-right:6px}
       #bagacIntro .char,#bagacIntro .intro-subtitle{opacity:1;filter:none;transform:none}
       #bagacIntro .intro-line{width:100%;opacity:1}
     }
+
+    #more{position:fixed;inset:0;z-index:50}
+    #more>div{transform-origin:calc(100% - 20px) top;animation:more-in .2s cubic-bezier(.16,1,.3,1) backwards}
+    #more.out{pointer-events:none}
+    #more.out>div{animation:more-out .14s cubic-bezier(.4,0,1,1) forwards}
+    @keyframes more-in{from{opacity:0;transform:translateY(-8px) scale(.86);filter:blur(6px)}}
+    @keyframes more-out{to{opacity:0;transform:translateY(-6px) scale(.92);filter:blur(4px)}}
+    @media (prefers-reduced-motion:reduce){#more>div{animation-duration:.01s!important}}
+    #more>div{position:absolute;top:62px;right:max(12px,calc((100% - 608px)/2));width:250px;max-height:calc(100% - 80px);overflow:auto;background:#2a2a2a;border:1px solid #3d3d3d;border-radius:16px;padding:6px;box-shadow:0 8px 30px #000a;box-sizing:border-box}
+    #more button,#panel button{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:10px 12px;background:none;border:0;border-radius:10px;color:#fff;font:inherit;font-size:14px;text-align:left}
+    #more button:active,#panel button:active{background:#ffffff18}
+    #more svg{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    #more button.del{color:#ff6b6b}
+    #panel{position:fixed;left:12px;right:12px;top:62px;z-index:40;max-width:560px;max-height:55%;overflow:auto;margin:auto;background:#2a2a2a;border:1px solid #3d3d3d;border-radius:16px;padding:8px;color:#fff;font-size:14px}
+    #panel input{width:100%;box-sizing:border-box;margin:0 0 4px}
+    .found{outline:2px solid #ffd54a;outline-offset:4px;border-radius:8px}
+    @media print{
+      html,body,body>main,#log{position:static!important;height:auto!important;max-height:none!important;overflow:visible!important;background:#fff!important;color:#000!important;animation:none!important}
+      body>*:not(main),body>main>*:not(#log),#log button{display:none!important}
+      #log *{color:#000!important;background:transparent!important}
+    }
 </style>
 </head>
 <body>
@@ -408,7 +429,7 @@ body.codemode .code button{margin-right:6px}
 </div>
 <script>setTimeout(()=>document.getElementById('bagacIntro').remove(),3000)</script>
 <main>
-<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h19M3 16h16.5"/></svg></button><strong id="toptitle"></strong><button type="button" class="newchat" id="newChat">+ Nuevo chat</button></div>
+<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h19M3 16h16.5"/></svg></button><strong id="toptitle"></strong><button type="button" class="newchat" id="moreBtn" aria-label="Más opciones"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
@@ -488,7 +509,7 @@ function saveHistory(){
   if(first&&(!item.title||item.title==='Nueva conversación'))item.title=first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación';
   item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||''),shown:x.shown,imgs:x.imgs}));
   autoTitle(item);
-  conversations.sort((a,b)=>b.updated-a.updated);
+  conversations.sort((a,b)=>!!b.pinned-!!a.pinned||b.updated-a.updated);
   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){$('status').textContent='No se pudo guardar el historial; quizá el almacenamiento está lleno.'}
   drawHistory();
 }
@@ -537,7 +558,11 @@ function drawHistory(){
   drawTitle();
   const list=$('historyList');if(!list)return;list.textContent='';
   if(!conversations.length){const empty=document.createElement('small');empty.textContent='Tus conversaciones aparecerán aquí.';list.append(empty);return}
-  for(const c of conversations.filter(x=>!!x.code===codeMode)){
+  let group='';
+  const mine=conversations.filter(x=>!!x.code===codeMode),rank=c=>c.pinned?'':c.project?'1'+c.project:'2';
+  for(const c of mine.sort((a,b)=>rank(a).localeCompare(rank(b))||b.updated-a.updated)){
+    const label=c.pinned?'Fijados':c.project?'📁 '+c.project:'';
+    if(label!==group){group=label;const s=document.createElement('small');s.textContent=label||'Otros chats';list.append(s)}
     const b=document.createElement('button');b.type='button';b.textContent=c.title||'Nueva conversación';b.className=c.id===currentConversationId?'active':'';b.title=c.title||'';
     b.onclick=()=>openConversation(c.id);
     b.oncontextmenu=e=>{e.preventDefault();chatMenu(c.id)};list.append(b);
@@ -545,13 +570,13 @@ function drawHistory(){
 }
 function showHistory(open){$('drawer').classList.toggle('open',open);$('drawer').setAttribute('aria-hidden',String(!open));$('drawerShade').hidden=!open;if(open)drawHistory()}
 function openConversation(id){
-  const item=conversations.find(x=>x.id===id);if(!item)return;
+  const item=conversations.find(x=>x.id===id);if(!item)return;closePanel();
   currentConversationId=id;chat=(item.messages||[]).map(x=>({role:x.role,text:x.text,shown:x.shown,imgs:x.imgs}));$('log').textContent='';
   for(const m of chat){const el=say(m.shown??m.text,m.role==='user'?'u':'');if(m.role!=='user')render(el,m.text);restoreImages(el,m)}
   $('status').textContent='';showHistory(false);drawHistory();
 }
 function newConversation(){
-  if(busy)return;currentConversationId=makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';showHistory(false);saveHistory();$('q').focus();
+  if(busy)return;closePanel();currentConversationId=makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';showHistory(false);saveHistory();$('q').focus();
 }
 function storeHistory(){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){}}
 function chatMenu(id){
@@ -566,6 +591,54 @@ function renameConversation(id){
   const name=(prompt('Nombre del chat:',item.title)||'').trim().slice(0,60);if(!name)return;
   item.title=name;item.renamed=true;storeHistory();drawHistory();
 }
+function curChat(){return conversations.find(x=>x.id===currentConversationId)}
+function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(tag==='button')n.type='button';return n}
+function closePanel(){document.getElementById('panel')?.remove();document.querySelectorAll('.found').forEach(n=>n.classList.remove('found'))}
+function openPanel(){closePanel();const p=el('div');p.id='panel';const x=el('button','✕ Cerrar');x.onclick=closePanel;p.append(x);document.body.append(p);return p}
+function goTo(node){document.querySelectorAll('.found').forEach(n=>n.classList.remove('found'));node.classList.add('found');node.scrollIntoView({block:'center',behavior:'smooth'})}
+function searchChat(){
+  const p=openPanel(),input=el('input'),count=el('small'),next=el('button','Siguiente ↓');let hits=[],i=0;
+  input.type='search';input.placeholder='Buscar en el chat';
+  const show=()=>{if(!hits.length)return;goTo(hits[i]);count.textContent=(i+1)+' de '+hits.length};
+  input.oninput=()=>{const q=input.value.trim().toLowerCase();hits=q?[...$('log').children].filter(n=>n.textContent.toLowerCase().includes(q)):[];i=0;count.textContent=q&&!hits.length?'Sin resultados':'';document.querySelectorAll('.found').forEach(n=>n.classList.remove('found'));show()};
+  next.onclick=()=>{if(hits.length){i=(i+1)%hits.length;show()}};
+  p.append(input,count,next);input.focus();
+}
+function outlineChat(){
+  const p=openPanel(),items=[...$('log').children].filter(n=>n.classList.contains('u'));
+  if(!items.length)p.append(el('small','Este chat todavía no tiene mensajes.'));
+  items.forEach((n,i)=>{const b=el('button',(i+1)+'. '+n.textContent.trim().slice(0,60));b.onclick=()=>{closePanel();goTo(n);setTimeout(()=>n.classList.remove('found'),2000)};p.append(b)});
+}
+function togglePin(){const c=curChat();if(!c)return;c.pinned=!c.pinned;storeHistory();drawHistory();$('status').textContent=c.pinned?'Chat fijado':'Chat desfijado'}
+function addProject(){
+  const c=curChat();if(!c)return;
+  const all=[...new Set(conversations.map(x=>x.project).filter(Boolean))];
+  const name=prompt('Nombre del proyecto (vacío para quitarlo):'+(all.length?'\nYa tienes: '+all.join(', '):''),c.project||'');
+  if(name===null)return;c.project=name.trim().slice(0,40);storeHistory();drawHistory();$('status').textContent=c.project?'Agregado a '+c.project:'Quitado del proyecto';
+}
+function addHome(){alert('En Chrome toca el menú ⋮ (arriba a la derecha) y elige «Agregar a la pantalla principal».')}
+async function shareChat(){
+  const text=chat.map(m=>(m.role==='user'?'Yo: ':'BAGAC: ')+(m.text||'')).join('\n\n');
+  if(!text){$('status').textContent='Este chat está vacío.';return}
+  try{if(navigator.share)await navigator.share({title:curChat()?.title||'BAGAC',text});else{await navigator.clipboard.writeText(text);$('status').textContent='Chat copiado'}}
+  catch(e){if(e.name!=='AbortError')$('status').textContent='No se pudo compartir.'}
+}
+$('moreBtn').onclick=()=>{
+  closePanel();
+  const back=el('div'),box=el('div');back.id='more';back.append(box);const close=then=>{back.classList.add('out');setTimeout(()=>{back.remove();then&&then()},140)};
+  back.onclick=e=>{if(e.target===back)close()};
+  const add=(label,icon,fn,cls)=>{const b=el('button');b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg>';b.append(el('span',label));b.className=cls||'';b.onclick=()=>close(fn);box.append(b)};
+  add('Buscar en el chat','M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.5 15.5 21 21',searchChat);
+  add('Cambiar nombre','M11 4H5v15h15v-6M10 14l1-4 8-7 2 2-8 8z',()=>renameConversation(currentConversationId));
+  add(curChat()?.pinned?'Desfijar':'Fijar','M8 3h8M9 3v7l-3 4h12l-3-4V3M12 14v7',togglePin);
+  add('Agregar a un proyecto','M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5h5',addProject);
+  add('Esquema de la conversación','M3 4h5v4H3zM15 10h6v4h-6zM15 17h6v4h-6zM6 8v11h9M6 12h9',outlineChat);
+  add('Agregar a la pantalla de inicio','M7 3h10v18H7zM12 9v6M9 12h6',addHome);
+  add('Compartir','M14 5l7 6-7 6v-4c-6 0-9 2-11 6 0-7 4-10 11-10z',shareChat);
+  add('Imprimir','M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7z',()=>window.print());
+  add('Eliminar','M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 11l4 5M14 11l-4 5',()=>{deleteConversation(currentConversationId);showHistory(false)},'del');
+  document.body.append(back);
+};
 async function autoTitle(item){
   const user=item.messages.find(x=>x.role==='user'),reply=item.messages.find(x=>x.role==='model');
   if(item.renamed||item.auto||!user||!reply||!key)return;
@@ -593,7 +666,7 @@ function deleteConversation(id){
 function initHistory(){
   try{const raw=localStorage.getItem(HISTORY_KEY);conversations=raw?JSON.parse(raw):[];if(!Array.isArray(conversations))conversations=[]}catch(e){conversations=[]}
   conversations=conversations.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages));
-  conversations.sort((a,b)=>b.updated-a.updated);
+  conversations.sort((a,b)=>!!b.pinned-!!a.pinned||b.updated-a.updated);
   // Al abrir la página siempre empieza un chat nuevo (reutiliza uno vacío si ya existe)
   const empty=conversations.find(x=>!x.messages.length&&!x.code);
   currentConversationId=empty?empty.id:makeId();chat=[];saveHistory();
@@ -608,7 +681,7 @@ function setSection(code){
 }
 $('codeTab').onclick=()=>{if(busy)return;setSection(!codeMode);showHistory(false)};
 $('settingsBtn').onclick=()=>{const box=$('settingsBox');box.hidden=!box.hidden;$('settingsBtn').setAttribute('aria-expanded',String(!box.hidden))};
-$('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChat').onclick=newConversation;$('newChatSide').onclick=newConversation;
+$('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChatSide').onclick=newConversation;
 
 const NEON=['#ff3fd0','#36b6ff','#ffffff','#ffe34d','#ff7a3d'];
 function animalParts(f){
