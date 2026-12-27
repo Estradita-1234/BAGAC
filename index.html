@@ -441,6 +441,11 @@ body.codemode .code button{margin-right:6px}
     #persona div{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
     #persona button{margin:0;padding:10px 16px;border:0;border-radius:12px;background:#2a2a2c;color:#fff;font:inherit}
     #persona button:last-child{background:#0000ff}
+    #log>.acts{display:flex;align-self:flex-start;gap:4px;margin:-6px 0 8px}
+    .acts button{width:40px;height:36px;margin:0;padding:0;background:none;border:0;border-radius:10px;color:var(--ink);display:flex;align-items:center;justify-content:center}
+    .acts button.on{background:#8884}
+    .acts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+    #log>.m:not(.u):empty+.acts{display:none}
 </style>
 </head>
 <body>
@@ -453,7 +458,7 @@ body.codemode .code button{margin-right:6px}
 </div>
 <script>setTimeout(()=>document.getElementById('bagacIntro').remove(),3000)</script>
 <main>
-<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h19M3 16h16.5"/></svg></button><strong id="toptitle"></strong><button type="button" class="newchat" id="moreBtn" aria-label="Más opciones"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
+<div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h19M3 16h16.5"/></svg></button><strong id="toptitle"></strong><button type="button" class="newchat" id="moreBtn" aria-label="Más opciones"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
 <small id="status"></small>
@@ -634,6 +639,36 @@ $('personaBtn').onclick=()=>{
   save.onclick=()=>{try{localStorage.setItem('bagac_persona',t.value.trim());$('status').textContent=t.value.trim()?'Personalidad guardada':'Personalidad original'}catch(e){$('status').textContent='No se pudo guardar.'}d.close();showHistory(false)};
   d.showModal();
 };
+// Botones de copiar y escuchar debajo de cada respuesta
+function plainText(m){
+  const hidden=[...m.querySelectorAll('details,button')];hidden.forEach(n=>n.style.display='none');
+  const text=m.innerText.trim();hidden.forEach(n=>n.style.display='');return text;
+}
+let reading=null;
+function listen_(m,btn){
+  const was=reading;reading=null;speechSynthesis.cancel();was?.classList.remove('on');
+  if(was===btn)return;
+  const parts=plainText(m).replace(/\p{Extended_Pictographic}/gu,'').match(/[\s\S]{1,180}(?=\s|$)|[\s\S]{1,180}/g);
+  if(!parts)return;
+  reading=btn;btn.classList.add('on');
+  const voice=speechSynthesis.getVoices().find(v=>/es[-_](MX|US)/i.test(v.lang));
+  parts.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);u.lang='es-MX';if(voice)u.voice=voice;
+    if(i===parts.length-1)u.onend=()=>{if(reading===btn){reading=null;btn.classList.remove('on')}};
+    speechSynthesis.speak(u)});
+}
+function addActions(){
+  const log=$('log');
+  log.querySelectorAll(':scope>.acts').forEach(a=>{if(a.previousElementSibling!==a.owner)a.remove()});
+  log.querySelectorAll(':scope>.m:not(.u)').forEach(m=>{
+    if(m.nextElementSibling?.owner===m)return;
+    const bar=document.createElement('div');bar.className='acts';bar.owner=m;
+    const make=(label,svg,fn)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+svg+'</svg>';b.onclick=()=>fn(b);bar.append(b)};
+    make('Copiar','<rect x="3" y="8" width="13" height="13" rx="3"/><path d="M8 8V6a3 3 0 013-3h7a3 3 0 013 3v7a3 3 0 01-3 3h-2"/>',async b=>{
+      try{await navigator.clipboard.writeText(plainText(m));b.classList.add('on');setTimeout(()=>b.classList.remove('on'),900);$('status').textContent='Copiado'}catch(e){$('status').textContent='No se pudo copiar.'}});
+    make('Escuchar','<path d="M4 9h3l6-5v16l-6-5H4zM16.5 9.5a4 4 0 010 5M19 7a7.5 7.5 0 010 10"/>',b=>listen_(m,b));
+    m.after(bar);
+  });
+}
 function curChat(){return conversations.find(x=>x.id===currentConversationId)}
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(tag==='button')n.type='button';return n}
 function closePanel(){document.getElementById('panel')?.remove();document.querySelectorAll('.found').forEach(n=>n.classList.remove('found'))}
@@ -2572,6 +2607,8 @@ $('waveBtn').onclick=()=>$('phone').click();
 // Si se cierra el teclado con «atrás», vuelven los dos botones
 let lastH=innerHeight;
 addEventListener('resize',()=>{if(innerHeight-lastH>150&&document.activeElement===$('q'))$('q').blur();lastH=innerHeight});
+new MutationObserver(addActions).observe($('log'),{childList:true});
+addActions();
 $('q').oninput=()=>{if(!$('q').textContent.trim())$('q').textContent=''};
 $('send').onclick=send;
 
