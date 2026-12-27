@@ -3085,11 +3085,18 @@ const MOODS={
 // Formas de la boca según el sonido
 const MOUTHS={a:'<ellipse cx="966" cy="1255" rx="100" ry="105"/>',e:'<ellipse cx="966" cy="1245" rx="130" ry="55"/>',o:'<ellipse cx="966" cy="1250" rx="68" ry="85"/>'};
 const faceBox=document.createElement('div');faceBox.id='face';$('call').insertBefore(faceBox,$('state'));
+faceBox.innerHTML='<div class="head"><i></i><span></span></div>';
+const headBox=faceBox.firstChild,drawBox=headBox.lastChild;
+// Postura de la cabeza: se mueve al hablar y se acerca al escuchar
+let beat=0,thinking=false,lastOut=null;
+function pose(rx=0,ry=0,tx=0,ty=0,z=0){for(const[k,v]of Object.entries({rx:rx+'deg',ry:ry+'deg',tx:tx+'px',ty:ty+'px',z:z+'px'}))headBox.style.setProperty('--'+k,v)}
+const lean=()=>pose(-4,0,0,6,150);
 let faceTimer,mood='normal',shown='';
 function face(name,mouth){
   const m=MOODS[name]||MOODS.normal,key=name+(mouth||'')+(talking?'1':'');
   if(key===shown)return;shown=key;
-  faceBox.innerHTML=`<svg viewBox="200 560 1532 840" aria-hidden="true">${m.eyes}${MOUTHS[mouth]||(talking?'<ellipse cx="966" cy="1250" rx="62" ry="24"/>':m.mouth)}</svg>`;
+  if(talking&&mouth){const side=Math.floor(++beat/4)%2?1:-1,nod=mouth==='a'?1:mouth==='o'?-1:0;pose(nod*13,side*(mouth==='e'?24:15),side*16,nod*14,20)}
+  drawBox.innerHTML=`<svg viewBox="200 560 1532 840" aria-hidden="true">${m.eyes}${MOUTHS[mouth]||(talking?'<ellipse cx="966" cy="1250" rx="62" ry="24"/>':m.mouth)}</svg>`;
 }
 const still=()=>clearInterval(faceTimer);
 let talking='',turn=0;
@@ -3109,12 +3116,13 @@ function listen(id){
   if(id!==call)return;
   deaf();
   let done=false,fatal='';
-  if(!talking){phase('Te escucho…');face(mood)}
+  if(!talking&&!thinking){phase('');face(mood);lean()}
   ear=new Recognition();ear.lang='es-MX';ear.interimResults=true;
   ear.onresult=e=>{
     const r=e.results[e.results.length-1],heard=r[0].transcript;
     if(isEcho(heard))return;
-    if(talking){saidAt=performance.now();hush();phase('Te escucho…');face('sorprendido')}
+    if(talking){saidAt=performance.now();hush();phase('');face('sorprendido')}
+    lean();
     $('heard').textContent=heard;
     if(r.isFinal&&!done&&heard.trim()){done=true;deaf();answer(id,heard)}
   };
@@ -3126,8 +3134,10 @@ function listen(id){
   try{ear.start()}catch(e){setTimeout(()=>listen(id),500)}
 }
 async function answer(id,q){
+  if(thinking&&lastOut&&lastOut.textContent==='…')lastOut.remove();
   const mine=++turn,alive=()=>id===call&&mine===turn;
   $('heard').textContent=q;phase('Pensando…');still();face('pensando');say(q,'u');const out=say('…');
+  thinking=true;lastOut=out;pose(8,-18,0,-8,0);setTimeout(()=>{if(alive()&&thinking)listen(id)},250);
   const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Tu trato es normal y natural, como el de cualquier persona: cordial y claro. No uses apodos ni frases de cariño (como mi amor, mi cielo o mi vida), aunque mensajes anteriores de esta conversación los tengan.';
   const feeling=' Empieza SIEMPRE con una sola etiqueta de tu estado de ánimo según lo que se está hablando: [feliz], [triste], [enojado], [sorprendido], [pena], [carino] o [normal]. Si te cuentan algo triste usa [triste]; si es una injusticia o te piden enojarte, [enojado]. La etiqueta no se lee en voz alta.';
   const contents=chat.slice(-8).map(x=>({role:x.role,parts:[{text:x.text}]}));
@@ -3141,7 +3151,7 @@ async function answer(id,q){
     pending++;talking=lastSaid=(talking+' '+piece).trim();
     const u=utterance(piece);u.addEventListener('end',()=>{pending--;finish()});u.addEventListener('error',()=>{pending--;finish()});
     speechSynthesis.speak(u);
-    if(!started){started=true;phase('Hablando…');listen(id)}
+    if(!started){started=true;thinking=false;pose(0,0,0,0,20);phase('Hablando…');listen(id)}
   };
   // Habla cada frase en cuanto llega, sin esperar la respuesta completa
   const feed=(full,end)=>{
@@ -3165,6 +3175,7 @@ async function answer(id,q){
     if(!alive())return;
     mood='triste';out.textContent='No pude responder: '+e.message;say1(out.textContent);
   }
+  if(alive())thinking=false;
   complete=true;finish();
 }
 // Voz del teléfono (no gasta API) con la boca marcada sílaba por sílaba
@@ -3205,7 +3216,7 @@ function utterance(text){
   return u;
 }
 function hang(){
-  call++;deaf();hush();still();mood='normal';shown='';awake?.release();awake=null;$('call').hidden=true;
+  thinking=false;pose();call++;deaf();hush();still();mood='normal';shown='';awake?.release();awake=null;$('call').hidden=true;
 }
 $('phone').onclick=async()=>{
   menu(false);
@@ -3414,5 +3425,13 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
 })();
 </script>
 <style>.graph .hear{display:block;width:100%;margin:8px 0 0;padding:12px;border:1px solid #ffffff1a;border-radius:16px;background:#10131a;color:#cfe1ff;font:600 15px system-ui}</style>
+<style>body:has(#call:not([hidden])) #toBottom{display:none!important}</style>
+<style>#face{width:min(70vw,330px)!important;aspect-ratio:1;perspective:750px;flex:none;animation:flota 4s ease-in-out infinite}
+#face .head{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .28s ease-out;transform:translate3d(var(--tx,0px),var(--ty,0px),var(--z,0px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+#face .head i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 34% 28%,#5a6276 0,#262b38 26%,#10131b 58%,#05060a 100%);box-shadow:inset -18px -22px 46px #000,inset 6px 8px 22px #aab8ff33,0 0 46px #8aa2ff33}
+#face .head span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:translateZ(70px)}
+#face .head span svg{width:80%!important}
+@keyframes flota{50%{translate:0 -10px}}
+@media (prefers-reduced-motion:reduce){#face{animation:none}#face .head{transition:none}}</style>
 </body>
 </html>
