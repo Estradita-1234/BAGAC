@@ -1965,9 +1965,13 @@ function fileCard(head,code){
   button('Descargar',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code],{type:info.ext==='html'?'text/html':'text/plain'}));a.download=info.name;a.click()});
   button('Copiar',async b=>{try{await navigator.clipboard.writeText(code);b.textContent='Copiado'}catch(e){b.textContent='No se pudo copiar'}});
   let frame;
-  if(info.ext==='html')button('Vista previa',b=>{
-    if(frame){frame.remove();frame=null;b.textContent='Vista previa';return}
-    frame=document.createElement('iframe');frame.className='preview';frame.sandbox='allow-scripts';frame.srcdoc=code;box.append(frame);b.textContent='Cerrar vista previa';
+  if(info.ext==='html')button('Vista previa',()=>{
+    const d=document.createElement('dialog');d.className='fullpreview';
+    const head=document.createElement('div'),name=document.createElement('span'),close=document.createElement('button');
+    name.textContent=info.name;close.type='button';close.textContent='Cerrar';close.onclick=()=>d.close();
+    frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.srcdoc=code;
+    d.onclose=()=>{d.remove();frame=null};
+    head.append(name,close);d.append(head,frame);document.body.append(d);d.showModal();
   });
   let area;
   button('Editar',b=>{
@@ -3170,5 +3174,6 @@ $('call').onpointercancel=release;
 let moving=0;const update=()=>{const menu=document.querySelector('#menu.open,#drawer.open,dialog[open]');const far=!moving&&!menu&&log.children.length>0&&document.documentElement.scrollHeight-innerHeight-scrollY>150;if(far)b.style.bottom=(innerHeight-bar.getBoundingClientRect().top+12)+'px';b.classList.toggle('show',far)};
 addEventListener('scroll',()=>{clearTimeout(moving);moving=setTimeout(()=>{moving=0;update()},600);update()},{passive:true});addEventListener('resize',update);new MutationObserver(update).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','open','hidden']});new ResizeObserver(update).observe(document.body);
 b.onclick=()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'})})();</script>
+<style>dialog.fullpreview{width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#fff}dialog.fullpreview[open]{display:flex;flex-direction:column}dialog.fullpreview>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px}dialog.fullpreview span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}dialog.fullpreview button{flex:none;margin:0;padding:8px 18px;border:0;border-radius:99px;background:#2a2a2c;color:#fff;font:inherit}dialog.fullpreview iframe{flex:1;width:100%;border:0;background:#fff}</style>
 </body>
 </html>
