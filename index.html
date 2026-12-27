@@ -58,6 +58,7 @@ html,body{overflow-x:clip}
 #menu{max-height:0;margin:0;overflow:hidden;opacity:0;transform:translateY(16px);visibility:hidden;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease,visibility 0s .25s}
 #menu.open{max-height:170px;margin:8px 0;opacity:1;transform:none;visibility:visible;transition:max-height .25s ease,margin .25s ease,opacity .2s ease,transform .25s ease}
 #menu button:focus-visible{outline-offset:-3px}
+#bar #menu.row{position:absolute;bottom:100%;left:0;z-index:2}
 @media(prefers-reduced-motion:reduce){#menu,#menu.open{transition:none}}
 small{color:var(--mut)}
 .think{display:block;font-size:12px;color:var(--mut);margin:5px 0 10px}
@@ -2646,7 +2647,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         headers:{'Content-Type':'application/json','x-goog-api-key':key},
         signal:controller.signal,
         body:JSON.stringify({
-          systemInstruction:{parts:[{text:system+persona()}]},
+          systemInstruction:{parts:[{text:system.startsWith('SOLO RESULTADO')?system:system+persona()}]},
           contents,
           ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
@@ -2866,6 +2867,7 @@ async function send(){
     if(simple&&!hasAttachment&&!wantsGraph)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
     if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. No uses emojis.';
+    if(quickMath&&!wants)system='SOLO RESULTADO. Responde únicamente con la operación y su resultado exacto en una sola línea, por ejemplo: 1 + 1 = 2. Sin saludos, sin frases de cariño, sin explicaciones ni comentarios.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     if(!wants&&!simple)system+=QR_RULE;
     if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY+' SI PIDEN UN APK O UNA APP PARA ANDROID: entrega un solo archivo HTML completo (funcionará dentro de un WebView) y di que toquen «Descargar APK», donde pueden poner nombre y foto; no afirmes que el APK ya está compilado.';
