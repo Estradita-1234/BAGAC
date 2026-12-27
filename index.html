@@ -756,7 +756,7 @@ function saveHistory(){
   let item=conversations.find(x=>x.id===currentConversationId);
   if(!item){item={id:currentConversationId,title:'',updated:Date.now(),messages:[],code:codeMode};conversations.unshift(item)}
   if(!item.title)item.title=uniqueTitle('Nueva conversación',item);
-  if(first&&!item.renamed&&BLANK.test(item.title))item.title=uniqueTitle(first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación',item);
+  if(first&&!item.renamed&&BLANK.test(item.title))item.title=uniqueTitle((/^\((Te envié un audio|Envié este archivo)/.test(first.text)?(first.text.includes('un audio')?'Mensaje de voz':'Archivo enviado'):first.text).replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación',item);
   item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||''),shown:x.shown,imgs:x.imgs}));
   autoTitle(item);
   conversations.sort((a,b)=>!!b.pinned-!!a.pinned||b.updated-a.updated);
@@ -1024,7 +1024,7 @@ function initHistory(){
   // Quita chats vacíos sobrantes y numera los nombres automáticos repetidos
   const empty=conversations.find(x=>isBlank(x,false)),emptyCode=conversations.find(x=>isBlank(x,true));
   conversations=conversations.filter(x=>x.messages.length||x.renamed||x.pinned||x.project||x===empty||x===emptyCode);
-  for(const c of [...conversations].reverse())if(!c.renamed){const name=c.title;c.title='';c.title=uniqueTitle(name||'Nueva conversación',c)}
+  for(const c of [...conversations].reverse())if(!c.renamed){const name=/^\(Te envié un/.test(c.title)?'Mensaje de voz':/^\(Envié este/.test(c.title)?'Archivo enviado':c.title;c.title='';c.title=uniqueTitle(name||'Nueva conversación',c)}
   currentConversationId=empty?empty.id:makeId();chat=[];saveHistory();
 }
 function setSection(code){
@@ -1958,31 +1958,29 @@ function latestFiles(){
   return files;
 }
 function fileCard(head,code){
-  const info=fileInfo(head,code),box=document.createElement('div'),title=document.createElement('strong'),kind=document.createElement('small'),view=document.createElement('details'),pre=document.createElement('pre');
-  box.className='code';title.textContent=info.name;title.style.display='block';kind.textContent='Código · '+(info.lang||'texto').toUpperCase();kind.style.cssText='display:block;margin-bottom:6px';
-  const sum=document.createElement('summary');sum.textContent='Ver código';pre.textContent=code;view.append(sum,pre);box.append(title,kind);
-  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='act';b.dataset.i=label;b.textContent=label;b.onclick=()=>fn(b);box.append(b);return b};
-  button('Descargar',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code],{type:info.ext==='html'?'text/html':'text/plain'}));a.download=info.name;a.click()});
-  button('Copiar',async b=>{try{await navigator.clipboard.writeText(code);b.textContent='Copiado'}catch(e){b.textContent='No se pudo copiar'}});
-  let frame;
-  if(info.ext==='html')button('Vista previa',()=>{
-    const d=document.createElement('dialog');d.className='fullpreview';
-    const head=document.createElement('div'),name=document.createElement('span'),close=document.createElement('button');
-    name.textContent=info.name;close.type='button';close.textContent='Cerrar';close.onclick=()=>d.close();
-    frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.srcdoc=code;
-    d.onclose=()=>{d.remove();frame=null};
-    head.append(name,close);d.append(head,frame);document.body.append(d);d.showModal();
-  });
-  let area;
-  button('Editar',b=>{
-    if(!area){area=document.createElement('textarea');area.value=code;area.spellcheck=false;
-      area.style.cssText='width:100%;height:320px;margin-top:8px;background:#040a07;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:12px monospace;white-space:pre';
-      box.append(area);b.textContent='Guardar cambios';return}
-    const next=area.value,msg=[...chat].reverse().find(m=>m.role==='model'&&m.text.includes(code));
-    if(msg){msg.text=msg.text.replace(code,()=>next);saveHistory()}
-    code=next;pre.textContent=code;if(frame)frame.srcdoc=code;area.remove();area=null;b.textContent='Editar';
-  });
-  box.append(view);return box;
+  const info=fileInfo(head,code),make=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+  const box=make('div','','fcard'),data=make('div'),open=make('button','Abrir','fopen');
+  data.append(make('strong',info.name),make('small','Código · '+(info.lang||'texto').toUpperCase()));open.type='button';
+  box.append(make('span','‹›','ficon'),data,open);
+  open.onclick=()=>{
+    const d=make('dialog','','fullpreview'),top=make('div'),dots=make('button','⋮'),close=make('button','Cerrar'),menu=make('div','','fmenu code'),pre=make('pre',code),html=info.ext==='html';
+    let frame,area;dots.type=close.type='button';dots.setAttribute('aria-label','Más opciones');menu.hidden=true;
+    if(html){frame=make('iframe');frame.sandbox='allow-scripts';frame.srcdoc=code;pre.hidden=true}
+    const button=(label,fn)=>{const b=make('button',label,'act');b.type='button';b.dataset.i=label;b.onclick=()=>fn(b);menu.append(b);return b};
+    const show=source=>{if(!html)return;pre.hidden=!source;frame.hidden=source};
+    button('Descargar',()=>{const a=make('a');a.href=URL.createObjectURL(new Blob([code],{type:html?'text/html':'text/plain'}));a.download=info.name;a.click()});
+    button('Copiar',async b=>{try{await navigator.clipboard.writeText(code);b.textContent='Copiado'}catch(e){b.textContent='No se pudo copiar'}});
+    button('Editar',b=>{
+      if(!area){area=make('textarea',code);area.spellcheck=false;pre.hidden=true;if(frame)frame.hidden=true;d.insertBefore(area,menu);b.textContent='Guardar cambios';menu.hidden=true;return}
+      const next=area.value,msg=[...chat].reverse().find(m=>m.role==='model'&&m.text.includes(code));
+      if(msg){msg.text=msg.text.replace(code,()=>next);saveHistory()}
+      code=next;pre.textContent=code;if(frame)frame.srcdoc=code;area.remove();area=null;b.textContent='Editar';if(html)show(false);else pre.hidden=false;menu.hidden=true;
+    });
+    if(html){button('Ver código',b=>{const source=pre.hidden;show(source);b.textContent=source?'Vista previa':'Ver código';menu.hidden=true});menu.append(apkBox(code,info.name))}
+    dots.onclick=()=>menu.hidden=!menu.hidden;close.onclick=()=>d.close();d.onclose=()=>d.remove();
+    top.append(make('span',info.name),dots,close);d.append(top,...(frame?[frame]:[]),pre,menu);document.body.append(d);d.showModal();
+  };
+  return box;
 }
 const CODE_QUALITY=` TAMAÑO: el archivo debe caber completo en una sola respuesta. Escribe código compacto, sin comentarios largos ni partes repetidas. Si lo pedido es muy grande, entrega una versión más sencilla pero completa y funcional, con su bloque cerrado.\nCALIDAD: antes de escribir, planea por dentro las funciones, el estado y los controles. Entrega un producto pulido y completo, no una demostración mínima: pantalla de inicio, reinicio, retroalimentación visual, diseño cuidado y todo adaptado a celular (varios dedos a la vez, touch-action, preventDefault, touchcancel) y a PC. Cumple cada punto que pida el usuario.
 JUEGOS: usa delta time limitado, colisiones con obstáculos y límites del mapa, dificultad progresiva, puntuación, vida, sonidos con WebAudio, partículas, animaciones de caminar y disparo, y enemigos con estados. No uses alert para terminar.
@@ -2247,8 +2245,12 @@ function pieBox(spec){
   save.onclick=()=>{const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='grafica-pastel.png';a.click()};
   draw();box.append(canvas,swap,save);return box;
 }
+function fenced(t){
+  return String(t).replace(/([^\n`])```(html)/gi,'$1\n```$2').replace(/<!DOCTYPE html[\s\S]*?<\/html>/gi,(m,i,all)=>(all.slice(0,i).match(/^[ \t]*```/gm)||[]).length%2?m:'\n```html\n'+m+'\n```\n');
+}
+const hideCode=t=>fenced(t).replace(/<!DOCTYPE html[\s\S]*$/i,m=>m.includes('</html>')?m:'Creando el archivo…').replace(/^[ \t]*```(?!imagen|qr|pastel|gr)[^\n]*(?:\n[\s\S]*?(?:\n[ \t]*```|(?![\s\S])))?/gim,'Creando el archivo…');
 function render(el,text){
-  text=codeMode?String(text):clean(text);
+  text=fenced(codeMode?String(text):clean(text));
   el.textContent='';
   text.split(/^[ \t]*```/m).forEach((part,i)=>{
     if(i%2){
@@ -2257,7 +2259,7 @@ function render(el,text){
       if(/^imagen\b/i.test(part)){el.append(imageBox(part.replace(/^imagen/i,'').trim()));return}
       if(/^pastel\b/i.test(part)){try{el.append(pieBox(JSON.parse(code)));return}catch(e){}}
       if(/^gr[aá]fica/i.test(part)){try{el.append(graph(JSON.parse(code)));return}catch(e){}}
-      if(codeMode){const head=part.split('\n')[0],info=fileInfo(head,code);el.append(fileCard(head,code));if(info.ext==='html')el.append(apkBox(code,info.name));return}
+      if(codeMode||/^html\b/i.test(part)){el.append(fileCard(part.split('\n')[0],code));return}
       const box=document.createElement('div'),btn=document.createElement('button'),pre=document.createElement('pre');
       box.className='code';btn.type='button';btn.textContent='Copiar código';pre.textContent=code;
       btn.onclick=async()=>{
@@ -2266,7 +2268,6 @@ function render(el,text){
         setTimeout(()=>btn.textContent='Copiar código',2000);
       };
       box.append(btn,pre);el.append(box);
-      if(/^html\b/i.test(part))el.append(apkBox(code,'mi-app.html'));
     }else if(part.trim()){
       part.split(/((?:^[ \t]*\|.*\|[ \t]*(?:\n|$)){2,})/m).forEach((piece,n)=>{
         if(!piece.trim())return;
@@ -2406,6 +2407,7 @@ function waveAudio(url){
   return box;
 }
 function preview(el,a){
+  if(a.file&&/\.(html?|js|css|json|py|txt|md)$/i.test(a.name)){const ext=a.name.split('.').pop().toLowerCase();a.file.text().then(t=>el.append(fileCard(ext+' '+a.name,t)));return}
   if(a.type.startsWith('audio/')){
     el.append(waveAudio(a.url));return;
   }
@@ -2491,11 +2493,11 @@ async function toWav(blob){
 let recorder,clock;
 // Las líneas se mueven con el volumen real del micrófono
 function startWave(stream){
-  const ctx=new (window.AudioContext||window.webkitAudioContext)(),an=ctx.createAnalyser(),bars=[...$('wave').children];
-  an.fftSize=64;an.smoothingTimeConstant=.72;ctx.createMediaStreamSource(stream).connect(an);ctx.resume();
-  const data=new Uint8Array(an.frequencyBinCount),shape=[.22,.34,.48,.64,.78,.92,1,.92,.78,.64,.48,.34,.22];
-  let frame;
-  (function draw(){an.getByteFrequencyData(data);bars.forEach((bar,i)=>{bar.style.height=4+Math.min(1,data[Math.floor(i/13*data.length*.75)]/255*shape[i]*1.35)*36+'px'});frame=requestAnimationFrame(draw)})();
+  const ctx=new (window.AudioContext||window.webkitAudioContext)(),an=ctx.createAnalyser(),line=$('wave');
+  const n=Math.max(13,Math.floor(line.clientWidth/6));line.replaceChildren(...Array.from({length:n},()=>document.createElement('i')));
+  an.fftSize=256;an.smoothingTimeConstant=.7;ctx.createMediaStreamSource(stream).connect(an);ctx.resume();
+  const data=new Uint8Array(an.frequencyBinCount);let frame;
+  (function draw(){an.getByteFrequencyData(data);[...line.children].forEach((bar,i)=>{const far=Math.abs(i-(n-1)/2)/(n/2);bar.style.height=4+Math.min(1,data[2+Math.floor(far*36)]/255*1.2)*36+'px'});frame=requestAnimationFrame(draw)})();
   return()=>{cancelAnimationFrame(frame);ctx.close()};
 }
 // El cuadrito: pasa el audio a texto y lo deja escrito en la caja
@@ -2926,7 +2928,7 @@ async function send(){
     if(!wants&&!simple)system+=QR_RULE;
     if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY+' SI PIDEN UN APK O UNA APP PARA ANDROID: entrega un solo archivo HTML completo (funcionará dentro de un WebView) y di que toquen «Descargar APK», donde pueden poner nombre y foto; no afirmes que el APK ya está compilado.';
     const writer=typer(out);let text;
-    try{text=praise?['¡Qué alegría que te haya gustado!','¡Me encanta que te guste!','¡Con mucho gusto!'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(chunk)},math&&!calm,progress,simple);if(codeMode)text=await completeCode(system,contents,text,t=>writer.add(t),progress);if(!wants)await writer.finish()}
+    try{text=praise?['¡Qué alegría que te haya gustado!','¡Me encanta que te guste!','¡Con mucho gusto!'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(hideCode(chunk))},math&&!calm,progress,simple);if(codeMode)text=await completeCode(system,contents,text,t=>writer.add(hideCode(t)),progress);if(!wants)await writer.finish()}
     finally{writer.stop()}
     if(codeMode)text=await improveCode(text,typed,progress);
     if(codeMode&&(text.match(/^[ \t]*```/gm)||[]).length%2)text=text.replace(/^([ \t]*)```/m,'$1~~~')+'\n\nEl código quedó incompleto y no lo guardé como versión actual. Pídeme que lo genere de nuevo.';
@@ -3293,5 +3295,12 @@ build();c.style.height=H+'px';draw(0,0);light();setInterval(light,1000);requestA
 .wp button{flex:none;width:40px;height:40px;border:0;border-radius:50%;padding:0;background:linear-gradient(135deg,#8b5cf6,#06b6d4);color:#fff;font-size:14px;box-shadow:0 0 14px #8b5cf688}
 .wp canvas{flex:1;min-width:0;width:100%;height:40px;cursor:pointer}.wp small{font-size:12px;opacity:.75}
 #chip .att .wp button{position:static;width:40px;height:40px;font-size:14px;background:linear-gradient(135deg,#8b5cf6,#06b6d4)}#chip .att .wp{margin-top:6px;margin-right:8px;background:#14162b;border-radius:14px;padding:16px 12px 10px}</style>
+<style>#wave{justify-content:space-between!important;gap:2px!important}
+.fcard{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;padding:18px;margin:8px 0;border-radius:22px;background:var(--card,#151516);border:1px solid #8883;color:var(--ink,#fff);min-width:min(290px,76vw);text-align:left}
+.fcard strong,.fcard small{display:block;overflow-wrap:anywhere}.fcard small{opacity:.65;margin-top:4px}.ficon{align-self:start;border:2px solid currentColor;border-radius:8px;padding:2px 5px;font-weight:700}
+.fopen{grid-column:2;justify-self:end;border:0;border-radius:99px;padding:10px 20px;background:#203b9c;color:#fff;font:inherit}
+.fullpreview>pre,.fullpreview>textarea{flex:1;min-height:0;margin:0;padding:12px;overflow:auto;background:#000;color:#eee;border:0;font:12px monospace;white-space:pre;height:85%;width:100%;box-sizing:border-box}
+.fullpreview [hidden]{display:none!important}
+.fullpreview>.fmenu{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;height:auto;flex:none;padding:10px;margin:0;position:absolute;right:10px;top:58px;width:min(300px,88vw);max-height:75%;overflow:auto;background:#151516;color:#fff;--ink:#fff;z-index:5;box-shadow:0 12px 40px #000c}.fmenu .act[data-i="Ver código"]::before{content:"‹›";background:none!important;-webkit-mask:none!important;mask:none!important;text-align:center;font-weight:700}</style>
 </body>
 </html>
