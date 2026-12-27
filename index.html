@@ -679,6 +679,7 @@ body[data-custom] #persona .actions button{color:var(--ink)}</style>
 <button type="button" class="pick" data-f="cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l1.6-2.5h4.8L16 6h3a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"/><circle cx="12" cy="13" r="4"/><path d="M18 9h.01"/></svg><span>Cámara</span></button>
 <button type="button" class="pick" data-f="pic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.4" fill="currentColor"/><path d="M3 17l3.5-3c1-.8 2-.7 2.8.2l1.2 1.2 3.8-3.8c1-.9 2.2-.9 3.2 0L21 15"/></svg><span>Fotos</span></button>
 <button type="button" class="pick" data-f="doc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V5a2 2 0 012-2h4l3 3h7a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 9h18"/></svg><span>Archivos</span></button>
+<button type="button" id="power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span>Potencia: Max</span></button>
 <button type="button" id="voice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Audio</span></button>
 <button type="button" id="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z"/></svg><span>Llamada</span></button>
 </div>
@@ -2560,6 +2561,11 @@ function drawAtt(){
     item.append(view_,del);box.append(item);
   });
 }
+// Potencia: Max usa primero el modelo más capaz; Min, el más ligero y rápido
+let powerMax=true;try{powerMax=localStorage.getItem('bagac_power')!=='min'}catch(e){}
+const paintPower=()=>$('power').querySelector('span').textContent='Potencia: '+(powerMax?'Max':'Min');
+paintPower();
+$('power').onclick=()=>{powerMax=!powerMax;try{localStorage.setItem('bagac_power',powerMax?'max':'min')}catch(e){}paintPower()};
 function menu(open){$('menu').classList.toggle('open',open);$('plus').setAttribute('aria-expanded',open)}
 document.addEventListener('click',e=>{if(!e.target.closest('#menu,#plus'))menu(false)});
 $('plus').onclick=()=>{const open=!$('menu').classList.contains('open');if(open)$('q').blur();menu(open)};
@@ -2607,7 +2613,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
   const hasAudioInput=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('audio/')));
   const drawing=system.includes(' GRÁFICAS:');
-  const models=drawing?['gemini-3.8-flash','gemini-3.5-flash-lite']:simple?['gemini-3.5-flash-lite','gemini-3.8-flash']:(math||coding?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash']);
+  const models=powerMax?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash'];
   const hasVideo=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('video/')));
   const totalBudget=hasVideo?180000:codeMode?240000:simple?40000:(math?160000:coding?110000:(slow?60000:22000));
   const deadline=started+(drawing?150000:totalBudget);
