@@ -654,6 +654,7 @@ body[data-custom] #persona .actions button{color:var(--ink)}</style>
 <style>#persona[open],#persona[open]::backdrop{animation:persona-fade .22s ease both}
 #persona.out,#persona.out::backdrop{animation:persona-out .22s ease both;pointer-events:none}
 @keyframes persona-fade{from{opacity:0}to{opacity:1}}@keyframes persona-out{from{opacity:1}to{opacity:0}}</style>
+<style>#drawer #historyList button.more{font-family:inherit;font-size:12px;font-weight:400;color:var(--mut)!important;padding:8px 12px}</style>
 </head>
 <body>
 <div id="bagacIntro" aria-hidden="true">
@@ -815,21 +816,24 @@ function drawTitle(){
   const item=conversations.find(x=>x.id===currentConversationId);
   $('toptitle').textContent=item&&(item.renamed||item.messages.length)?item.title:'';
 }
+let allChats=false;
 function drawHistory(){
   drawTitle();
   const list=$('historyList');if(!list)return;list.textContent='';
   if(!conversations.length){const empty=document.createElement('small');empty.textContent='Tus conversaciones aparecerán aquí.';list.append(empty);return}
   let group='';
   const mine=conversations.filter(x=>!!x.code===codeMode),rank=c=>c.pinned?'':c.project?'1'+c.project:'2';
-  for(const c of mine.sort((a,b)=>rank(a).localeCompare(rank(b))||b.updated-a.updated)){
+  const sorted=mine.sort((a,b)=>rank(a).localeCompare(rank(b))||b.updated-a.updated),LIMIT=6;
+  for(const c of allChats?sorted:sorted.slice(0,LIMIT)){
     const label=c.pinned?'Fijados':c.project?'📁 '+c.project:'';
     if(label!==group){group=label;const s=document.createElement('small');s.textContent=label||'Otros chats';list.append(s)}
     const b=document.createElement('button');b.type='button';b.textContent=c.title||'Nueva conversación';b.className=c.id===currentConversationId?'active':'';b.title=c.title||'';
     b.onclick=()=>openConversation(c.id);
     b.oncontextmenu=e=>{e.preventDefault();chatMenu(c.id)};list.append(b);
   }
+  if(sorted.length>LIMIT){const m=document.createElement('button');m.type='button';m.className='more';m.textContent=allChats?'Ver menos':'Ver todo...';m.onclick=()=>{allChats=!allChats;drawHistory()};list.append(m)}
 }
-function showHistory(open){$('drawer').classList.toggle('open',open);$('drawer').setAttribute('aria-hidden',String(!open));$('drawerShade').hidden=!open;if(open)drawHistory()}
+function showHistory(open){$('drawer').classList.toggle('open',open);$('drawer').setAttribute('aria-hidden',String(!open));$('drawerShade').hidden=!open;if(open){allChats=false;drawHistory()}}
 function openConversation(id){
   const item=conversations.find(x=>x.id===id);if(!item)return;closePanel();
   currentConversationId=id;chat=(item.messages||[]).map(x=>({role:x.role,text:x.text,shown:x.shown,imgs:x.imgs}));$('log').textContent='';
