@@ -447,7 +447,7 @@ body.codemode .code button{margin-right:6px}
     .acts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
     #log>.m:not(.u):empty+.acts{display:none}
     /* Puntos de «pensando» */
-    .thinking{position:relative;align-self:flex-start;flex:none;width:150px;height:76px;zoom:.65;margin:6px 0}
+    .thinking{position:relative;align-self:flex-start;flex:none;width:150px;height:76px;zoom:.4;margin:8px 0}
     .thinking:has(+.m:not([hidden])){display:none}
     #log>.m[hidden]+.acts{display:none}
     .thinking i{position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--ink);animation:10.4s linear infinite}
@@ -591,6 +591,11 @@ body.codemode .code button{margin-right:6px}
       100% { transform: translate(42px, 0) scale(1, 1); }
     }
 
+    .m.u:has(>.album){display:flex;flex-direction:column;align-items:flex-end;gap:6px;background:none;border:0;padding:0;width:auto;max-width:82%}
+    .m.u>.utext{background:color-mix(in srgb,var(--green) 25%,var(--bg));border-radius:18px;padding:10px 14px}
+    .m.u>.album{margin:0;border-radius:18px;width:min(66vw,320px)}
+    .m.u>.album:has(>:only-child){display:block;width:auto;max-width:100%}
+    .m.u>.album>img:only-child{display:block;width:auto;height:auto;max-width:min(66vw,320px);max-height:300px;min-height:0;aspect-ratio:auto;border-radius:18px}
 </style>
 </head>
 <body>
@@ -2247,7 +2252,10 @@ function preview(el,a){
     const node=document.createElement('video');node.controls=true;node.playsInline=true;node.src=a.url;node.style.cssText='display:block;max-width:100%;max-height:320px;border-radius:12px';el.append(node);return;
   }
   let album=el.querySelector('.album');
-  if(!album){album=document.createElement('div');album.className='album';el.append(album)}
+  if(!album){
+    // El texto va en su propia burbuja y la imagen queda suelta debajo
+    for(const n of [...el.childNodes])if(n.nodeType===3&&n.textContent.trim()){const t=document.createElement('span');t.className='utext';n.replaceWith(t);t.append(n)}
+    album=document.createElement('div');album.className='album';el.append(album)}
   let node;
   if(a.type.startsWith('image/')){
     node=document.createElement('img');node.src=a.url;node.alt=a.name;const box=album;node.onclick=()=>{const urls=[...box.querySelectorAll('img')].map(i=>i.src);urls.length>1?gallery(urls):view(a.url)};
