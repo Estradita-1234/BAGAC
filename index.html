@@ -596,6 +596,16 @@ body.codemode .code button{margin-right:6px}
     .m.u>.album{margin:0;border-radius:18px;width:min(66vw,320px)}
     .m.u>.album:has(>:only-child){display:block;width:auto;max-width:100%}
     .m.u>.album>img:only-child{display:block;width:auto;height:auto;max-width:min(66vw,320px);max-height:300px;min-height:0;aspect-ratio:auto;border-radius:18px}
+    /* Botón + del mismo tamaño que micrófono y ondas */
+    #bar #plus{flex:none;align-self:center;width:48px;min-width:48px;height:42px;margin:0;padding:0 0 3px;border:0;border-radius:21px;background:#2a2a2c;color:#fff;font-size:30px;font-weight:400;display:flex;align-items:center;justify-content:center}
+    /* Barra de voz mientras escucha */
+    #bar.recording>.row:has(>#plus){display:none}
+    #bar #rec:not([hidden]){display:flex;align-items:center;gap:10px}
+    #wave{flex:1;height:44px;display:flex;align-items:center;justify-content:center;gap:4px;overflow:hidden}
+    #wave i{width:3px;height:4px;flex:none;border-radius:9px;background:var(--ink)}
+    #bar #cancel{flex:none;width:44px;height:44px;min-width:0;margin:0;padding:0;border:0;border-radius:50%;background:#2c2c2e;color:#fff;display:flex;align-items:center;justify-content:center}
+    #cancel svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+    #bar #stop{flex:none;margin:0}
 </style>
 </head>
 <body>
@@ -621,7 +631,7 @@ body.codemode .code button{margin-right:6px}
 <button type="button" id="voice"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg><span>Audio</span></button>
 <button type="button" id="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z"/></svg><span>Llamada</span></button>
 </div>
-<div class="row" id="rec" hidden><small id="time">Grabando 0:00</small><button type="button" id="cancel">Cancelar</button><button type="button" class="go" id="stop">Enviar audio</button></div>
+<div class="row" id="rec" hidden><small id="time" hidden></small><div id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><button type="button" id="cancel" aria-label="Detener y escribir lo escuchado"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="3.4"/></svg></button><button type="button" class="go" id="stop">Enviar</button></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="pic" accept="image/*,video/*" multiple hidden>
 <input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,.html,.js,.css,.json,.py,.java,.c,.cpp,.ts,.jsx,.php,.sql,image/*,audio/*,video/*" multiple hidden>
@@ -1781,14 +1791,16 @@ function qrBox(data){
   }catch(e){box.textContent='No pude crear el QR: el texto es demasiado largo o no cargó la herramienta.'}
   return box;
 }
-function readQR(url){
+function readQR(url,quick){
   return new Promise(done=>{
     const img=new Image();img.onerror=()=>done(null);
-    img.onload=()=>{
+    img.onload=async()=>{
       try{
         const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true});
         // prueba varios tamaños y recortes: ayuda con fotos grandes o QR pequeños
         for(const [fx,fy,f] of [[0,0,1],[.2,.2,.6],[0,0,.55],[.45,0,.55],[0,.45,.55],[.45,.45,.55]])for(const max of [1000,1600,600]){
+          if(quick&&(f<1||max===600))continue; // con varias fotos, solo lo esencial
+          await new Promise(next=>setTimeout(next,30)); // deja responder a la pantalla
           const w=img.width*f,h=img.height*f,k=Math.min(max/Math.max(w,h),2);
           c.width=Math.round(w*k);c.height=Math.round(h*k);g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
           g.drawImage(img,img.width*fx,img.height*fy,w,h,0,0,c.width,c.height);
@@ -2328,27 +2340,49 @@ async function toWav(blob){
   return{inlineData:{mimeType:'audio/wav',data:await base64(new Blob([view]))}};
 }
 let recorder,clock;
+// Las líneas se mueven con el volumen real del micrófono
+function startWave(stream){
+  const ctx=new (window.AudioContext||window.webkitAudioContext)(),an=ctx.createAnalyser(),bars=[...$('wave').children];
+  an.fftSize=64;an.smoothingTimeConstant=.72;ctx.createMediaStreamSource(stream).connect(an);ctx.resume();
+  const data=new Uint8Array(an.frequencyBinCount),shape=[.22,.34,.48,.64,.78,.92,1,.92,.78,.64,.48,.34,.22];
+  let frame;
+  (function draw(){an.getByteFrequencyData(data);bars.forEach((bar,i)=>{bar.style.height=4+Math.min(1,data[Math.floor(i/13*data.length*.75)]/255*shape[i]*1.35)*36+'px'});frame=requestAnimationFrame(draw)})();
+  return()=>{cancelAnimationFrame(frame);ctx.close()};
+}
+// El cuadrito: pasa el audio a texto y lo deja escrito en la caja
+async function writeHeard(clip){
+  if(!key){showKey(true);$('key').focus();return}
+  $('status').textContent='Escribiendo lo que escuché…';
+  try{
+    const audio=await toWav(clip);
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents:[{role:'user',parts:[{text:'Transcribe este audio tal como se dice. Responde solo con la transcripción. Si no hay voz, responde vacío.'},audio]}]})});
+    if(!res.ok)throw Error(res.status);
+    const text=((await res.json()).candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+    if(!text){$('status').textContent='No escuché ninguna voz.';return}
+    $('q').value=($('q').value.trim()+' '+text).trim();$('status').textContent='';
+  }catch(e){$('status').textContent='No pude escribir el audio. Intenta otra vez.'}
+}
 $('voice').onclick=async()=>{
   menu(false);if(recorder||busy)return;
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];
-    let secs=0,keep=false;
+    let secs=0,mode='text',stopWave=()=>{};
     recorder=new MediaRecorder(stream);
     recorder.ondataavailable=e=>parts.push(e.data);
     recorder.onstop=async()=>{
-      clearInterval(clock);stream.getTracks().forEach(t=>t.stop());recorder=null;$('rec').hidden=true;
-      if(!keep)return;
+      clearInterval(clock);stopWave();stream.getTracks().forEach(t=>t.stop());recorder=null;$('rec').hidden=true;$('bar').classList.remove('recording');
+      const clip=new Blob(parts,{type:parts[0]?.type});
+      if(mode==='text')return writeHeard(clip);
       $('status').textContent='Preparando audio…';
-      try{const clip=new Blob(parts,{type:parts[0]?.type});att=[{part:await toWav(clip),name:'Mensaje de voz',type:'audio/',url:URL.createObjectURL(clip)}];send()}
+      try{att=[{part:await toWav(clip),name:'Mensaje de voz',type:'audio/',url:URL.createObjectURL(clip)}];send()}
       catch(e){$('status').textContent='No pude procesar el audio.'}
     };
-    const end=ok=>{keep=ok;if(recorder?.state==='recording')recorder.stop()};
-    $('stop').onclick=()=>end(true);$('cancel').onclick=()=>end(false);
-    recorder.start();$('rec').hidden=false;$('time').textContent='Grabando 0:00';
-    clock=setInterval(()=>{
-      secs++;$('time').textContent=`Grabando ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;
-      if(secs>=300)end(true);
-    },1000);
+    const end=how=>{mode=how;if(recorder?.state==='recording')recorder.stop()};
+    $('stop').onclick=()=>end('send');$('cancel').onclick=()=>end('text');
+    recorder.start();$('rec').hidden=false;$('bar').classList.add('recording');$('status').textContent='';
+    try{stopWave=startWave(stream)}catch(e){}
+    clock=setInterval(()=>{if(++secs>=300)end('text')},1000);
   }catch(e){recorder=null;$('status').textContent='No pude usar el micrófono. Dale permiso a la página en tu navegador.'}
 };
 // Video pesado: se convierte en una hoja de 12 fotogramas (sin sonido)
@@ -2611,13 +2645,13 @@ async function send(){
   const q=typed||(att[0].part.inlineData?.mimeType==='audio/wav'?'(Te envié un audio. Si es un mensaje mío hablándote, responde a lo que digo como si lo hubiera escrito, sin transcribirlo. Si es otra grabación, haz lo que venga al caso según la conversación.)':'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)');
 
   if(!key){showKey(true);$('key').focus();return}
-  busy=true;$('send').disabled=true;$('q').value='';
+  busy=true;$('send').disabled=true;$('q').value='';$('q').blur();
   const bubble=say(typed,'u');if(att)att.forEach(a=>preview(bubble,a));
   const photos=(att||[]).filter(a=>a.type.startsWith('image/')).map(a=>a.url);
   const imgs=photos.map(url=>{const id=makeId();saveImage(id,url);return id});
   const recent=chat.slice(-4).map(x=>x.text).join(' ');
   const hasAttachment=!!att;
-  const scans=Promise.all(photos.map(readQR));
+  const scans=(async()=>{const found=[];for(const url of photos)found.push(await readQR(url,photos.length>1));return found})();
   const file=att&&att.map(a=>a.part);clearAtt();
   const isQR=/\bqr\b/i.test(typed);
   const prev=chat.at(-1)?.text||'';
