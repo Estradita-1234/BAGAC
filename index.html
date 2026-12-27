@@ -428,8 +428,8 @@ body.codemode .code button{margin-right:6px}
     #pair button{width:48px}
     #q:empty::before{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     /* Brillo en las letras de la portada del chat */
-    body:not(.codemode) header h1,header p{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;background-size:320% 100%,100% 100%;background-position:100% 0,0 0}
-    body:not(.codemode) header h1{background-image:linear-gradient(112deg,transparent 41%,#1e40ff47 45%,#93c5fda6 47.5%,#fffcf5 50%,#93c5fda6 52.5%,#1e40ff47 55%,transparent 59%),linear-gradient(180deg,var(--ink) 0%,var(--ink) 30%,color-mix(in srgb,var(--ink) 62%,var(--bg)) 100%);animation:brillo-titulo 7s cubic-bezier(.38,.05,.22,1) infinite}
+    header h1,header p{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;background-size:320% 100%,100% 100%;background-position:100% 0,0 0}
+    header h1{background-image:linear-gradient(112deg,transparent 41%,#1e40ff47 45%,#93c5fda6 47.5%,#fffcf5 50%,#93c5fda6 52.5%,#1e40ff47 55%,transparent 59%),linear-gradient(180deg,var(--ink) 0%,var(--ink) 30%,color-mix(in srgb,var(--ink) 62%,var(--bg)) 100%);animation:brillo-titulo 7s cubic-bezier(.38,.05,.22,1) infinite}
     header p{background-image:linear-gradient(112deg,transparent 42%,#3b82f659 46%,#bfdbfed9 48.5%,#fff 50%,#bfdbfed9 51.5%,#3b82f659 54%,transparent 58%),linear-gradient(180deg,#3b82f6,#1e40ff 48%,#1725b8);filter:drop-shadow(0 1px 8px #1e40ff38);animation:brillo-sub 7s cubic-bezier(.38,.05,.22,1) infinite}
     @keyframes brillo-titulo{0%,4%{background-position:100% 0,0 0}42%,100%{background-position:0 0,0 0}}
     @keyframes brillo-sub{0%,34%{background-position:100% 0,0 0}78%,100%{background-position:0 0,0 0}}
@@ -616,7 +616,9 @@ body.codemode .code button{margin-right:6px}
     .topline #moreBtn{flex:none;box-sizing:border-box;width:var(--lado,48px);height:var(--lado,48px);min-width:0;min-height:0;margin-top:0;margin-bottom:0;margin-right:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;line-height:0}
     #moreBtn svg{display:block;margin:0}
 </style>
-<style>.topline #historyToggle,.topline #moreBtn{background:transparent!important;border:0!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}#historyList button:not(.active){background:transparent!important;border-color:transparent!important;box-shadow:none!important}</style>
+<style>#themeBox{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:7px}#themeBox[hidden]{display:none}#themeBox button{margin:0;min-width:0;min-height:0;padding:5px 2px;font-size:12px;line-height:1.3;border-radius:8px}#themeBox button:not(.swatch),#themeBox label{grid-column:1/-1}#themeBox label{margin:0;font-size:12px}#themeBox input{width:36px;height:22px;padding:0;flex:none}</style>
+<style>#drawer #themeBox:not([hidden]){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px;max-height:30vh;margin:0 0 8px}#drawer #themeBox button{margin:0;min-width:0;min-height:0;padding:3px 1px;font-size:10px;line-height:1.3;border-radius:6px;overflow:hidden;white-space:nowrap}#drawer #themeBox label{grid-column:span 2;display:flex;align-items:center;justify-content:space-between;gap:3px;margin:0;font-size:9px;line-height:1.15}#drawer #themeBox input{width:22px;height:14px;padding:0;flex:none}#drawer #themeBox button:not(.swatch){grid-column:1/-1}</style>
+<style>#drawer #codeTab.back{position:relative;overflow:visible}#drawerHead:has(.back) .brand{line-height:1.2}.brand .lk{display:block;white-space:pre}.brand .lk2{font-size:17px;line-height:1.3;font-weight:400;font-style:italic;letter-spacing:.02em}.brand .ch{position:relative;opacity:0}.brand .ch.on{opacity:1}.brand .ch.cur::after{content:'';position:absolute;right:-2px;top:12%;width:2px;height:76%;background:currentColor;animation:bhCur .7s steps(1,end) infinite}@keyframes bhCur{50.01%,100%{opacity:0}}#drawer #drawerHead #codeTab.back{align-self:center;margin:0 0 0 auto}#drawerHead:has(.back) #closeHistory{margin-left:0!important}header h1 .codeword{margin-top:-18px;-webkit-text-fill-color:var(--green)}#historyToggle{position:relative;left:-8px}.topline #historyToggle,.topline #moreBtn{background:transparent!important;border:0!important;box-shadow:none!important;-webkit-tap-highlight-color:transparent}#drawer #closeHistory,#drawer #codeTab.back{box-sizing:border-box;flex:none;width:44px!important;height:44px;min-width:44px;padding:0!important;border:0!important;border-radius:50%!important;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ink) 9%,var(--card))!important;box-shadow:none!important;color:var(--ink)!important;-webkit-tap-highlight-color:transparent}#drawer #codeTab.back{align-self:flex-end;margin:4px 0 8px}#drawer #codeTab{border:0!important}#drawer #closeHistory svg,#drawer #codeTab.back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#drawer #closeHistory:active,#drawer #codeTab.back:active{transform:scale(.92)}#historyList button:not(.active){background:transparent!important;border-color:transparent!important;box-shadow:none!important}</style>
 
 </head>
 <body>
@@ -629,6 +631,7 @@ body.codemode .code button{margin-right:6px}
 </div>
 <script>setTimeout(()=>document.getElementById('bagacIntro').remove(),3000)</script>
 <main>
+<style>body[data-custom]{background:var(--bg);color:var(--ink)}body[data-custom] #menu.row,body[data-custom] #more>div,body[data-custom] #panel,body[data-custom] #persona{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}body[data-custom] #menu.row button,body[data-custom] #more button:not(.del),body[data-custom] #panel button,body[data-custom] #chatMenu button,body[data-custom] #drawer button:not(.swatch),body[data-custom] .topline button,body[data-custom] .topline strong,body[data-custom] #historyList small{color:var(--ink)!important}body[data-custom] #pair button,body[data-custom] #bar #plus,body[data-custom] #bar #cancel,body[data-custom] #persona button{background:color-mix(in srgb,var(--ink) 12%,var(--bg))!important;color:var(--ink)!important}body[data-custom] #pair #waveBtn,body[data-custom] #bar #send,body[data-custom] #bar #stop,body[data-custom] #persona button:last-child{background:var(--green)!important;color:var(--on)!important}body[data-custom] #persona textarea,body[data-custom] input:not([type=color]),body[data-custom] textarea{background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}body[data-custom] #menu.row button:active,body[data-custom] #more button:active,body[data-custom] #panel button:active{background:color-mix(in srgb,var(--green) 25%,var(--card))!important}body[data-custom] header h1{background-image:linear-gradient(112deg,transparent 41%,color-mix(in srgb,var(--green) 45%,transparent) 45%,var(--green) 50%,color-mix(in srgb,var(--green) 45%,transparent) 55%,transparent 59%),linear-gradient(var(--ink),color-mix(in srgb,var(--ink) 60%,var(--green)))!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}body[data-custom] header p{background:none!important;color:var(--green)!important;-webkit-text-fill-color:var(--green)!important;filter:none!important;text-shadow:none!important}@media print{body[data-custom]{background:#fff!important;color:#000!important}}</style>
 <div class="topline"><button type="button" id="historyToggle" aria-label="Abrir historial"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h19M3 16h16.5"/></svg></button><strong id="toptitle"></strong><button type="button" class="newchat" id="moreBtn" aria-label="Más opciones"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
 <header><h1>BAGAC</h1><p>Creada por Christian Estrada</p></header>
 <div class="row" id="keybox"><input id="key" type="text" spellcheck="false" autocapitalize="off" placeholder="Pega tu clave" aria-label="Clave de acceso" autocomplete="off"><button type="button" class="go" id="save">Guardar</button></div>
@@ -650,7 +653,7 @@ body.codemode .code button{margin-right:6px}
 <div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe aquí" enterkeyhint="enter"></div><div id="pair"><button type="button" id="micBtn" aria-label="Grabar audio"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button type="button" id="waveBtn" aria-label="Llamada de voz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2M7 8v8M11 3v18M14.5 9v6M18 6v12M21.5 11v2"/></svg></button></div><button type="button" class="go" id="send" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6.5 10.5L12 4.5l5.5 6"/></svg></button></div>
 </div>
 </main>
-<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">X</button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="settingsBox" hidden><button type="button" id="themeBtn">Personalizar colores</button><div id="themeBox" hidden></div><button type="button" id="personaBtn">Personalidad de BAGAC</button><button type="button" id="change">Cambiar clave</button></div><div id="drawerFoot"><button type="button" id="settingsBtn" aria-label="Configuración" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.47 2.74Q12.00 4.60 14.53 2.74A9.6 9.6 0 0116.76 3.66Q17.23 6.77 20.34 7.24A9.6 9.6 0 0121.26 9.47Q19.40 12.00 21.26 14.53A9.6 9.6 0 0120.34 16.76Q17.23 17.23 16.76 20.34A9.6 9.6 0 0114.53 21.26Q12.00 19.40 9.47 21.26A9.6 9.6 0 017.24 20.34Q6.77 17.23 3.66 16.76A9.6 9.6 0 012.74 14.53Q4.60 12.00 2.74 9.47A9.6 9.6 0 013.66 7.24Q6.77 6.77 7.24 3.66A9.6 9.6 0 019.47 2.74Z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button type="button" id="newChatSide" aria-label="Nuevo chat"><svg viewBox="724 724 484 484" aria-hidden="true"><path d="M938 1108Q952 1109 966 1109C1082 1109 1176 1033 1176 940S1082 773 966 773S757 848 757 940C757 997 793 1047 847 1079Q842 1119 820 1150C821 1168 883 1158 938 1108ZM1028 872V969M979 921H1077"/></svg></button></div></aside>
+<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="settingsBox" hidden><button type="button" id="themeBtn">Personalizar colores</button><div id="themeBox" hidden></div><button type="button" id="personaBtn">Personalidad de BAGAC</button><button type="button" id="change">Cambiar clave</button></div><div id="drawerFoot"><button type="button" id="settingsBtn" aria-label="Configuración" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.47 2.74Q12.00 4.60 14.53 2.74A9.6 9.6 0 0116.76 3.66Q17.23 6.77 20.34 7.24A9.6 9.6 0 0121.26 9.47Q19.40 12.00 21.26 14.53A9.6 9.6 0 0120.34 16.76Q17.23 17.23 16.76 20.34A9.6 9.6 0 0114.53 21.26Q12.00 19.40 9.47 21.26A9.6 9.6 0 017.24 20.34Q6.77 17.23 3.66 16.76A9.6 9.6 0 012.74 14.53Q4.60 12.00 2.74 9.47A9.6 9.6 0 013.66 7.24Q6.77 6.77 7.24 3.66A9.6 9.6 0 019.47 2.74Z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button type="button" id="newChatSide" aria-label="Nuevo chat"><svg viewBox="724 724 484 484" aria-hidden="true"><path d="M938 1108Q952 1109 966 1109C1082 1109 1176 1033 1176 940S1082 773 966 773S757 848 757 940C757 997 793 1047 847 1079Q842 1119 820 1150C821 1168 883 1158 938 1108ZM1028 872V969M979 921H1077"/></svg></button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -726,9 +729,18 @@ const GRAPH_RULE=' GRÁFICAS DE PASTEL (circulares): responde con una frase brev
 const THEME_KEYS=[['bg','Fondo'],['card','Paneles y mensajes'],['ink','Letras'],['green','Botones y detalles'],['line','Bordes']];
 const THEMES={'Verde':['#07120d','#111a16','#e6efea','#3fd66f','#24503a'],'Azul':['#080b14','#10162a','#e8ecf8','#6ea8ff','#2b3a6b'],
   'Morado':['#100a18','#1c1229','#f0e9f8','#b57bff','#46306a'],'Rojo':['#140808','#221010','#f8eaea','#ff6b6b','#6a2b2b'],
-  'Rosa':['#fff0f6','#ffffff','#3a1426','#d6337a','#f3b6d0'],'Claro':['#f5f7f6','#ffffff','#111a16','#15803d','#cbd8d0'],'Negro':['#000000','#111111','#ffffff','#d4d4d4','#333333']};
+  'Rosa':['#fff0f6','#ffffff','#3a1426','#d6337a','#f3b6d0'],'Claro':['#f5f7f6','#ffffff','#111a16','#15803d','#cbd8d0'],'Negro':['#000000','#111111','#ffffff','#d4d4d4','#333333'],
+  'Naranja':['#150c05','#23150a','#fbeee2','#ff8f3d','#6b3d1a'],'Ámbar':['#141005','#221b08','#faf3dc','#ffc533','#665217'],
+  'Turquesa':['#041314','#0a2224','#e2f7f6','#2dd4bf','#1c5a57'],'Cian':['#04121a','#09202d','#e3f4fc','#22c7f2','#18536b'],
+  'Índigo':['#0c0b1e','#151433','#ecebfa','#818cf8','#34327a'],'Fucsia':['#160616','#260c26','#fbe9fb','#f04ae0','#6e1f68'],
+  'Vino':['#16060b','#260c15','#f8e8ec','#e0527a','#671f36'],'Lima':['#0d1204','#171f08','#f1f8de','#a3e635','#475f18'],
+  'Café':['#140f0b','#231b14','#f3eae0','#d2a679','#5c4633'],'Gris':['#121316','#1d1f24','#eceef2','#9aa4b8','#3d424e'],
+  'Océano':['#03101f','#08203a','#e4f0ff','#3b9dff','#164a80'],'Cielo':['#eef7ff','#ffffff','#0d2538','#0369a1','#bcdcf2'],
+  'Menta':['#eefcf5','#ffffff','#0f2e21','#047857','#bfe8d5'],'Lavanda':['#f6f2ff','#ffffff','#241742','#6d28d9','#d9ccf7'],
+  'Durazno':['#fff4ec','#ffffff','#3d1f0f','#c2410c','#f6d0b8']};
 function paintTheme(colors){
   const style=document.body.style,names=[...THEME_KEYS.map(k=>k[0]),'mut','on'];
+  document.body.toggleAttribute('data-custom',!!colors);
   if(!colors){names.forEach(n=>style.removeProperty('--'+n));style.removeProperty('color-scheme');return}
   const light=h=>{const n=parseInt(h.slice(1),16);return((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>140};
   THEME_KEYS.forEach(([k],i)=>style.setProperty('--'+k,colors[i]));
@@ -748,7 +760,11 @@ function themePanel(){
   box.textContent='';
   const sync=()=>inputs.forEach((x,i)=>x.value=(theme||['#000000','#000000','#ffffff','#0000ff','#000000'])[i]);
   const add=(text,action)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=()=>{action();sync()};box.append(b)};
-  Object.entries(THEMES).forEach(([name,colors])=>add(name,()=>setTheme([...colors])));
+  Object.entries(THEMES).forEach(([name,colors])=>{
+    add(name,()=>setTheme([...colors]));
+    const st=box.lastChild.style;box.lastChild.className='swatch';
+    st.setProperty('background',colors[0],'important');st.setProperty('color',colors[2],'important');st.setProperty('border-color',colors[3],'important');
+  });
   THEME_KEYS.forEach(([,text],i)=>{
     const label=document.createElement('label'),input=document.createElement('input');
     input.type='color';input.oninput=()=>{const next=[...(theme||['#000000','#000000','#ffffff','#0000ff','#000000'])];next[i]=input.value;setTheme(next)};
@@ -786,7 +802,7 @@ function openConversation(id){
 function newConversation(){
   if(busy)return;closePanel();currentConversationId=conversations.find(x=>isBlank(x,codeMode))?.id||makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';showHistory(false);saveHistory();$('q').focus();
 }
-function storeHistory(){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){}}
+function storeHistory(){conversations.sort((a,b)=>!!b.pinned-!!a.pinned||b.updated-a.updated);try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){}}
 function chatMenu(id){
   if(busy||document.getElementById('chatMenu'))return;
   const back=document.createElement('div'),box=document.createElement('div');back.id='chatMenu';back.append(box);
@@ -926,7 +942,11 @@ function initHistory(){
 function setSection(code){
   if(busy)return;codeMode=code;document.body.classList.toggle('codemode',code);
   document.querySelector('header h1').innerHTML=code?'BAGAC<span class="codeword">&lt;CODE/&gt;</span>':'BAGAC';
-  $('codeTab').textContent=code?'← Volver a BAGAC':'</> BAGAC CODE';
+  const tab=$('codeTab');tab.classList.toggle('back',!!code);
+  // En modo code la flecha va junto a la X
+  if(code)$('closeHistory').before(tab);else $('historyList').before(tab);
+  if(code){tab.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';tab.setAttribute('aria-label','Volver a BAGAC')}
+  else{tab.textContent='</> BAGAC CODE';tab.removeAttribute('aria-label')}
   $('q').dataset.hint=code?'Describe tu programa o pega tu código':'Escribe aquí';
   const empty=conversations.find(x=>!x.messages.length&&!!x.code===code);
   currentConversationId=empty?empty.id:makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';saveHistory();
@@ -2685,6 +2705,9 @@ async function send(){
   const wantsGraph=!codeMode&&!isQR&&!praise&&(/gr[aá]fi|pastel|model[ao]|logo|esqueleto|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
   const wantsImage=!codeMode&&!isQR&&/(gener|crea|haz|hazme|dise[ñn]a|edita|convierte).{0,40}(imagen|fotograf[ií]a|\bfoto\b|ilustraci[oó]n|wallpaper|fondo de pantalla|p[oó]ster)/i.test(typed)&&!/3d|gr[aá]fi/i.test(typed);
   const simple=!codeMode&&(!isQR&&!wantsImage&&praise||!isQR&&!wantsImage&&!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation));
+  // La conversación en la que se escribe sube de inmediato
+  const talking_=conversations.find(x=>x.id===currentConversationId);
+  if(talking_){talking_.updated=Date.now();storeHistory();drawHistory()}else saveHistory();
   const out=say('');
   out.hidden=true;
   // Panel separado con avances observables; no muestra razonamiento privado literal.
@@ -2966,6 +2989,41 @@ $('call').onpointerdown=e=>{startY=e.clientY;$('call').setPointerCapture(e.point
 $('call').onpointermove=e=>{if(startY===null)return;moved=Math.max(0,startY-e.clientY);$('call').style.transform=`translateY(${-moved}px)`;$('call').style.opacity=String(Math.max(.3,1-moved/500))};
 $('call').onpointerup=()=>{const far=moved>130;release();if(far)hang()};
 $('call').onpointercancel=release;
+</script>
+<script>
+// Animación "Black Hole 1.0": escritura letra por letra con efecto de foco (solo en modo code y con el menú abierto)
+(()=>{
+  const brand=document.querySelector('#drawerHead .brand'),drawer=$('drawer'),tab=$('codeTab');
+  const TYPE=2.8,HOLD=2.1;
+  const KEYS=[[0,.96,.65],[.06,.42,.05],[.12,1,1],[.18,.55,.2],[.24,.98,.85],[.3,.38,0],[.35,1,1],[.42,.48,.12],[.49,.94,.72],[.56,.36,0],[.63,1,.95],[.7,.44,.08],[.77,.98,.88],[.84,.39,0],[.91,1,.96],[1,.92,.55]];
+  const flicker=p=>{for(let i=1;i<KEYS.length;i++){const a=KEYS[i-1],b=KEYS[i];if(p<=b[0]){const k=(p-a[0])/(b[0]-a[0]);return[a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]}}return[.92,.55]};
+  let frame=0,start=0,chars=[];
+  const bulb=(o,g)=>{brand.style.opacity=o.toFixed(3);brand.style.textShadow=g>.02?`0 0 7px color-mix(in srgb,currentColor ${Math.round(g*50)}%,transparent),0 0 15px color-mix(in srgb,currentColor ${Math.round(g*25)}%,transparent)`:'none'};
+  const show=(n,cursor)=>chars.forEach((c,i)=>{c.classList.toggle('on',i<n);c.classList.toggle('cur',!!cursor&&i===n-1)});
+  function tick(now){
+    const t=(now-start)/1000;
+    if(t<TYPE){const p=t/TYPE;show(Math.min(chars.length,Math.max(1,Math.floor(p*(chars.length+.5)))),true);bulb(...flicker(p))}
+    // Ya escritas, las letras se quedan y solo sigue el efecto de foco
+    else{show(chars.length);const[o,g]=flicker((t-TYPE)/HOLD*1.4%1);bulb(Math.max(.35,o),Math.min(1,g*1.15))}
+    frame=requestAnimationFrame(tick);
+  }
+  function update(){
+    cancelAnimationFrame(frame);
+    // Al cerrar el menú se congela lo que iba escrito, sin completarlo de golpe
+    if(tab.classList.contains('back')&&!drawer.classList.contains('open')&&chars.length&&brand.contains(chars[0]))return;
+    bulb(1,0);
+    if(!tab.classList.contains('back')){brand.textContent='BAGAC';brand.removeAttribute('aria-label');return}
+    brand.textContent='';chars=[];brand.setAttribute('aria-label','BAGAC Black Hole 1.0');
+    ['BAGAC','Black Hole 1.0'].forEach((text,n)=>{const line=document.createElement('span');line.className=n?'lk lk2':'lk';line.setAttribute('aria-hidden','true');
+      for(const ch of text){const c=document.createElement('span');c.className='ch';c.textContent=ch;line.append(c);chars.push(c)}brand.append(line)});
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches){show(chars.length);return}
+    if(!drawer.classList.contains('open'))return;
+    start=performance.now();frame=requestAnimationFrame(tick);
+  }
+  let state='';
+  new MutationObserver(()=>{const next=tab.classList.contains('back')+' '+drawer.classList.contains('open');if(next!==state){state=next;update()}})
+    .observe(drawer,{subtree:true,attributes:true,attributeFilter:['class']});
+})();
 </script>
 </body>
 </html>
