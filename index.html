@@ -427,6 +427,20 @@ body.codemode .code button{margin-right:6px}
     #menu #voice,#menu #phone{display:none}
     #pair button{width:48px}
     #q:empty::before{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    /* Brillo en las letras de la portada del chat */
+    body:not(.codemode) header h1,header p{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;background-size:320% 100%,100% 100%;background-position:100% 0,0 0}
+    body:not(.codemode) header h1{background-image:linear-gradient(112deg,transparent 41%,#1e40ff47 45%,#93c5fda6 47.5%,#fffcf5 50%,#93c5fda6 52.5%,#1e40ff47 55%,transparent 59%),linear-gradient(180deg,var(--ink) 0%,var(--ink) 30%,color-mix(in srgb,var(--ink) 62%,var(--bg)) 100%);animation:brillo-titulo 7s cubic-bezier(.38,.05,.22,1) infinite}
+    header p{background-image:linear-gradient(112deg,transparent 42%,#3b82f659 46%,#bfdbfed9 48.5%,#fff 50%,#bfdbfed9 51.5%,#3b82f659 54%,transparent 58%),linear-gradient(180deg,#3b82f6,#1e40ff 48%,#1725b8);filter:drop-shadow(0 1px 8px #1e40ff38);animation:brillo-sub 7s cubic-bezier(.38,.05,.22,1) infinite}
+    @keyframes brillo-titulo{0%,4%{background-position:100% 0,0 0}42%,100%{background-position:0 0,0 0}}
+    @keyframes brillo-sub{0%,34%{background-position:100% 0,0 0}78%,100%{background-position:0 0,0 0}}
+    @media (prefers-reduced-motion:reduce){header h1,header p{animation:none!important}}
+    #persona{width:min(92vw,440px);margin:60px auto auto;padding:16px;background:#1d1d1f;color:#fff;border:1px solid #3d3d3d;border-radius:18px;box-sizing:border-box}
+    #persona::backdrop{background:#000b}
+    #persona label{display:block;font-weight:700;margin-bottom:10px}
+    #persona textarea{width:100%;box-sizing:border-box;background:#000;color:#fff;border:1px solid #444;border-radius:12px;padding:12px;font:inherit;resize:none}
+    #persona div{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+    #persona button{margin:0;padding:10px 16px;border:0;border-radius:12px;background:#2a2a2c;color:#fff;font:inherit}
+    #persona button:last-child{background:#0000ff}
 </style>
 </head>
 <body>
@@ -460,7 +474,7 @@ body.codemode .code button{margin-right:6px}
 <div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe aquí" enterkeyhint="enter"></div><div id="pair"><button type="button" id="micBtn" aria-label="Grabar audio"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button type="button" id="waveBtn" aria-label="Llamada de voz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2M7 8v8M11 3v18M14.5 9v6M18 6v12M21.5 11v2"/></svg></button></div><button type="button" class="go" id="send">Enviar</button></div>
 </div>
 </main>
-<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">X</button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="settingsBox" hidden><button type="button" id="themeBtn">Personalizar colores</button><div id="themeBox" hidden></div><button type="button" id="change">Cambiar clave</button></div><div id="drawerFoot"><button type="button" id="settingsBtn" aria-label="Configuración" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.47 2.74Q12.00 4.60 14.53 2.74A9.6 9.6 0 0116.76 3.66Q17.23 6.77 20.34 7.24A9.6 9.6 0 0121.26 9.47Q19.40 12.00 21.26 14.53A9.6 9.6 0 0120.34 16.76Q17.23 17.23 16.76 20.34A9.6 9.6 0 0114.53 21.26Q12.00 19.40 9.47 21.26A9.6 9.6 0 017.24 20.34Q6.77 17.23 3.66 16.76A9.6 9.6 0 012.74 14.53Q4.60 12.00 2.74 9.47A9.6 9.6 0 013.66 7.24Q6.77 6.77 7.24 3.66A9.6 9.6 0 019.47 2.74Z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button type="button" id="newChatSide" aria-label="Nuevo chat"><svg viewBox="724 724 484 484" aria-hidden="true"><path d="M938 1108Q952 1109 966 1109C1082 1109 1176 1033 1176 940S1082 773 966 773S757 848 757 940C757 997 793 1047 847 1079Q842 1119 820 1150C821 1168 883 1158 938 1108ZM1028 872V969M979 921H1077"/></svg></button></div></aside>
+<div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto">X</button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="settingsBox" hidden><button type="button" id="themeBtn">Personalizar colores</button><div id="themeBox" hidden></div><button type="button" id="personaBtn">Personalidad de BAGAC</button><button type="button" id="change">Cambiar clave</button></div><div id="drawerFoot"><button type="button" id="settingsBtn" aria-label="Configuración" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.47 2.74Q12.00 4.60 14.53 2.74A9.6 9.6 0 0116.76 3.66Q17.23 6.77 20.34 7.24A9.6 9.6 0 0121.26 9.47Q19.40 12.00 21.26 14.53A9.6 9.6 0 0120.34 16.76Q17.23 17.23 16.76 20.34A9.6 9.6 0 0114.53 21.26Q12.00 19.40 9.47 21.26A9.6 9.6 0 017.24 20.34Q6.77 17.23 3.66 16.76A9.6 9.6 0 012.74 14.53Q4.60 12.00 2.74 9.47A9.6 9.6 0 013.66 7.24Q6.77 6.77 7.24 3.66A9.6 9.6 0 019.47 2.74Z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button type="button" id="newChatSide" aria-label="Nuevo chat"><svg viewBox="724 724 484 484" aria-hidden="true"><path d="M938 1108Q952 1109 966 1109C1082 1109 1176 1033 1176 940S1082 773 966 773S757 848 757 940C757 997 793 1047 847 1079Q842 1119 820 1150C821 1168 883 1158 938 1108ZM1028 872V969M979 921H1077"/></svg></button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
@@ -510,12 +524,21 @@ async function loadImage(id){
 async function restoreImages(el,m){
   for(const id of m.imgs||[]){const url=await loadImage(id);if(url)preview(el,{type:'image/*',url,name:'Imagen'})}
 }
+// Los nombres automáticos no se repiten; los que pone el usuario se respetan
+const BLANK=/^Nueva conversación( \d+)?$/;
+function uniqueTitle(title,item){
+  let name=title,n=2;
+  while(conversations.some(x=>x!==item&&!!x.code===!!item.code&&x.title===name))name=title+' '+n++;
+  return name;
+}
+const isBlank=(x,code)=>!x.messages.length&&!x.renamed&&!!x.code===code;
 function saveHistory(){
   if(!currentConversationId)return;
   const first=chat.find(x=>x.role==='user'&&x.text?.trim());
   let item=conversations.find(x=>x.id===currentConversationId);
-  if(!item){item={id:currentConversationId,title:'Nueva conversación',updated:Date.now(),messages:[],code:codeMode};conversations.unshift(item)}
-  if(first&&(!item.title||item.title==='Nueva conversación'))item.title=first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación';
+  if(!item){item={id:currentConversationId,title:'',updated:Date.now(),messages:[],code:codeMode};conversations.unshift(item)}
+  if(!item.title)item.title=uniqueTitle('Nueva conversación',item);
+  if(first&&!item.renamed&&BLANK.test(item.title))item.title=uniqueTitle(first.text.replace(/\s+/g,' ').trim().slice(0,42)||'Nueva conversación',item);
   item.updated=Date.now();item.messages=chat.map(x=>({role:x.role,text:String(x.text||''),shown:x.shown,imgs:x.imgs}));
   autoTitle(item);
   conversations.sort((a,b)=>!!b.pinned-!!a.pinned||b.updated-a.updated);
@@ -585,7 +608,7 @@ function openConversation(id){
   $('status').textContent='';showHistory(false);drawHistory();
 }
 function newConversation(){
-  if(busy)return;closePanel();currentConversationId=makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';showHistory(false);saveHistory();$('q').focus();
+  if(busy)return;closePanel();currentConversationId=conversations.find(x=>isBlank(x,codeMode))?.id||makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';showHistory(false);saveHistory();$('q').focus();
 }
 function storeHistory(){try{localStorage.setItem(HISTORY_KEY,JSON.stringify(conversations.slice(0,60)))}catch(e){}}
 function chatMenu(id){
@@ -600,6 +623,17 @@ function renameConversation(id){
   const name=(prompt('Nombre del chat:',item.title)||'').trim().slice(0,60);if(!name)return;
   item.title=name;item.renamed=true;storeHistory();drawHistory();
 }
+function savedPersona(){try{return localStorage.getItem('bagac_persona')||''}catch(e){return''}}
+function persona(){const p=savedPersona();return p?'\n\nPersonalidad y forma de hablar que pidió el usuario (mantenla sin descuidar la exactitud): '+p:''}
+$('personaBtn').onclick=()=>{
+  const d=document.createElement('dialog');d.id='persona';
+  d.innerHTML='<label for="personaText">Personalidad de BAGAC</label><textarea id="personaText" rows="6" maxlength="1500" placeholder="Ejemplo: Eres alegre, hablas como mexicano y explicas todo con ejemplos sencillos."></textarea><div><button type="button">Cancelar</button><button type="button">Guardar</button></div>';
+  document.body.append(d);
+  const t=d.querySelector('textarea'),[cancel,save]=d.querySelectorAll('button');t.value=savedPersona();
+  cancel.onclick=()=>d.close();d.onclose=()=>d.remove();
+  save.onclick=()=>{try{localStorage.setItem('bagac_persona',t.value.trim());$('status').textContent=t.value.trim()?'Personalidad guardada':'Personalidad original'}catch(e){$('status').textContent='No se pudo guardar.'}d.close();showHistory(false)};
+  d.showModal();
+};
 function curChat(){return conversations.find(x=>x.id===currentConversationId)}
 function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(tag==='button')n.type='button';return n}
 function closePanel(){document.getElementById('panel')?.remove();document.querySelectorAll('.found').forEach(n=>n.classList.remove('found'))}
@@ -659,7 +693,7 @@ async function autoTitle(item){
     });
     const title=(await r.json()).candidates?.[0]?.content?.parts?.map(x=>x.text||'').join('').replace(/["*#\n]/g,'').trim().slice(0,60);
     const now=conversations.find(x=>x.id===item.id);
-    if(title&&now&&!now.renamed){now.title=title;storeHistory();drawHistory()}
+    if(title&&now&&!now.renamed){now.title=uniqueTitle(title,now);storeHistory();drawHistory()}
   }catch(e){}
 }
 function deleteConversation(id){
@@ -677,18 +711,24 @@ function initHistory(){
   conversations=conversations.filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.messages));
   conversations.sort((a,b)=>!!b.pinned-!!a.pinned||b.updated-a.updated);
   // Al abrir la página siempre empieza un chat nuevo (reutiliza uno vacío si ya existe)
-  const empty=conversations.find(x=>!x.messages.length&&!x.code);
+  // Quita chats vacíos sobrantes y numera los nombres automáticos repetidos
+  const empty=conversations.find(x=>isBlank(x,false)),emptyCode=conversations.find(x=>isBlank(x,true));
+  conversations=conversations.filter(x=>x.messages.length||x.renamed||x.pinned||x.project||x===empty||x===emptyCode);
+  for(const c of [...conversations].reverse())if(!c.renamed){const name=c.title;c.title='';c.title=uniqueTitle(name||'Nueva conversación',c)}
   currentConversationId=empty?empty.id:makeId();chat=[];saveHistory();
 }
 function setSection(code){
   if(busy)return;codeMode=code;document.body.classList.toggle('codemode',code);
   document.querySelector('header h1').innerHTML=code?'BAGAC<span class="codeword">&lt;CODE/&gt;</span>':'BAGAC';
   $('codeTab').textContent=code?'← Volver a BAGAC':'</> BAGAC CODE';
-  $('q').dataset.hint=code?'Describe tu programa o pega tu código':'Escribe tu consulta';
+  $('q').dataset.hint=code?'Describe tu programa o pega tu código':'Escribe aquí';
   const empty=conversations.find(x=>!x.messages.length&&!!x.code===code);
   currentConversationId=empty?empty.id:makeId();chat=[];$('log').textContent='';$('status').textContent='';clearAtt();$('q').value='';saveHistory();
 }
 $('codeTab').onclick=()=>{if(busy)return;setSection(!codeMode);showHistory(false)};
+// Los ajustes y colores se cierran al tocar cualquier otra cosa
+function closeSettings(){$('settingsBox').hidden=true;$('themeBox').hidden=true;$('settingsBtn').setAttribute('aria-expanded','false')}
+document.addEventListener('click',e=>{if(!e.target.closest('#settingsBox,#settingsBtn'))closeSettings()},true);
 $('settingsBtn').onclick=()=>{const box=$('settingsBox');box.hidden=!box.hidden;$('settingsBtn').setAttribute('aria-expanded',String(!box.hidden))};
 $('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChatSide').onclick=newConversation;
 
@@ -2244,7 +2284,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
         headers:{'Content-Type':'application/json','x-goog-api-key':key},
         signal:controller.signal,
         body:JSON.stringify({
-          systemInstruction:{parts:[{text:system}]},
+          systemInstruction:{parts:[{text:system+persona()}]},
           contents,
           ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
