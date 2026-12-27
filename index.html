@@ -3089,7 +3089,16 @@ faceBox.innerHTML='<div class="head"><i></i><span></span></div>';
 const headBox=faceBox.firstChild,drawBox=headBox.lastChild;
 // Postura de la cabeza: se mueve al hablar y se acerca al escuchar
 let beat=0,thinking=false,lastOut=null;
-function pose(rx=0,ry=0,tx=0,ty=0,z=0){for(const[k,v]of Object.entries({fx:ry*.9+'px',fy:-rx*.9+'px',rx:rx+'deg',ry:ry+'deg',tx:tx+'px',ty:ty+'px',z:z+'px'}))headBox.style.setProperty('--'+k,v)}
+// Giros: la cara da la vuelta a la bola, o la bola rueda completa
+let spins=0;
+function spin(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  if(spins++%2)faceBox.animate([{rotate:'0deg'},{rotate:spins%4?'360deg':'-360deg'}],{duration:900,easing:'ease-in-out'});
+  else drawBox.animate([{translate:'0',scale:'1',opacity:1},{translate:'34% 0',scale:'.25 1',opacity:0,offset:.4},{translate:'-34% 0',scale:'.25 1',opacity:0,offset:.6},{translate:'0',scale:'1',opacity:1}],{duration:850,easing:'ease-in-out'});
+}
+setInterval(()=>{if($('call').hidden||mood==='triste'||shown.startsWith('llora'))return;
+  if(!talking){const r=a=>Math.random()*2*a-a;pose(r(18),r(30),r(42),r(36),thinking?0:80);headBox.style.rotate=r(10)+'deg';if(Math.random()<.18)spin()}},1400);
+function pose(rx=0,ry=0,tx=0,ty=0,z=0){headBox.style.rotate='0deg';for(const[k,v]of Object.entries({fx:ry*.9+'px',fy:-rx*.9+'px',rx:rx+'deg',ry:ry+'deg',tx:tx+'px',ty:ty+'px',z:z+'px'}))headBox.style.setProperty('--'+k,v)}
 const lean=()=>pose(-3,0,0,0,80);
 const brows='<path d="M370 850L660 712M1272 712L1562 850" stroke-width="44"/>',
   wet=x=>`<ellipse cx="${x}" cy="1010" rx="135" ry="150"/><circle cx="${x}" cy="1040" r="78" style="fill:#fff;stroke:none"/><circle cx="${x+28}" cy="1010" r="26" style="fill:#10131b;stroke:none"/><circle cx="${x-30}" cy="1072" r="13" style="fill:#10131b;stroke:none"/>`,
@@ -3099,7 +3108,7 @@ let faceTimer,mood='normal',shown='';
 function face(name,mouth){
   const m=MOODS[name]||MOODS.normal,key=name+(mouth||'')+(talking?'1':'');
   if(key===shown)return;shown=key;
-  if(talking&&mouth){const side=Math.floor(++beat/4)%2?1:-1,nod=mouth==='a'?1:mouth==='o'?-1:0;pose(nod*13,side*(mouth==='e'?24:15),side*16,nod*14,20)}
+  if(talking&&mouth){const side=Math.floor(++beat/4)%2?1:-1,nod=mouth==='a'?1:mouth==='o'?-1:0;pose(nod*24||(beat%2?10:-10),side*(mouth==='e'?40:28),side*(beat%8<4?52:30),nod*48||(beat%2?18:-18),nod*30);headBox.style.rotate=side*(beat%8<4?14:7)+'deg';if(beat%22===0)spin()}
   drawBox.innerHTML=`<svg viewBox="200 560 1532 840" aria-hidden="true">${m.eyes}${MOUTHS[mouth]||(talking?'<ellipse cx="966" cy="1250" rx="62" ry="24"/>':m.mouth)}</svg>`;
 }
 const still=()=>clearInterval(faceTimer);
@@ -3447,5 +3456,7 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
 #face .sob{animation:sollozo .35s ease-in-out infinite alternate;transform-origin:966px 1290px;transform-box:view-box}
 @keyframes sollozo{to{transform:scale(1.08,.86)}}
 #call #state,#call #heard{position:relative;z-index:1}</style>
+<style>#face{width:min(58vw,270px)!important;margin:56px 0}
+#face .head{transition:transform .38s cubic-bezier(.3,1.5,.5,1),rotate .38s ease-out}</style>
 </body>
 </html>
