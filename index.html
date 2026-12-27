@@ -429,8 +429,8 @@ body.codemode .code button{margin-right:6px}
     #q:empty::before{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     /* Brillo en las letras de la portada del chat */
     header h1,header p{width:fit-content;max-width:100%;margin-left:auto;margin-right:auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;background-size:320% 100%,100% 100%;background-position:100% 0,0 0}
-    header h1{background-image:linear-gradient(112deg,transparent 41%,#1e40ff47 45%,#93c5fda6 47.5%,#fffcf5 50%,#93c5fda6 52.5%,#1e40ff47 55%,transparent 59%),linear-gradient(180deg,var(--ink) 0%,var(--ink) 30%,color-mix(in srgb,var(--ink) 62%,var(--bg)) 100%);animation:brillo-titulo 7s cubic-bezier(.38,.05,.22,1) infinite}
-    header p{background-image:linear-gradient(112deg,transparent 42%,#3b82f659 46%,#bfdbfed9 48.5%,#fff 50%,#bfdbfed9 51.5%,#3b82f659 54%,transparent 58%),linear-gradient(180deg,#3b82f6,#1e40ff 48%,#1725b8);filter:drop-shadow(0 1px 8px #1e40ff38);animation:brillo-sub 7s cubic-bezier(.38,.05,.22,1) infinite}
+    header h1{background-image:linear-gradient(112deg,transparent 41%,#1e40ff47 45%,#93c5fda6 47.5%,#fffcf5 50%,#93c5fda6 52.5%,#1e40ff47 55%,transparent 59%),linear-gradient(180deg,var(--ink) 0%,var(--ink) 30%,color-mix(in srgb,var(--ink) 62%,var(--bg)) 100%);animation:brillo-titulo 5.8s cubic-bezier(.38,.05,.22,1) infinite}
+    header p{background-image:linear-gradient(112deg,transparent 42%,#3b82f659 46%,#bfdbfed9 48.5%,#fff 50%,#bfdbfed9 51.5%,#3b82f659 54%,transparent 58%),linear-gradient(180deg,#3b82f6,#1e40ff 48%,#1725b8);filter:drop-shadow(0 1px 8px #1e40ff38);animation:brillo-sub 5.8s cubic-bezier(.38,.05,.22,1) infinite}
     @keyframes brillo-titulo{0%,4%{background-position:100% 0,0 0}42%,100%{background-position:0 0,0 0}}
     @keyframes brillo-sub{0%,34%{background-position:100% 0,0 0}78%,100%{background-position:0 0,0 0}}
     @media (prefers-reduced-motion:reduce){header h1,header p{animation:none!important}}
@@ -3053,11 +3053,11 @@ $('call').onpointercancel=release;
     .observe(drawer,{subtree:true,attributes:true,attributeFilter:['class']});
 })();
 </script>
-<style>#toBottom{position:fixed;left:50%;transform:translateX(-50%);width:42px;height:42px;padding:0;border:0;border-radius:50%;background:#2a2b2e;display:flex;align-items:center;justify-content:center;z-index:20;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;-webkit-tap-highlight-color:transparent}#toBottom.show{opacity:1;visibility:visible}#toBottom svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
+<style>#toBottom{position:fixed;left:50%;transform:translateX(-50%);width:42px;height:42px;padding:0;border:0;border-radius:50%;background:rgba(42,43,46,.65);display:flex;align-items:center;justify-content:center;z-index:20;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;-webkit-tap-highlight-color:transparent}#toBottom.show{opacity:1;visibility:visible}#toBottom svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
 <button type="button" id="toBottom" aria-label="Ir al final del chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button>
 <script>(()=>{const b=document.getElementById('toBottom'),bar=document.getElementById('bar'),log=document.getElementById('log');
-const update=()=>{const far=log.children.length>0&&document.documentElement.scrollHeight-innerHeight-scrollY>150;if(far)b.style.bottom=(innerHeight-bar.getBoundingClientRect().top+12)+'px';b.classList.toggle('show',far)};
-addEventListener('scroll',update,{passive:true});addEventListener('resize',update);new ResizeObserver(update).observe(document.body);
+let moving=0;const update=()=>{const menu=document.querySelector('#menu.open,#drawer.open,dialog[open]');const far=!moving&&!menu&&log.children.length>0&&document.documentElement.scrollHeight-innerHeight-scrollY>150;if(far)b.style.bottom=(innerHeight-bar.getBoundingClientRect().top+12)+'px';b.classList.toggle('show',far)};
+addEventListener('scroll',()=>{clearTimeout(moving);moving=setTimeout(()=>{moving=0;update()},600);update()},{passive:true});addEventListener('resize',update);new MutationObserver(update).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','open','hidden']});new ResizeObserver(update).observe(document.body);
 b.onclick=()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'})})();</script>
 </body>
 </html>
