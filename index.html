@@ -2739,16 +2739,21 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   throw Error(lastError==='el servidor no respondió'?'Se agotó el tiempo de espera. Inténtalo otra vez.':lastError);
 }
 function typer(el){
-  let target='',shown=0,done=null;
+  // Sigue el texto mientras se genera; si el usuario sube, se detiene hasta que vuelva al final
+  let target='',shown=0,done=null,follow=true,last=scrollY;
+  const gap=()=>document.documentElement.scrollHeight-innerHeight-scrollY;
+  const watch=()=>{if(scrollY<last-2)follow=gap()<8;else if(gap()<80)follow=true;last=scrollY};
+  addEventListener('scroll',watch,{passive:true});
+  const end=()=>{clearInterval(timer);removeEventListener('scroll',watch)};
   const timer=setInterval(()=>{
     if(shown<target.length){
       shown=target.length;
       el.textContent=target.slice(0,shown);
-      if(innerHeight+scrollY>document.body.scrollHeight-160)scrollTo(0,document.body.scrollHeight);
-    }else if(done){clearInterval(timer);done()}
+      if(follow){scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});last=scrollY}
+    }else if(done){end();done()}
   },40);
   return{add:t=>{if(!t.startsWith(target.slice(0,shown)))shown=0;target=t},
-    finish:()=>new Promise(ok=>done=ok),stop:()=>clearInterval(timer)};
+    finish:()=>new Promise(ok=>done=ok),stop:end};
 }
 function evaluateQuickMath(input){
   let expr=input.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
