@@ -3089,8 +3089,12 @@ faceBox.innerHTML='<div class="head"><i></i><span></span></div>';
 const headBox=faceBox.firstChild,drawBox=headBox.lastChild;
 // Postura de la cabeza: se mueve al hablar y se acerca al escuchar
 let beat=0,thinking=false,lastOut=null;
-function pose(rx=0,ry=0,tx=0,ty=0,z=0){for(const[k,v]of Object.entries({rx:rx+'deg',ry:ry+'deg',tx:tx+'px',ty:ty+'px',z:z+'px'}))headBox.style.setProperty('--'+k,v)}
-const lean=()=>pose(-4,0,0,6,150);
+function pose(rx=0,ry=0,tx=0,ty=0,z=0){for(const[k,v]of Object.entries({fx:ry*.9+'px',fy:-rx*.9+'px',rx:rx+'deg',ry:ry+'deg',tx:tx+'px',ty:ty+'px',z:z+'px'}))headBox.style.setProperty('--'+k,v)}
+const lean=()=>pose(-3,0,0,0,80);
+const brows='<path d="M370 850L660 712M1272 712L1562 850" stroke-width="44"/>',
+  wet=x=>`<ellipse cx="${x}" cy="1010" rx="135" ry="150"/><circle cx="${x}" cy="1040" r="78" style="fill:#fff;stroke:none"/><circle cx="${x+28}" cy="1010" r="26" style="fill:#10131b;stroke:none"/><circle cx="${x-30}" cy="1072" r="13" style="fill:#10131b;stroke:none"/>`,
+  tear=(x,d)=>`<path class="tear" style="animation-delay:${d}s" d="M${x} 1150q52 78 0 106q-52-28 0-106z"/>`;
+MOODS.llora=MOODS.triste={eyes:brows+wet(506)+wet(1426)+'<path d="M380 1165q126 55 252 0M1300 1165q126 55 252 0"/>'+tear(420,0)+tear(590,.55)+tear(1340,.3)+tear(1510,.85),mouth:'<path class="sob" d="M835 1345Q900 1215 966 1250Q1032 1215 1097 1345Q966 1290 835 1345z"/>'};
 let faceTimer,mood='normal',shown='';
 function face(name,mouth){
   const m=MOODS[name]||MOODS.normal,key=name+(mouth||'')+(talking?'1':'');
@@ -3112,6 +3116,7 @@ function isEcho(heard){
 }
 function deaf(){if(ear){ear.onresult=ear.onend=ear.onerror=null;ear.abort();ear=null}}
 function hush(){still();turn++;talking='';speechSynthesis.cancel()}
+let tries=0;
 function listen(id){
   if(id!==call)return;
   deaf();
@@ -3119,7 +3124,7 @@ function listen(id){
   if(!talking&&!thinking){phase('');face(mood);lean()}
   ear=new Recognition();ear.lang='es-MX';ear.interimResults=true;
   ear.onresult=e=>{
-    const r=e.results[e.results.length-1],heard=r[0].transcript;
+    tries=0;const r=e.results[e.results.length-1],heard=r[0].transcript;
     if(isEcho(heard))return;
     if(talking){saidAt=performance.now();hush();phase('');face('sorprendido')}
     lean();
@@ -3130,13 +3135,13 @@ function listen(id){
     if(e.error==='not-allowed'||e.error==='service-not-allowed')fatal='Dale permiso de micrófono a la página.';
     else if(e.error==='network'||e.error==='audio-capture')fatal='No pude usar el reconocimiento de voz.';
   };
-  ear.onend=()=>{if(id!==call||done)return;if(fatal){phase(fatal);face('triste')}else setTimeout(()=>{if(id===call)listen(id)},250)};
+  ear.onend=()=>{if(id!==call||done)return;if(fatal&&(fatal.startsWith('Dale')||++tries>5)){tries=0;phase(fatal);still();talking='';shown='';face('llora');pose(6,0,0,-10,-330)}else setTimeout(()=>{if(id===call)listen(id)},fatal?1200:250)};
   try{ear.start()}catch(e){setTimeout(()=>listen(id),500)}
 }
 async function answer(id,q){
   if(thinking&&lastOut&&lastOut.textContent==='…')lastOut.remove();
   const mine=++turn,alive=()=>id===call&&mine===turn;
-  $('heard').textContent=q;phase('Pensando…');still();face('pensando');say(q,'u');const out=say('…');
+  $('heard').textContent=q;phase('');still();face('pensando');say(q,'u');const out=say('…');
   thinking=true;lastOut=out;pose(8,-18,0,-8,0);setTimeout(()=>{if(alive()&&thinking)listen(id)},250);
   const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Tu trato es normal y natural, como el de cualquier persona: cordial y claro. No uses apodos ni frases de cariño (como mi amor, mi cielo o mi vida), aunque mensajes anteriores de esta conversación los tengan.';
   const feeling=' Empieza SIEMPRE con una sola etiqueta de tu estado de ánimo según lo que se está hablando: [feliz], [triste], [enojado], [sorprendido], [pena], [carino] o [normal]. Si te cuentan algo triste usa [triste]; si es una injusticia o te piden enojarte, [enojado]. La etiqueta no se lee en voz alta.';
@@ -3151,7 +3156,7 @@ async function answer(id,q){
     pending++;talking=lastSaid=(talking+' '+piece).trim();
     const u=utterance(piece);u.addEventListener('end',()=>{pending--;finish()});u.addEventListener('error',()=>{pending--;finish()});
     speechSynthesis.speak(u);
-    if(!started){started=true;thinking=false;pose(0,0,0,0,20);phase('Hablando…');listen(id)}
+    if(!started){started=true;thinking=false;pose(0,0,0,0,20);phase('');listen(id)}
   };
   // Habla cada frase en cuanto llega, sin esperar la respuesta completa
   const feed=(full,end)=>{
@@ -3433,5 +3438,14 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
 #face .head span svg{width:80%!important}
 @keyframes flota{50%{translate:0 -10px}}
 @media (prefers-reduced-motion:reduce){#face{animation:none}#face .head{transition:none}}</style>
+<style>#face{width:min(66vw,300px)!important;margin:20px 0}
+#face .head{transform:translate3d(var(--tx,0px),var(--ty,0px),var(--z,0px));transition:transform .45s ease-out}
+#face .head span{transition:transform .28s ease-out;transform:translate3d(var(--fx,0px),var(--fy,0px),40px) rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg))}
+#face .head span svg{width:74%!important;overflow:visible}
+#face .tear{fill:#bfe0ff;stroke:#bfe0ff;stroke-width:10;animation:lagrima 1.25s ease-in infinite backwards}
+@keyframes lagrima{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(520px);opacity:0}}
+#face .sob{animation:sollozo .35s ease-in-out infinite alternate;transform-origin:966px 1290px;transform-box:view-box}
+@keyframes sollozo{to{transform:scale(1.08,.86)}}
+#call #state,#call #heard{position:relative;z-index:1}</style>
 </body>
 </html>
