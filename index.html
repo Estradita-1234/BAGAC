@@ -3053,5 +3053,11 @@ $('call').onpointercancel=release;
     .observe(drawer,{subtree:true,attributes:true,attributeFilter:['class']});
 })();
 </script>
+<style>#toBottom{position:fixed;left:50%;transform:translateX(-50%);width:42px;height:42px;padding:0;border:0;border-radius:50%;background:#2a2b2e;display:flex;align-items:center;justify-content:center;z-index:20;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;-webkit-tap-highlight-color:transparent}#toBottom.show{opacity:1;visibility:visible}#toBottom svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style>
+<button type="button" id="toBottom" aria-label="Ir al final del chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button>
+<script>(()=>{const b=document.getElementById('toBottom'),bar=document.getElementById('bar'),log=document.getElementById('log');
+const update=()=>{const far=log.children.length>0&&document.documentElement.scrollHeight-innerHeight-scrollY>150;if(far)b.style.bottom=(innerHeight-bar.getBoundingClientRect().top+12)+'px';b.classList.toggle('show',far)};
+addEventListener('scroll',update,{passive:true});addEventListener('resize',update);new ResizeObserver(update).observe(document.body);
+b.onclick=()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'})})();</script>
 </body>
 </html>
