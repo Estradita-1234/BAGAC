@@ -1046,7 +1046,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('#settingsBox,#settin
 $('settingsBtn').onclick=()=>{const box=$('settingsBox');if(box.hidden)$('themeBox').hidden=true;box.hidden=!box.hidden;$('settingsBtn').setAttribute('aria-expanded',String(!box.hidden))};
 $('historyToggle').onclick=()=>showHistory(true);$('closeHistory').onclick=()=>showHistory(false);$('drawerShade').onclick=()=>showHistory(false);$('newChatSide').onclick=newConversation;
 
-const NEON=['#ff3fd0','#36b6ff','#ffffff','#ffe34d','#ff7a3d'];
+const NEON=['#60a5fa','#f472b6','#34d399','#fbbf24','#a78bfa'];
 function animalParts(f){
   // largo, grosor, alto de pata, radio de pata, cuello x, cuello z, cabeza, largo y radio del hocico, orejas, cola
   const S={vaca:[1.55,.82,1.45,.18,.75,.45,.44,.62,.28,'lado','larga'],caballo:[1.45,.66,1.85,.14,.85,1.15,.35,.68,.2,'punta','crin'],
@@ -1809,14 +1809,14 @@ function graph(spec){
   if(spec.figuras)return figure(spec);
   const is3=spec.dim===3,vars=spec.variables||(is3?['x','y']:['x']);
   const axes=spec.ejes||(is3?[vars[0],vars[1],'z']:[vars[0],'y']);
-  const params={},clean=t=>String(t).replace(/^[^=<>]*=/,'').replace(/\bsen\b/g,'sin').replace(/\bln\b/g,'log');
+  const params={},clean=t=>String(t).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^'+[...m].map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join('')).replace(/^[^=<>]*=/,'').replace(/\bsen\b/g,'sin').replace(/\bln\b/g,'log');
   let fns=spec.funciones.map(f=>({text:clean(f),fn:window.math_.compile(clean(f))}));
   const box=document.createElement('div'),cv=document.createElement('canvas');box.className='graph';box.append(cv);
   const r=spec.rango||{},start={x:r[axes[0]]||r.x||[-10,10],y:r[axes[1]]||r.y||[-10,10]};
   let X=[...start.x],Y=[...start.y],yaw=-.7,pitch=.5,scale=1,frame=0,cache,cacheKey;
   const field=(label,input)=>{const l=document.createElement('label'),b=document.createElement('b');b.textContent=label;l.append(b,...input);box.append(l)};
   fns.forEach((f,i)=>{
-    const t=document.createElement('input');t.type='text';t.value=f.text;t.style.color=NEON[i%NEON.length];
+    const t=document.createElement('input');t.type='text';t.className='feq';t.value=f.text.replace(/\^(\d+)/g,(_,n)=>[...n].map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join(''));t.setAttribute('aria-label','Fórmula');t.style.color=NEON[i%NEON.length];
     t.onchange=()=>{try{const s=clean(t.value),fn=window.math_.compile(s);fn.evaluate(scope(1,1));fns[i]={text:s,fn};t.style.borderColor=''}catch(e){t.style.borderColor='#f55'}draw()};
     field((is3?axes[2]:axes[1])+' =',[t]);
   });
@@ -1838,22 +1838,22 @@ function graph(spec){
   }
   function paint(){
     frame=0;const W=cv.clientWidth,H=320,d=Math.min(2,devicePixelRatio||1);if(!W)return;
-    cv.width=W*d;cv.height=H*d;const g=cv.getContext('2d');g.scale(d,d);g.fillStyle='#000';g.fillRect(0,0,W,H);g.font='11px sans-serif';
-    const label=(t,x,y)=>{g.shadowBlur=0;g.fillStyle='#8dffa8';g.fillText(t,x,y)};
+    cv.width=W*d;cv.height=H*d;const g=cv.getContext('2d');g.scale(d,d);g.fillStyle='#10131a';g.fillRect(0,0,W,H);g.font='12px system-ui,sans-serif';g.lineCap=g.lineJoin='round';
+    const label=(t,x,y)=>{g.shadowBlur=0;g.fillStyle='#98a2b8';g.fillText(t,x,y)};
     if(!is3){
       const px=x=>(x-X[0])/(X[1]-X[0])*W,py=y=>H-(y-Y[0])/(Y[1]-Y[0])*H;
       for(const [R,horizontal] of [[X,false],[Y,true]]){
         const step=nice(R[1]-R[0]);
         for(let v=Math.ceil(R[0]/step)*step;v<=R[1];v+=step){
           const zero=Math.abs(v)<step/2,pts=horizontal?[[0,py(v)],[W,py(v)]]:[[px(v),0],[px(v),H]];
-          path(g,pts,zero?'#39ff6a':'#12642a',zero?10:3,zero?2:1);
-          if(!zero)label(+v.toFixed(6),horizontal?Math.min(W-30,Math.max(3,px(0)+4)):px(v)+2,horizontal?py(v)-2:Math.min(H-4,Math.max(12,py(0)+12)));
+          path(g,pts,zero?'#ffffff8c':'#ffffff14',0,zero?1.4:1);
+          if(!zero&&(!horizontal||(py(v)>26&&py(v)<H-6))&&(horizontal||px(v)<W-14))label(+v.toFixed(6),horizontal?Math.min(W-30,Math.max(3,px(0)+4)):px(v)+2,horizontal?py(v)-2:Math.min(H-4,Math.max(12,py(0)+12)));
         }
       }
       fns.forEach((f,i)=>{
         const pts=[];let last=0;
         for(let k=0;k<=W;k++){const y=value(f,X[0]+k/W*(X[1]-X[0])),q=py(y);pts.push(isFinite(q)&&Math.abs(q-last)<H*2||!pts.at(-1)?(isFinite(q)?[k,q]:null):null);last=q}
-        path(g,pts,NEON[i%NEON.length],12,2.4);
+        path(g,pts,NEON[i%NEON.length],6,3);
       });
       label(axes[0],W-12-g.measureText(axes[0]).width,Math.min(H-18,Math.max(14,py(0)-6)));label(axes[1],Math.min(W-40,Math.max(6,px(0)+6)),14);
     }else{
@@ -1862,13 +1862,13 @@ function graph(spec){
       const all=grid.flat(2).filter(isFinite).sort((a,b)=>a-b),Z=r[axes[2]]||r.z||(all.length?[Math.min(0,all[0]),Math.max(0,all.at(-1))]:[-1,1]),zs=Z[1]-Z[0]||1;
       const project=(a,b,c)=>{const x=a*Math.cos(yaw)-b*Math.sin(yaw),y=a*Math.sin(yaw)+b*Math.cos(yaw),up=c*Math.cos(pitch)+y*Math.sin(pitch),k=Math.min(W,H)*.33*scale;return[W/2+x*k,H/2-up*k]};
       const unit=(v,R,s)=>(v-R[0])/s*2-1,h=c=>(c-Z[0])/zs*1.4-.7;
-      for(let i=0;i<=10;i++){const t=i/5-1;path(g,[project(t,-1,-.7),project(t,1,-.7)],'#1fbf4a',5,1);path(g,[project(-1,t,-.7),project(1,t,-.7)],'#1fbf4a',5,1)}
+      for(let i=0;i<=10;i++){const t=i/5-1;path(g,[project(t,-1,-.7),project(t,1,-.7)],'#ffffff22',0,1);path(g,[project(-1,t,-.7),project(1,t,-.7)],'#ffffff22',0,1)}
       grid.forEach((m,n)=>{
         const color=NEON[n%NEON.length],pt=(i,j)=>{const c=m[i][j];return isFinite(c)&&c>=Z[0]&&c<=Z[1]?project(i/N*2-1,j/N*2-1,h(c)):null};
         for(let i=0;i<=N;i++){path(g,m.map((_,j)=>pt(i,j)),color,0,.9);path(g,m.map((_,j)=>pt(j,i)),color,0,.9)}
       });
       const o=[-1,-1,-.7];
-      [[[1,-1,-.7],X],[[-1,1,-.7],Y],[[-1,-1,.85],Z]].forEach(([end,R],i)=>{path(g,[project(...o),project(...end)],'#39ff6a',10,2.2);const [x,y]=project(...end);label(`${axes[i]} (${+R[0].toFixed(2)} a ${+R[1].toFixed(2)})`,Math.min(W-90,Math.max(3,x-20)),Math.min(H-4,Math.max(12,y+(i<2?14:-6))))});
+      [[[1,-1,-.7],X],[[-1,1,-.7],Y],[[-1,-1,.85],Z]].forEach(([end,R],i)=>{path(g,[project(...o),project(...end)],'#ffffff99',0,1.6);const [x,y]=project(...end);label(`${axes[i]} (${+R[0].toFixed(2)} a ${+R[1].toFixed(2)})`,Math.min(W-90,Math.max(3,x-20)),Math.min(H-4,Math.max(12,y+(i<2?14:-6))))});
     }
   }
   function draw(){if(!frame)frame=requestAnimationFrame(paint)}
@@ -3311,5 +3311,40 @@ build();c.style.height=H+'px';draw(0,0);light();setInterval(light,1000);requestA
 body[data-custom] header p{background-image:linear-gradient(112deg,transparent 41%,color-mix(in srgb,var(--green) 40%,transparent) 45%,color-mix(in srgb,var(--green) 20%,#fff) 50%,color-mix(in srgb,var(--green) 40%,transparent) 55%,transparent 59%),linear-gradient(var(--green),var(--green))!important;animation:brillo-sub 5.8s cubic-bezier(.38,.05,.22,1) infinite!important;filter:drop-shadow(0 1px 8px color-mix(in srgb,var(--green) 40%,transparent))!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;background-size:320% 100%,100% 100%!important;background-repeat:no-repeat!important}
 @media (prefers-reduced-motion:reduce){body[data-custom] header h1,body[data-custom] header p{animation:none!important}}</style>
 <style>body.codemode:not(.lightbg):not(.nospace) #log>.m,body.codemode:not(.lightbg):not(.nospace) #log>.m>.utext{background:transparent!important;border-color:transparent!important;box-shadow:none!important;text-shadow:0 0 4px #000,0 0 8px #000}</style>
+<style>.graph canvas{background:#10131a!important;border-radius:18px!important;border:1px solid #ffffff1a;box-sizing:border-box}
+.graph label:has(.feq){background:#10131a;border:1px solid #ffffff1a;border-radius:16px;padding:6px 16px;gap:10px}
+.graph label:has(.feq) b{min-width:0;color:#e8ecf6!important;font:italic 500 21px Georgia,serif}
+.graph input.feq{background:transparent!important;border:0!important;padding:6px 0;font:italic 600 22px Georgia,serif;outline:0}</style>
+<script>
+// Toda descarga abre la ventana "Guardar" del celular (Descargas y nombre)
+(()=>{
+  if(!window.showSaveFilePicker)return;
+  const plainClick=HTMLAnchorElement.prototype.click,plainDispatch=EventTarget.prototype.dispatchEvent;
+  const wants=a=>a instanceof HTMLAnchorElement&&a.hasAttribute('download')&&/^(blob:|data:)/.test(a.href);
+  const plain=(url,name)=>{const a=document.createElement('a');a.href=url;a.download=name;plainClick.call(a)};
+  function retry(blob,name){
+    const b=document.createElement('button');b.type='button';b.textContent='Guardar '+name;
+    b.style.cssText='position:fixed;left:16px;right:16px;bottom:90px;padding:14px;border:0;border-radius:99px;background:#2f4bb0;color:#fff;font:600 16px system-ui;z-index:99';
+    b.onclick=()=>{b.remove();save(Promise.resolve(blob),name)};
+    (document.querySelector('dialog[open]')||document.body).append(b);setTimeout(()=>b.remove(),20000);
+  }
+  async function save(data,name){
+    let picker;
+    try{picker=showSaveFilePicker({suggestedName:name,startIn:'downloads'})}catch(e){picker=Promise.reject(e)}
+    try{
+      const file=await(await picker).createWritable();await file.write(await data);await file.close();
+    }catch(e){
+      if(e.name==='AbortError')return;
+      const blob=await data;
+      if(e.name==='SecurityError'&&!navigator.userActivation?.isActive)retry(blob,name);
+      else plain(URL.createObjectURL(blob),name);
+    }
+  }
+  const take=a=>save(fetch(a.href).then(r=>r.blob()),a.download||'archivo');
+  HTMLAnchorElement.prototype.click=function(){wants(this)?take(this):plainClick.call(this)};
+  EventTarget.prototype.dispatchEvent=function(e){if(e.type==='click'&&wants(this)){take(this);return true}return plainDispatch.call(this,e)};
+  document.addEventListener('click',e=>{const a=e.target.closest?.('a[download]');if(a&&wants(a)){e.preventDefault();take(a)}},true);
+})();
+</script>
 </body>
 </html>
