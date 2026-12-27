@@ -3252,14 +3252,14 @@ function draw(ms,dt){
 }
 const light=()=>{const m=getComputedStyle(document.body).backgroundColor.match(/\d+/g);document.body.classList.toggle('lightbg',!!m&&(+m[0]*3+ +m[1]*6+ +m[2])/10>110)};
 function loop(ms){requestAnimationFrame(loop);if(ms-prev<33)return;const dt=Math.min(ms-prev,100);prev=ms;if(!still.matches)draw(ms,dt)}
-addEventListener('resize',()=>{if(c.clientWidth!==W||Math.abs(c.clientHeight-H)>80){build();draw(prev,0)}});
+addEventListener('resize',()=>{const wide=c.clientWidth!==W;if(!wide&&innerHeight<=H+80)return;c.style.height='';build();c.style.height=H+'px';draw(prev,0)});
 let was=inCode();new MutationObserver(()=>{if(inCode()!==was){was=inCode();draw(prev,0)}}).observe(document.body,{attributes:true,attributeFilter:['class']});
 const spaceBtn=document.getElementById('spaceBtn');
 function setSpace(on){document.body.classList.toggle('nospace',!on);spaceBtn.querySelector('span').textContent=on?'Ocultar espacio':'Mostrar espacio'}
 let spaceOn=true;try{spaceOn=localStorage.getItem('bagac_space')!=='off'}catch(e){}
 setSpace(spaceOn);
 spaceBtn.addEventListener('click',()=>{spaceOn=!spaceOn;try{localStorage.setItem('bagac_space',spaceOn?'on':'off')}catch(e){}setSpace(spaceOn)});
-build();draw(0,0);light();setInterval(light,1000);requestAnimationFrame(loop);
+build();c.style.height=H+'px';draw(0,0);light();setInterval(light,1000);requestAnimationFrame(loop);
 })();</script>
 <style>body:not(.lightbg) #keybox #key{background:#171717!important;border-color:#171717!important;border-radius:14px}</style>
 </body>
