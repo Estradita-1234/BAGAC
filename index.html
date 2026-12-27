@@ -441,6 +441,7 @@ body.codemode .code button{margin-right:6px}
     #persona div{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
     #persona button{margin:0;padding:10px 16px;border:0;border-radius:12px;background:#2a2a2c;color:#fff;font:inherit}
     #persona button:last-child{background:#0000ff}
+    #persona .seg{justify-content:stretch;gap:6px;margin:0 0 10px}#persona .seg.col{flex-direction:column}#persona .seg[hidden],#persona textarea[hidden]{display:none}#persona .seg button{flex:1;padding:10px 6px;border:2px solid transparent;background:#2a2a2c}#persona .seg button[aria-pressed="true"]{border-color:#3b5bff;background:#16163a}
     #log>.acts{display:flex;align-self:flex-start;gap:4px;margin:-6px 0 8px}
     .acts button{width:40px;height:36px;margin:0;padding:0;background:none;border:0;border-radius:10px;color:var(--ink);display:flex;align-items:center;justify-content:center}
     .acts button.on{background:#8884}
@@ -653,7 +654,7 @@ body.codemode .code button{margin-right:6px}
 <input type="file" id="pic" accept="image/*,video/*" multiple hidden>
 <input type="file" id="doc" accept=".pdf,.docx,.txt,.csv,.md,.html,.js,.css,.json,.py,.java,.c,.cpp,.ts,.jsx,.php,.sql,image/*,audio/*,video/*" multiple hidden>
 <div class="row" id="chip" hidden></div>
-<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="plaintext-only" role="textbox" aria-label="Consulta" data-hint="Escribe aquí" enterkeyhint="enter"></div><div id="pair"><button type="button" id="micBtn" aria-label="Grabar audio"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button type="button" id="waveBtn" aria-label="Llamada de voz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2M7 8v8M11 3v18M14.5 9v6M18 6v12M21.5 11v2"/></svg></button></div><button type="button" class="go" id="send" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6.5 10.5L12 4.5l5.5 6"/></svg></button></div>
+<div class="row"><button type="button" id="plus" aria-label="Adjuntar" aria-expanded="false">+</button><div id="q" contenteditable="true" role="textbox" aria-label="Consulta" data-hint="Escribe aquí" enterkeyhint="enter"></div><div id="pair"><button type="button" id="micBtn" aria-label="Grabar audio"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><button type="button" id="waveBtn" aria-label="Llamada de voz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2M7 8v8M11 3v18M14.5 9v6M18 6v12M21.5 11v2"/></svg></button></div><button type="button" class="go" id="send" aria-label="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6.5 10.5L12 4.5l5.5 6"/></svg></button></div>
 </div>
 </main>
 <div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="settingsBox" hidden><button type="button" id="themeBtn"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.3 0 2-.8 2-1.8 0-.8-.7-1.3-.7-2.2 0-1.1.9-1.8 2-1.8H18a3 3 0 003-3C21 6.8 17 3 12 3z"/><path d="M7.5 12.5h.01M8.5 8.5h.01M12.5 7h.01M16.5 9h.01"/></svg></i><span>Personalizar colores</span></button><div id="themeBox" hidden></div><button type="button" id="personaBtn"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4"/></svg></i><span>Personalidad de BAGAC</span></button><button type="button" id="change"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="16.5" r="4"/><path d="M10.5 13.5L20 4M16 8l3 3M13.5 10.5l2 2"/></svg></i><span>Cambiar clave</span></button></div><div id="drawerFoot"><button type="button" id="settingsBtn" aria-label="Configuración" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.47 2.74Q12.00 4.60 14.53 2.74A9.6 9.6 0 0116.76 3.66Q17.23 6.77 20.34 7.24A9.6 9.6 0 0121.26 9.47Q19.40 12.00 21.26 14.53A9.6 9.6 0 0120.34 16.76Q17.23 17.23 16.76 20.34A9.6 9.6 0 0114.53 21.26Q12.00 19.40 9.47 21.26A9.6 9.6 0 017.24 20.34Q6.77 17.23 3.66 16.76A9.6 9.6 0 012.74 14.53Q4.60 12.00 2.74 9.47A9.6 9.6 0 013.66 7.24Q6.77 6.77 7.24 3.66A9.6 9.6 0 019.47 2.74Z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button type="button" id="newChatSide" aria-label="Nuevo chat"><svg viewBox="724 724 484 484" aria-hidden="true"><path d="M938 1108Q952 1109 966 1109C1082 1109 1176 1033 1176 940S1082 773 966 773S757 848 757 940C757 997 793 1047 847 1079Q842 1119 820 1150C821 1168 883 1158 938 1108ZM1028 872V969M979 921H1077"/></svg></button></div></aside>
@@ -819,14 +820,33 @@ function renameConversation(id){
   item.title=name;item.renamed=true;storeHistory();drawHistory();
 }
 function savedPersona(){try{return localStorage.getItem('bagac_persona')||''}catch(e){return''}}
-function persona(){const p=savedPersona();return p?'\n\nPersonalidad y forma de hablar que pidió el usuario (mantenla sin descuidar la exactitud): '+p:''}
+const ADAPT=['Ligeramente adaptativa: conserva tu forma de hablar y ajusta un poco el tono y el largo de la respuesta a los del usuario.','Altamente adaptativa: ajusta claramente tu tono, vocabulario, formalidad y largo a como escribe el usuario y a su estado de ánimo.','Ultra adaptativa: refleja casi por completo su estilo (expresiones, modismos, humor, ritmo, largo y emojis si los usa), sin copiar insultos.','Extremadamente adaptativa: en cada mensaje vuelve a leer al usuario y transfórmate por completo para igualarlo: mismas expresiones, muletillas, abreviaturas, puntuación, energía, humor, emojis y largo, como si hablara alguien igual a él. Cambia en cuanto él cambie, sin copiar insultos ni escribir datos con errores.'];
+function personaMode(){try{return localStorage.getItem('bagac_persona_mode')||(savedPersona()?'custom':'base')}catch(e){return'base'}}
+function personaLevel(){try{return +localStorage.getItem('bagac_persona_level')||1}catch(e){return 1}}
+function persona(){const m=personaMode(),p=savedPersona();
+  const FIT=['Adóptala de forma ligera, como un toque en el tono.','Adóptala claramente en tono, vocabulario y actitud.','Métete por completo en ese personaje en cada respuesta.','Sé exactamente esa personalidad en todo momento, sin salirte del personaje aunque el tema cambie, y cumple sus reglas al pie de la letra.'];
+  if(m==='adapt'&&p)return '\n\nPersonalidad que indicó el usuario (tiene prioridad sobre el tono y el idioma indicados antes, sin descuidar la exactitud): '+p+'\nNivel de adaptación a ella: '+FIT[personaLevel()-1];
+  if(m==='adapt')return '\n\nPersonalidad adaptativa que pidió el usuario (se basa en sus mensajes de esta conversación y tiene prioridad sobre el tono indicado antes, sin descuidar la exactitud). '+ADAPT[personaLevel()-1];
+  return m==='custom'&&p?'\n\nPersonalidad y forma de hablar que pidió el usuario (mantenla sin descuidar la exactitud): '+p:''}
 $('personaBtn').onclick=()=>{
   const d=document.createElement('dialog');d.id='persona';
-  d.innerHTML='<label for="personaText">Personalidad de BAGAC</label><textarea id="personaText" rows="6" maxlength="1500" placeholder="Ejemplo: Eres alegre, hablas como mexicano y explicas todo con ejemplos sencillos."></textarea><div><button type="button">Cancelar</button><button type="button">Guardar</button></div>';
+  d.innerHTML='<label>Personalidad de BAGAC</label><div class="seg" data-k="mode"><button type="button" data-v="base">Base</button><button type="button" data-v="custom">Mi texto</button><button type="button" data-v="adapt">Adaptativa</button></div><div class="seg col" data-k="level"><button type="button" data-v="1">Ligeramente adaptativa</button><button type="button" data-v="2">Altamente adaptativa</button><button type="button" data-v="3">Ultra adaptativa</button><button type="button" data-v="4">Extremadamente adaptativa</button></div><textarea aria-label="Mi texto de personalidad" id="personaText" rows="6" maxlength="1500" placeholder="Ejemplo: Eres alegre, hablas como mexicano y explicas todo con ejemplos sencillos."></textarea><div><button type="button">Cancelar</button><button type="button">Guardar</button></div>';
   document.body.append(d);
-  const t=d.querySelector('textarea'),[cancel,save]=d.querySelectorAll('button');t.value=savedPersona();
+  const t=d.querySelector('textarea'),[cancel,save]=d.querySelectorAll('div:last-child>button');t.value=savedPersona();
   cancel.onclick=()=>d.close();d.onclose=()=>d.remove();
-  save.onclick=()=>{try{localStorage.setItem('bagac_persona',t.value.trim());$('status').textContent=t.value.trim()?'Personalidad guardada':'Personalidad original'}catch(e){$('status').textContent='No se pudo guardar.'}d.close();showHistory(false)};
+  let mode=personaMode(),level=personaLevel();
+  const paint=()=>{
+    d.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===String(x.parentNode.dataset.k==='mode'?mode:level)));
+    t.hidden=mode==='base';d.querySelector('[data-k="level"]').hidden=mode!=='adapt';
+  };
+  d.querySelectorAll('.seg button').forEach(x=>x.onclick=()=>{if(x.parentNode.dataset.k==='mode')mode=x.dataset.v;else level=+x.dataset.v;paint()});
+  paint();
+  save.onclick=()=>{
+    try{
+      localStorage.setItem('bagac_persona',t.value.trim());localStorage.setItem('bagac_persona_mode',mode);localStorage.setItem('bagac_persona_level',level);
+      $('status').textContent=mode==='adapt'?'Personalidad adaptativa guardada':mode==='custom'&&t.value.trim()?'Personalidad guardada':'Personalidad base';
+    }catch(e){$('status').textContent='No se pudo guardar.'}
+    d.close();showHistory(false)};
   d.showModal();
 };
 // Botones de copiar y escuchar debajo de cada respuesta
@@ -2493,8 +2513,8 @@ document.addEventListener('click',e=>{if(!e.target.closest('#menu,#plus'))menu(f
 $('plus').onclick=()=>{const open=!$('menu').classList.contains('open');if(open)$('q').blur();menu(open)};
 $('q').addEventListener('focus',()=>menu(false));
 document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dataset.f).click()});
-['cam','pic','doc'].forEach(id=>$(id).onchange=async e=>{
-  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+async function addFiles(files){
+  if(!files.length)return;
   $('status').textContent='Preparando…';let error='';
   for(const f of files){
     if((att||[]).length>=6){error='Puedes adjuntar hasta 6 archivos a la vez.';break}
@@ -2502,7 +2522,24 @@ document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>{menu(false);$(b.dat
     catch(x){error=x.message||'No pude abrir el archivo.'}
   }
   $('status').textContent=error;
+}
+['cam','pic','doc'].forEach(id=>$(id).onchange=e=>{const files=[...e.target.files];e.target.value='';addFiles(files)});
+// Capturas e imágenes pegadas desde el teclado se adjuntan; el texto entra sin formato
+$('q').addEventListener('paste',e=>{
+  const data=e.clipboardData;if(!data)return;
+  const files=[...data.files].filter(f=>f.type.startsWith('image/'));
+  if(files.length){e.preventDefault();addFiles(files);return}
+  const text=data.getData('text/plain');
+  if(text){e.preventDefault();document.execCommand('insertText',false,text)}
 });
+// Algunos teclados insertan la imagen directo en el campo, sin evento de pegar
+new MutationObserver(list=>{for(const m of list)for(const n of m.addedNodes){
+  if(n.nodeType!==1)continue;
+  for(const img of n.matches('img')?[n]:n.querySelectorAll('img')){
+    img.remove();
+    fetch(img.src).then(r=>r.blob()).then(b=>{if(b.type.startsWith('image/'))addFiles([new File([b],'captura.'+b.type.split('/')[1],{type:b.type})])}).catch(()=>{$('status').textContent='No pude pegar la imagen.'});
+  }
+}}).observe($('q'),{childList:true,subtree:true});
 
 async function search(q){
   const p=new URLSearchParams({action:'query',generator:'search',gsrsearch:q,gsrlimit:2,prop:'extracts',exintro:1,explaintext:1,exlimit:2,format:'json',origin:'*'});
