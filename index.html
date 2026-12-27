@@ -872,7 +872,7 @@ $('personaBtn').onclick=()=>{
   const t=d.querySelector('textarea'),[cancel,save]=d.querySelectorAll('.actions button');t.value=savedPersona();
   const bye=()=>{d.classList.add('out');setTimeout(()=>d.open&&d.close(),220)};
   const outside=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
-  let began=false;d.onpointerdown=e=>began=outside(e);d.onclick=e=>{if(began&&outside(e))bye()};
+  let began=false;d.onpointerdown=e=>{began=outside(e)};d.onclick=e=>{if(began&&outside(e))bye()};
   d.oncancel=e=>{e.preventDefault();bye()};cancel.onclick=bye;d.onclose=()=>d.remove();
   let mode=personaMode(),level=personaLevel();
   const box=d.querySelector('.adapt'),stage=box.querySelector('.stage'),range=box.querySelector('input'),labels=box.querySelectorAll('.level-label');
