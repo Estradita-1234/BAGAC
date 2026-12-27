@@ -1813,7 +1813,7 @@ function graph(spec){
   let fns=spec.funciones.map(f=>({text:clean(f),fn:window.math_.compile(clean(f))}));
   const box=document.createElement('div'),cv=document.createElement('canvas');box.className='graph';box.append(cv);
   const r=spec.rango||{},start={x:r[axes[0]]||r.x||[-10,10],y:r[axes[1]]||r.y||[-10,10]};
-  let X=[...start.x],Y=[...start.y],yaw=-.7,pitch=.5,scale=1,frame=0,cache,cacheKey;
+  let mark=null,follow=null,down=null,X=[...start.x],Y=[...start.y],yaw=-.7,pitch=.5,scale=1,frame=0,cache,cacheKey;
   const field=(label,input)=>{const l=document.createElement('label'),b=document.createElement('b');b.textContent=label;l.append(b,...input);box.append(l)};
   fns.forEach((f,i)=>{
     const t=document.createElement('input');t.type='text';t.className='feq';t.value=f.text.replace(/\^(\d+)/g,(_,n)=>[...n].map(c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join(''));t.setAttribute('aria-label','Fórmula');t.style.color=NEON[i%NEON.length];
@@ -1828,6 +1828,24 @@ function graph(spec){
     s.oninput=()=>{n.value=params[name]=+s.value;draw()};
     n.oninput=()=>{if(n.value===''||!isFinite(n.value))return;s.value=params[name]=+n.value;draw()};
     field(name,[s,n]);
+  }
+  if(!is3){
+    const hear=document.createElement('button');hear.type='button';hear.className='hear';hear.textContent='▶ Escuchar la gráfica';box.append(hear);
+    let audio=null,anim=0;
+    const stop=()=>{cancelAnimationFrame(anim);audio?.close();audio=null;hear.textContent='▶ Escuchar la gráfica'};
+    hear.onclick=()=>{
+      if(audio)return stop();
+      const i=mark&&fns[mark.i]?mark.i:0,f=fns[i],from=X[0],to=X[1],low=Y[0],high=Y[1],secs=5,N=250;
+      audio=new (window.AudioContext||window.webkitAudioContext)();
+      const osc=audio.createOscillator(),vol=audio.createGain(),t0=audio.currentTime+.05;vol.gain.setValueAtTime(0,audio.currentTime);
+      for(let k=0;k<=N;k++){
+        const y=value(f,from+k/N*(to-from)),seen=isFinite(y)&&y>=low&&y<=high,at=t0+k/N*secs;
+        if(seen)osc.frequency.setValueAtTime(220*2**((y-low)/(high-low)*2.5),at);
+        vol.gain.linearRampToValueAtTime(seen&&k<N?.2:0,at);
+      }
+      osc.connect(vol).connect(audio.destination);osc.start();osc.stop(t0+secs+.05);hear.textContent='■ Detener';
+      (function move(){const k=(audio.currentTime-t0)/secs;if(k>=1||!cv.isConnected)return stop();if(k>=0){mark={i,x:from+k*(to-from)};draw()}anim=requestAnimationFrame(move)})();
+    };
   }
   function scope(a,b){return{...params,[vars[0]]:a,[vars[1]||'_']:b}}
   const value=(f,a,b)=>{try{const v=f.fn.evaluate(scope(a,b));return typeof v==='number'&&isFinite(v)?v:NaN}catch(e){return NaN}};
@@ -1850,11 +1868,34 @@ function graph(spec){
           if(!zero&&(!horizontal||(py(v)>26&&py(v)<H-6))&&(horizontal||px(v)<W-14))label(+v.toFixed(6),horizontal?Math.min(W-30,Math.max(3,px(0)+4)):px(v)+2,horizontal?py(v)-2:Math.min(H-4,Math.max(12,py(0)+12)));
         }
       }
+      let total=null;
+      if(Array.isArray(spec.area)){
+        const[a,b]=spec.area.map(Number).sort((m,n)=>m-n),top=fns[0],base=spec.entre&&fns[1],low=x=>base?value(base,x):0;
+        if(isFinite(a)&&isFinite(b)&&b>a){
+          const n=300,xs=Array.from({length:n+1},(_,k)=>a+(b-a)*k/n),hi=xs.map(x=>value(top,x)),lo=xs.map(low);
+          if([...hi,...lo].every(isFinite)){
+            g.shadowBlur=0;g.fillStyle='#60a5fa4d';g.beginPath();
+            xs.forEach((x,k)=>g.lineTo(px(x),py(hi[k])));for(let k=n;k>=0;k--)g.lineTo(px(xs[k]),py(lo[k]));g.closePath();g.fill();
+            total=hi.reduce((sum,v,k)=>sum+Math.abs(v-lo[k])*(k&&k<n?1:.5),0)*(b-a)/n;
+          }
+        }
+      }
       fns.forEach((f,i)=>{
         const pts=[];let last=0;
         for(let k=0;k<=W;k++){const y=value(f,X[0]+k/W*(X[1]-X[0])),q=py(y);pts.push(isFinite(q)&&Math.abs(q-last)<H*2||!pts.at(-1)?(isFinite(q)?[k,q]:null):null);last=q}
         path(g,pts,NEON[i%NEON.length],6,3);
       });
+      if(mark&&fns[mark.i]){
+        const f=fns[mark.i],y=value(f,mark.x),dot=(a,b,color,r)=>{g.shadowBlur=0;g.fillStyle=color;g.beginPath();g.arc(px(a),py(b),r,0,7);g.fill()};
+        keys(f).forEach(k=>dot(k[0],k[1],'#8d95a8',4.5));
+        if(isFinite(y)){
+          dot(mark.x,y,NEON[mark.i%NEON.length],6.5);
+          const num=v=>String(Math.abs(v)<1e-9?0:+v.toPrecision(5)),text='('+num(mark.x)+', '+num(y)+')';
+          g.font='18px Georgia,serif';const w=g.measureText(text).width+22,bx=Math.max(4,Math.min(W-w-4,px(mark.x)+10)),by=Math.max(4,Math.min(H-40,py(y)-48));
+          g.fillStyle='#fff';g.beginPath();g.roundRect?g.roundRect(bx,by,w,36,8):g.rect(bx,by,w,36);g.fill();g.fillStyle='#111';g.fillText(text,bx+11,by+24);g.font='12px system-ui,sans-serif';
+        }
+      }
+      if(total!==null){g.shadowBlur=0;g.fillStyle='#cfe1ff';g.font='14px system-ui,sans-serif';g.fillText('Área ≈ '+ +total.toPrecision(5),10,22);g.font='12px system-ui,sans-serif'}
       label(axes[0],W-12-g.measureText(axes[0]).width,Math.min(H-18,Math.max(14,py(0)-6)));label(axes[1],Math.min(W-40,Math.max(6,px(0)+6)),14);
     }else{
       const N=22,key=JSON.stringify([params,fns.map(f=>f.text)]);if(key!==cacheKey){cacheKey=key;cache=fns.map(f=>Array.from({length:N+1},(_,i)=>Array.from({length:N+1},(_,j)=>value(f,X[0]+i/N*(X[1]-X[0]),Y[0]+j/N*(Y[1]-Y[0])))));}
@@ -1872,12 +1913,38 @@ function graph(spec){
     }
   }
   function draw(){if(!frame)frame=requestAnimationFrame(paint)}
+  // Ceros, máximos y mínimos visibles de una función
+  function keys(f){
+    const out=[],N=400,h=(X[1]-X[0])/N,at=a=>value(f,a,0);
+    const solve=(fn,a,b)=>{for(let k=0;k<40;k++){const m=(a+b)/2;fn(a)*fn(m)<=0?b=m:a=m}return(a+b)/2};
+    const slope=a=>at(a+h/100)-at(a-h/100);
+    for(let k=0;k<N&&out.length<40;k++){
+      const a=X[0]+k*h,b=a+h,ya=at(a),yb=at(b);
+      if(!isFinite(ya)||!isFinite(yb))continue;
+      if(ya===0||ya*yb<0){const z=solve(at,a,b);if(Math.abs(at(z))<1e-6)out.push([z,0])}
+      if(slope(a)*slope(b)<0){const m=solve(slope,a,b);if(isFinite(at(m)))out.push([m,at(m)])}
+    }
+    return out;
+  }
+  const where=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,r.width]};
+  function hit(e){
+    if(is3)return null;
+    const[mx,my,W]=where(e),px=a=>(a-X[0])/(X[1]-X[0])*W,py=b=>320-(b-Y[0])/(Y[1]-Y[0])*320;
+    if(mark&&fns[mark.i])for(const k of keys(fns[mark.i]))if(Math.hypot(px(k[0])-mx,py(k[1])-my)<18)return{i:mark.i,x:k[0]};
+    let best=null,near=24;
+    fns.forEach((f,i)=>{for(let q=mx-24;q<=mx+24;q+=.5){const a=X[0]+q/W*(X[1]-X[0]),b=value(f,a,0),dist=Math.hypot(q-mx,py(b)-my);if(dist<near){near=dist;best={i,x:a}}}});
+    return best;
+  }
   const touches=new Map();
-  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);touches.set(e.pointerId,[e.clientX,e.clientY])};
-  cv.onpointerup=cv.onpointercancel=e=>touches.delete(e.pointerId);
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);touches.set(e.pointerId,[e.clientX,e.clientY]);
+    if(touches.size>1){follow=down=null;return}
+    down=[e.clientX,e.clientY];const found=hit(e);if(found){mark=found;follow=found.i;draw()}else follow=null};
+  cv.onpointerup=e=>{if(down&&follow===null&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<8){mark=null;draw()}follow=down=null;touches.delete(e.pointerId)};
+  cv.onpointercancel=e=>{follow=down=null;touches.delete(e.pointerId)};
   const zoom=k=>{if(is3)scale=Math.min(3,Math.max(.4,scale/k));else for(const R of [X,Y]){const c=(R[0]+R[1])/2,s=Math.min(1e5,Math.max(.01,(R[1]-R[0])*k));R[0]=c-s/2;R[1]=c+s/2}};
   cv.onpointermove=e=>{
-    const old=touches.get(e.pointerId);if(!old)return;const now=[e.clientX,e.clientY],dx=now[0]-old[0],dy=now[1]-old[1];
+    const old=touches.get(e.pointerId);if(!old)return;
+    if(follow!==null&&touches.size===1){const[mx,,W]=where(e);mark={i:follow,x:X[0]+mx/W*(X[1]-X[0])};touches.set(e.pointerId,[e.clientX,e.clientY]);draw();return}const now=[e.clientX,e.clientY],dx=now[0]-old[0],dy=now[1]-old[1];
     if(touches.size===2){const other=[...touches].find(t=>t[0]!==e.pointerId)[1],gap=p=>Math.hypot(p[0]-other[0],p[1]-other[1]);if(gap(now))zoom(gap(old)/gap(now))}
     else if(is3){yaw+=dx*.01;pitch=Math.min(1.5,Math.max(-.2,pitch+dy*.01))}
     else{const mx=dx/cv.clientWidth*(X[1]-X[0]),my=dy/320*(Y[1]-Y[0]);X[0]-=mx;X[1]-=mx;Y[0]+=my;Y[1]+=my}
@@ -2867,7 +2934,7 @@ async function send(){
     !/(\d|palabras|caracteres|traduce|traducci[oó]n|escribe|redacta|dame|haz|explica|calcula|resuelve|define|qu[eé] es|qui[eé]n|cu[aá]ndo|d[oó]nde|por qu[eé]|c[oó]mo se)/i.test(normalized);
   const praise=!codeMode&&!hasAttachment&&/^(?:[\s,.!¡?\u2764\uFE0F\uD83D\uDE0D\uD83D\uDC4F\uD83E\uDD70]*(?:w+o+w+|a+w+|gu+a+u+|genial|incre[ií]ble|hermos[oa]|bonit[oa]|padr[ií]simo|excelente|perfecto|(?:me )?(?:ha )?(?:encant(?:[óoa]|ado)|gust(?:[óoa]|ado))(?: mucho| much[ií]simo)?|(?:muchas )?gracias|muy bien|est[aá] (?:genial|muy bien|padre)|qu[eé] (?:bonito|padre|chido|genial)|vale)[\s,.!¡?\u2764\uFE0F\uD83D\uDE0D\uD83D\uDC4F\uD83E\uDD70]*)+$/i.test(typed);
   const followUp=/^(ahora|hazl[oa]|haz|ponl[eo]|pon|a[ñn]ade|agrega|quita|cambia|que sea|m[aá]s|menos|otr[oa]|con|sin|mej[oó]ra|no\b)|color|grande|peque[ñn]|detalle|tama[ñn]o|mezcl|orden/i.test(typed.trim());
-  const wantsGraph=!codeMode&&!isQR&&!praise&&(/gr[aá]fi|pastel|model[ao]|logo|esqueleto|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
+  const wantsGraph=!codeMode&&!isQR&&!praise&&(/gr[aá]fi|[aá]rea (bajo|entre)|pastel|model[ao]|logo|esqueleto|\bplano\b|parábola|superficie|dib[uú]ja|\b3d\b|figura|rubik|c[ií]rculo|esfera|\bcubo\b/i.test(typed)||followUp&&chat.slice(-4).some(m=>m.role==='model'&&m.text.includes('```grafica')));
   const wantsImage=!codeMode&&!isQR&&/(gener|crea|haz|hazme|dise[ñn]a|edita|convierte).{0,40}(imagen|fotograf[ií]a|\bfoto\b|ilustraci[oó]n|wallpaper|fondo de pantalla|p[oó]ster)/i.test(typed)&&!/3d|gr[aá]fi/i.test(typed);
   const simple=!codeMode&&(!isQR&&!wantsImage&&praise||!isQR&&!wantsImage&&!wantsGraph&&!hasAttachment&&(greeting||quickMath||shortConversation));
   // La conversación en la que se escribe sube de inmediato
@@ -2917,7 +2984,7 @@ async function send(){
     if(math&&!simple)system+=' MODO DE MATEMÁTICAS Y FÍSICA: trabaja con precisión y responde en español. Primero identifica qué se pide, define variables, parámetros, unidades, dominio y convenciones de signos. Después deriva cada ecuación desde la definición o ley correspondiente; no saltes pasos algebraicos importantes ni uses una fórmula de resultado sin justificar de dónde sale. En mecánica, distingue con cuidado potencial, fuerza, lagrangiano, momento conjugado y potencial efectivo. Comprueba derivadas y signos de forma independiente; sustituye las ecuaciones obtenidas en las originales cuando sea posible; revisa dimensiones, límites y casos especiales. Usa la herramienta de ejecución de código solo como comprobación adicional cuando aporte valor; no inventes resultados de ejecución ni supongas que SymPy u otras librerías están instaladas. No confundas una comprobación numérica con una demostración. En órbitas, deriva la ecuación radial y la ecuación de Binet desde las ecuaciones de movimiento; no presupongas una elipse ni uses una fórmula de precesión sin derivarla. Para órbitas circulares, impón la condición de equilibrio del potencial efectivo y comprueba estabilidad mediante su segunda derivada. Presenta el procedimiento matemático verificable, las comprobaciones y la respuesta final; no expongas razonamiento privado. Si el enunciado admite varias interpretaciones, indícalo antes de elegir. Si detectas una contradicción o no puedes verificar un paso, dilo expresamente. Si el usuario cuestiona una respuesta, vuelve a resolver desde las ecuaciones iniciales y verifica antes de corregir o defender el resultado. ';
     if(review)system+=' Para revisar un texto: no lo transcribas. Empieza directamente con una lista numerada de errores, cada uno con la frase original, la corrección y el motivo en una línea. Incluye solo errores que incumplan claramente las normas del español; las preferencias de estilo van aparte como sugerencias opcionales, y lo que ya es correcto no se menciona. No rellenes la lista: si hay pocos errores o ninguno, dilo.';
     if(math&&!simple&&!wants&&typed)system+='\nFORMATO OBLIGATORIO (tiene prioridad sobre cualquier otra indicación de formato): escribe para una pantalla de celular. Usa apartados cortos y pasos numerados, con una sola idea por paso en una o dos frases. Toda ecuación o fracción va sola en su propia línea entre $$ y $$, con una línea en blanco antes y después; nunca la metas dentro de un párrafo. Dentro del texto solo símbolos cortos como $x$. Parte las cadenas largas de igualdades en varias ecuaciones. Termina con el apartado Resultado y la respuesta final sola en su línea. PROCEDIMIENTO COMPLETO: no resumas pasos. En una integral definida muestra: la integral de cada término con la regla usada, la antiderivada completa, la sustitución del límite superior y del inferior, cada potencia y producto ya calculado, la resta y el total. Haz lo mismo de detallado en otros cálculos. MÉTODO: primero anota datos, incógnita y unidades; elige el método y justifícalo; al final comprueba con un segundo camino (derivar la primitiva, sustituir la solución o revisar unidades y orden de magnitud). Antes de dar el resultado, compruébalo ejecutando código; el resultado final debe coincidir con los pasos.';
-    if(wantsImage)system+=IMAGE_RULE;else if(wantsGraph)system+=GRAPH_RULE;
+    if(wantsImage)system+=IMAGE_RULE;else if(wantsGraph)system+=GRAPH_RULE+' Si el problema pide o amerita un área (área bajo una curva, entre curvas o una integral definida), agrega en el JSON de la gráfica "area":[inicio,fin] con números (la primera función es la curva); para el área entre dos curvas agrega además "entre":true.';
     if(!wants)system+=' Si el usuario pide una tabla, un cuadro comparativo o los datos se entienden mejor así, usa una tabla en formato Markdown (fila de encabezados, fila de guiones y filas separadas con |), sin ponerla dentro de un bloque de código.';
     if(simple&&!hasAttachment&&!wantsGraph)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
@@ -3346,5 +3413,6 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
   document.addEventListener('click',e=>{const a=e.target.closest?.('a[download]');if(a&&wants(a)){e.preventDefault();take(a)}},true);
 })();
 </script>
+<style>.graph .hear{display:block;width:100%;margin:8px 0 0;padding:12px;border:1px solid #ffffff1a;border-radius:16px;background:#10131a;color:#cfe1ff;font:600 15px system-ui}</style>
 </body>
 </html>
