@@ -2599,9 +2599,9 @@ const MOUTHS={a:'<ellipse cx="966" cy="1255" rx="100" ry="105"/>',e:'<ellipse cx
 const faceBox=document.createElement('div');faceBox.id='face';$('call').insertBefore(faceBox,$('state'));
 let faceTimer,mood='normal',shown='';
 function face(name,mouth){
-  const m=MOODS[name]||MOODS.normal,key=name+(mouth||'');
+  const m=MOODS[name]||MOODS.normal,key=name+(mouth||'')+(talking?'1':'');
   if(key===shown)return;shown=key;
-  faceBox.innerHTML=`<svg viewBox="200 560 1532 840" aria-hidden="true">${m.eyes}${MOUTHS[mouth]||m.mouth}</svg>`;
+  faceBox.innerHTML=`<svg viewBox="200 560 1532 840" aria-hidden="true">${m.eyes}${MOUTHS[mouth]||(talking?'<ellipse cx="966" cy="1250" rx="62" ry="24"/>':m.mouth)}</svg>`;
 }
 const still=()=>clearInterval(faceTimer);
 let talking='',turn=0;
