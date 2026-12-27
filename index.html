@@ -446,6 +446,151 @@ body.codemode .code button{margin-right:6px}
     .acts button.on{background:#8884}
     .acts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
     #log>.m:not(.u):empty+.acts{display:none}
+    /* Puntos de «pensando» */
+    .thinking{position:relative;align-self:flex-start;flex:none;width:150px;height:76px;zoom:.65;margin:6px 0}
+    .thinking:has(+.m:not([hidden])){display:none}
+    #log>.m[hidden]+.acts{display:none}
+    .thinking i{position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--ink);animation:10.4s linear infinite}
+    .thinking i:nth-child(1){animation-name:bagac-dot-1}
+    .thinking i:nth-child(2){animation-name:bagac-dot-2}
+    .thinking i:nth-child(3){animation-name:bagac-dot-3}
+    .thinking i:nth-child(4){animation-name:bagac-dot-4}
+    @keyframes bagac-dot-1 {
+      /* 1. OLA (0% - 25%) */
+      0%   { transform: translate(-42px, 0) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+      4%   { transform: translate(-42px, -24px) scale(0.86, 1.18); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.35); }
+      9%   { transform: translate(-42px, 4px) scale(1.22, 0.8); animation-timing-function: cubic-bezier(0.25, 0.9, 0.35, 1.2); }
+      14%  { transform: translate(-42px, -16px) scale(0.92, 1.1); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45); }
+      20%  { transform: translate(-42px, 2px) scale(1.12, 0.88); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+      25%  { transform: translate(-42px, 0) scale(1, 1); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+
+      /* 2. ÓRBITA (25% - 50%) */
+      29%  { transform: translate(0, -28px) scale(1.06, 0.96); }
+      35%  { transform: translate(34px, 0) scale(1.12, 1.12); }
+      41%  { transform: translate(0, 28px) scale(0.94, 1.06); }
+      46%  { transform: translate(-34px, 0) scale(1.05, 1.05); }
+      50%  { transform: translate(-42px, 0) scale(1, 1); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+
+      /* 3. PULSO (50% - 75%) */
+      55%  { transform: translate(-42px, 0) scale(1.42, 1.42); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+      60%  { transform: translate(-42px, 0) scale(0.62, 0.62); animation-timing-function: cubic-bezier(0.25, 1.5, 0.5, 1); }
+      66%  { transform: translate(-42px, 0) scale(1.3, 1.3); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+      71%  { transform: translate(-42px, 0) scale(0.84, 0.84); animation-timing-function: cubic-bezier(0.2, 1.2, 0.4, 1); }
+      75%  { transform: translate(-42px, 0) scale(1, 1); animation-timing-function: cubic-bezier(0.22, 0.85, 0.36, 1); }
+
+      /* 4. PÉNDULO DE NEWTON (75% - 100%) */
+      81%  { transform: translate(-68px, -18px) scale(0.94, 1.06); animation-timing-function: cubic-bezier(0.65, 0.02, 0.88, 0.3); }
+      86%  { transform: translate(-42px, 0) scale(1.16, 0.86); animation-timing-function: cubic-bezier(0.2, 0.9, 0.4, 1.1); }
+      89%  { transform: translate(-46px, 0) scale(0.96, 1.04); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+      94%  { transform: translate(-42px, 0) scale(1.06, 0.95); }
+      100% { transform: translate(-42px, 0) scale(1, 1); }
+    }
+
+    /* =========================
+       MOVIMIENTO PUNTO 2 (centro-izq)
+       ========================= */
+    @keyframes bagac-dot-2 {
+      /* 1. OLA */
+      0%   { transform: translate(-14px, 0) scale(1, 1); }
+      2.5% { transform: translate(-14px, 0) scale(1.08, 0.92); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+      6.5% { transform: translate(-14px, -24px) scale(0.86, 1.18); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.35); }
+      11.5%{ transform: translate(-14px, 4px) scale(1.22, 0.8); animation-timing-function: cubic-bezier(0.25, 0.9, 0.35, 1.2); }
+      16.5%{ transform: translate(-14px, -16px) scale(0.92, 1.1); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45); }
+      22%  { transform: translate(-14px, 2px) scale(1.12, 0.88); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+      25%  { transform: translate(-14px, 0) scale(1, 1); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+
+      /* 2. ÓRBITA */
+      29%  { transform: translate(34px, 0) scale(1.06, 0.96); }
+      35%  { transform: translate(0, 28px) scale(1.12, 1.12); }
+      41%  { transform: translate(-34px, 0) scale(0.94, 1.06); }
+      46%  { transform: translate(0, -28px) scale(1.05, 1.05); }
+      50%  { transform: translate(-14px, 0) scale(1, 1); }
+
+      /* 3. PULSO */
+      52.5%{ transform: translate(-14px, 0) scale(0.88, 0.88); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+      57.5%{ transform: translate(-14px, 0) scale(1.42, 1.42); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+      62.5%{ transform: translate(-14px, 0) scale(0.62, 0.62); animation-timing-function: cubic-bezier(0.25, 1.5, 0.5, 1); }
+      68.5%{ transform: translate(-14px, 0) scale(1.3, 1.3); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+      75%  { transform: translate(-14px, 0) scale(1, 1); }
+
+      /* 4. PÉNDULO (asentamiento por choque) */
+      85.5%{ transform: translate(-14px, 0) scale(1, 1); }
+      87.5%{ transform: translate(-10px, 0) scale(0.92, 1.08); animation-timing-function: cubic-bezier(0.25, 1.4, 0.5, 1); }
+      90%  { transform: translate(-14px, 0) scale(1.05, 0.95); }
+      95.5%{ transform: translate(-17px, 0) scale(0.93, 1.07); }
+      100% { transform: translate(-14px, 0) scale(1, 1); }
+    }
+
+    /* =========================
+       MOVIMIENTO PUNTO 3 (centro-der)
+       ========================= */
+    @keyframes bagac-dot-3 {
+      /* 1. OLA */
+      0%   { transform: translate(14px, 0) scale(1, 1); }
+      5%   { transform: translate(14px, 0) scale(1.08, 0.92); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+      9%   { transform: translate(14px, -24px) scale(0.86, 1.18); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.35); }
+      14%  { transform: translate(14px, 4px) scale(1.22, 0.8); animation-timing-function: cubic-bezier(0.25, 0.9, 0.35, 1.2); }
+      19%  { transform: translate(14px, -16px) scale(0.92, 1.1); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45); }
+      23.5%{ transform: translate(14px, 2px) scale(1.1, 0.9); }
+      25%  { transform: translate(14px, 0) scale(1, 1); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+
+      /* 2. ÓRBITA */
+      29%  { transform: translate(0, 28px) scale(1.06, 0.96); }
+      35%  { transform: translate(-34px, 0) scale(1.12, 1.12); }
+      41%  { transform: translate(0, -28px) scale(0.94, 1.06); }
+      46%  { transform: translate(34px, 0) scale(1.05, 1.05); }
+      50%  { transform: translate(14px, 0) scale(1, 1); }
+
+      /* 3. PULSO */
+      55%  { transform: translate(14px, 0) scale(0.88, 0.88); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+      60%  { transform: translate(14px, 0) scale(1.42, 1.42); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+      65%  { transform: translate(14px, 0) scale(0.62, 0.62); animation-timing-function: cubic-bezier(0.25, 1.5, 0.5, 1); }
+      71%  { transform: translate(14px, 0) scale(1.3, 1.3); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+      75%  { transform: translate(14px, 0) scale(1, 1); }
+
+      /* 4. PÉNDULO (asentamiento por choque) */
+      86%  { transform: translate(14px, 0) scale(1, 1); }
+      88%  { transform: translate(18px, 0) scale(0.92, 1.08); animation-timing-function: cubic-bezier(0.25, 1.4, 0.5, 1); }
+      91%  { transform: translate(14px, 0) scale(1.05, 0.95); }
+      96%  { transform: translate(11px, 0) scale(0.94, 1.06); }
+      100% { transform: translate(14px, 0) scale(1, 1); }
+    }
+
+    /* =========================
+       MOVIMIENTO PUNTO 4 (der)
+       ========================= */
+    @keyframes bagac-dot-4 {
+      /* 1. OLA */
+      0%   { transform: translate(42px, 0) scale(1, 1); }
+      7.5% { transform: translate(42px, 0) scale(1.08, 0.92); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+      11.5%{ transform: translate(42px, -24px) scale(0.86, 1.18); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.35); }
+      16.5%{ transform: translate(42px, 4px) scale(1.22, 0.8); animation-timing-function: cubic-bezier(0.25, 0.9, 0.35, 1.2); }
+      21%  { transform: translate(42px, -16px) scale(0.92, 1.1); animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.45); }
+      24%  { transform: translate(42px, 1px) scale(1.08, 0.92); }
+      25%  { transform: translate(42px, 0) scale(1, 1); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+
+      /* 2. ÓRBITA */
+      29%  { transform: translate(-34px, 0) scale(1.06, 0.96); }
+      35%  { transform: translate(0, -28px) scale(1.12, 1.12); }
+      41%  { transform: translate(34px, 0) scale(0.94, 1.06); }
+      46%  { transform: translate(0, 28px) scale(1.05, 1.05); }
+      50%  { transform: translate(42px, 0) scale(1, 1); }
+
+      /* 3. PULSO */
+      57.5%{ transform: translate(42px, 0) scale(0.88, 0.88); animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+      62.5%{ transform: translate(42px, 0) scale(1.42, 1.42); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+      67.5%{ transform: translate(42px, 0) scale(0.62, 0.62); animation-timing-function: cubic-bezier(0.25, 1.5, 0.5, 1); }
+      72.5%{ transform: translate(42px, 0) scale(1.26, 1.26); animation-timing-function: cubic-bezier(0.5, 0, 0.5, 1); }
+      75%  { transform: translate(42px, 0) scale(1, 1); }
+
+      /* 4. PÉNDULO DE NEWTON */
+      86%  { transform: translate(42px, 0) scale(1, 1); animation-timing-function: cubic-bezier(0.22, 0.85, 0.36, 1); }
+      91%  { transform: translate(68px, -18px) scale(0.94, 1.06); animation-timing-function: cubic-bezier(0.65, 0.02, 0.88, 0.3); }
+      96%  { transform: translate(42px, 0) scale(1.16, 0.86); animation-timing-function: cubic-bezier(0.2, 0.9, 0.4, 1.1); }
+      98.5%{ transform: translate(45px, 0) scale(0.97, 1.03); }
+      100% { transform: translate(42px, 0) scale(1, 1); }
+    }
+
 </style>
 </head>
 <body>
@@ -2490,18 +2635,12 @@ async function send(){
   const out=say('');
   out.hidden=true;
   // Panel separado con avances observables; no muestra razonamiento privado literal.
-  const process=document.createElement('details');
-  process.className='process';
-  process.open=false;
-  process.innerHTML='<summary>Proceso de BAGAC</summary><div class="steps" aria-live="polite"></div>';
-  $('log').insertBefore(process,out);
-  process.hidden=simple;
-  const progress=message=>{
-    if(simple||!message)return;
-    const steps=process.querySelector('.steps');
-    const line=document.createElement('p');line.textContent=message;steps.append(line);
-    while(steps.children.length>4)steps.removeChild(steps.firstChild);
-  };
+  // Cuatro puntos animados mientras BAGAC prepara la respuesta
+  const dots=document.createElement('div');
+  dots.className='thinking';dots.setAttribute('role','status');dots.setAttribute('aria-label','BAGAC está pensando');
+  dots.innerHTML='<i></i><i></i><i></i><i></i>';
+  $('log').insertBefore(dots,out);
+  const progress=()=>{};
   if(!simple)progress('BAGAC: Estoy identificando qué necesitas y qué datos debo usar.');
   try{
     let pages=[];
@@ -2586,7 +2725,7 @@ async function send(){
       out.textContent='No pude completar la respuesta: '+e.message;chat.push({role:'user',text:q,shown:typed,imgs},{role:'model',text:out.textContent});saveHistory();
     }
   }
-  finally{busy=false;$('send').disabled=false}
+  finally{dots.remove();busy=false;$('send').disabled=false}
 }
 initHistory();
 Object.defineProperty($('q'),'value',{get(){return this.innerText.replace(/\u00a0/g,' ')},set(v){this.textContent=v}});
