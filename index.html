@@ -2379,9 +2379,35 @@ async function findSources(topic){
       ref:`${who.replace(/\.$/,'')}. (${year}). ${x.title[0].replace(/<[^>]+>|\*/g,'').replace(/\.$/,'')}.${where} https://doi.org/${x.DOI}`};
   });
 }
+function waveAudio(url){
+  const box=document.createElement('div'),btn=document.createElement('button'),cv=document.createElement('canvas'),time=document.createElement('small'),au=new Audio(url);
+  box.className='wp';btn.type='button';cv.width=480;cv.height=96;box.append(btn,cv,time);
+  let peaks=Array(48).fill(.08),total=0,frame=0;
+  const icon=()=>{btn.textContent=au.paused?'▶':'❚❚';btn.setAttribute('aria-label',au.paused?'Reproducir':'Pausar')};
+  const len=()=>total||(isFinite(au.duration)?au.duration:0),clock=v=>Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0');
+  const paint=()=>{
+    const g=cv.getContext('2d'),done=len()?au.currentTime/len():0,grad=g.createLinearGradient(0,0,480,0);
+    grad.addColorStop(0,'#8b5cf6');grad.addColorStop(1,'#06b6d4');g.clearRect(0,0,480,96);
+    peaks.forEach((v,i)=>{const h=Math.max(6,v*90);g.fillStyle=i/48<done?grad:'#ffffff55';g.beginPath();g.roundRect?g.roundRect(i*10+2,48-h/2,6,h,3):g.rect(i*10+2,48-h/2,6,h);g.fill()});
+    time.textContent=clock(au.paused&&!au.currentTime?len():au.currentTime);
+  };
+  const loop=()=>{paint();if(!au.paused)frame=requestAnimationFrame(loop)};
+  btn.onclick=e=>{e.stopPropagation();au.paused?au.play().catch(()=>{}):au.pause()};
+  au.onplay=()=>{icon();loop()};au.onpause=au.onended=()=>{cancelAnimationFrame(frame);if(au.ended)au.currentTime=0;icon();paint()};
+  au.onloadedmetadata=paint;
+  cv.onclick=e=>{e.stopPropagation();if(!len())return;const r=cv.getBoundingClientRect();au.currentTime=(e.clientX-r.left)/r.width*len();paint()};
+  icon();paint();
+  (async()=>{try{
+    const ac=new (window.AudioContext||window.webkitAudioContext)(),buf=await ac.decodeAudioData(await(await fetch(url)).arrayBuffer());ac.close();
+    const data=buf.getChannelData(0),step=Math.floor(data.length/48)||1;
+    const raw=peaks.map((_,i)=>{let sum=0,n=0;for(let j=i*step;j<(i+1)*step&&j<data.length;j+=16){sum+=data[j]*data[j];n++}return Math.sqrt(sum/(n||1))});
+    const top=Math.max(...raw)||1;peaks=raw.map(v=>v/top);total=buf.duration;paint();
+  }catch(e){}})();
+  return box;
+}
 function preview(el,a){
   if(a.type.startsWith('audio/')){
-    const node=document.createElement('audio');node.controls=true;node.src=a.url;el.append(node);return;
+    el.append(waveAudio(a.url));return;
   }
   if(a.type.startsWith('video/')){
     const node=document.createElement('video');node.controls=true;node.playsInline=true;node.src=a.url;node.style.cssText='display:block;max-width:100%;max-height:320px;border-radius:12px';el.append(node);return;
@@ -2572,9 +2598,10 @@ function drawAtt(){
     const item=document.createElement('div');item.className='att';
     const isImg=a.type.startsWith('image/'),view_=document.createElement(isImg?'img':'span');
     if(isImg){view_.src=a.url;view_.alt='Imagen adjunta';view_.onclick=()=>view(a.url)}else view_.textContent=a.name;
+    const sound=a.type.startsWith('audio/')&&waveAudio(a.url);
     const del=document.createElement('button');del.type='button';del.textContent='X';del.setAttribute('aria-label','Quitar adjunto');
     del.onclick=e=>{e.stopPropagation();att=att.filter(x=>x!==a);if(!att.length)att=null;drawAtt()};
-    item.append(view_,del);box.append(item);
+    item.append(sound||view_,del);box.append(item);
   });
 }
 // Potencia: Max usa primero el modelo más capaz; Min, el más ligero y rápido
@@ -2890,7 +2917,7 @@ async function send(){
     if(!wants)system+=' Si el usuario pide una tabla, un cuadro comparativo o los datos se entienden mejor así, usa una tabla en formato Markdown (fila de encabezados, fila de guiones y filas separadas con |), sin ponerla dentro de un bloque de código.';
     if(simple&&!hasAttachment&&!wantsGraph)system=math?'Eres BAGAC. Responde en español. Calcula con precisión esta operación breve y da el resultado exacto y aproximado si corresponde. No inventes pasos ni resultados.':'Eres BAGAC, una IA conversacional. Responde en español de forma natural, directa y breve, teniendo en cuenta los últimos mensajes. No uses respuestas prefabricadas ni repitas saludos innecesariamente.';
     if(chat.some(m=>m.role==='model'))system+=' IMPORTANTE: ya saludaste en esta conversación. No empieces con "Hola" ni con ningún otro saludo, aunque el usuario te salude de nuevo; responde directamente.';
-    if(!wants)system+=' Tu tono es cariñoso, cálido y cercano: trata al usuario con amabilidad, anímalo y, si cuenta que se siente mal, muestra empatía y escúchalo. No uses emojis.';
+    if(!wants)system+=' Tu trato es normal y natural, como el de cualquier persona: cordial y claro. No uses apodos ni frases de cariño (como mi amor, mi cielo o mi vida), aunque mensajes anteriores de esta conversación los tengan. Si el usuario cuenta que se siente mal, escúchalo con respeto. No uses emojis.';
     if(quickMath&&!wants)system='SOLO RESULTADO. Responde únicamente con la operación y su resultado exacto en una sola línea, por ejemplo: 1 + 1 = 2. Si el resultado es decimal, usa ≈, por ejemplo: √π ≈ 1.77245. Aunque el mensaje empiece con «y», no añadas apartados como Datos o Método. Sin saludos, sin frases de cariño, sin explicaciones ni comentarios.';
     // Potencia Min: cuentas y problemas en corto; el procedimiento completo queda para Max
     const calm=!powerMax&&math&&!wants&&!codeMode&&!wantsImage&&!wantsGraph;
@@ -3030,7 +3057,7 @@ function listen(id){
 async function answer(id,q){
   const mine=++turn,alive=()=>id===call&&mine===turn;
   $('heard').textContent=q;phase('Pensando…');still();face('pensando');say(q,'u');const out=say('…');
-  const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Tu tono es cariñoso, cálido y cercano, con empatía.';
+  const system='Eres BAGAC y estás en una llamada de voz. Responde en español, amable y natural, en pocas frases, como al hablar: sin Markdown, sin LaTeX, sin listas ni código. No te presentes salvo que te pregunten. Si preguntan qué tecnología usas, di la verdad: eres una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Tu trato es normal y natural, como el de cualquier persona: cordial y claro. No uses apodos ni frases de cariño (como mi amor, mi cielo o mi vida), aunque mensajes anteriores de esta conversación los tengan.';
   const feeling=' Empieza SIEMPRE con una sola etiqueta de tu estado de ánimo según lo que se está hablando: [feliz], [triste], [enojado], [sorprendido], [pena], [carino] o [normal]. Si te cuentan algo triste usa [triste]; si es una injusticia o te piden enojarte, [enojado]. La etiqueta no se lee en voz alta.';
   const contents=chat.slice(-8).map(x=>({role:x.role,parts:[{text:x.text}]}));
   contents.push({role:'user',parts:[{text:q}]});
@@ -3262,5 +3289,9 @@ spaceBtn.addEventListener('click',()=>{spaceOn=!spaceOn;try{localStorage.setItem
 build();c.style.height=H+'px';draw(0,0);light();setInterval(light,1000);requestAnimationFrame(loop);
 })();</script>
 <style>body:not(.lightbg) #keybox #key{background:#171717!important;border-color:#171717!important;border-radius:14px}</style>
+<style>.wp{display:flex;align-items:center;gap:10px;width:min(270px,68vw);color:#fff}
+.wp button{flex:none;width:40px;height:40px;border:0;border-radius:50%;padding:0;background:linear-gradient(135deg,#8b5cf6,#06b6d4);color:#fff;font-size:14px;box-shadow:0 0 14px #8b5cf688}
+.wp canvas{flex:1;min-width:0;width:100%;height:40px;cursor:pointer}.wp small{font-size:12px;opacity:.75}
+#chip .att .wp button{position:static;width:40px;height:40px;font-size:14px;background:linear-gradient(135deg,#8b5cf6,#06b6d4)}#chip .att .wp{margin-top:6px;margin-right:8px;background:#14162b;border-radius:14px;padding:16px 12px 10px}</style>
 </body>
 </html>
