@@ -3157,9 +3157,21 @@ function isEcho(heard){
   const same=list.filter(w=>said.some(x=>x===w||(w.length>3&&x.length>3&&x.slice(0,4)===w.slice(0,4)))).length;
   return !list.length||same/list.length>=.6;
 }
+// Mientras BAGAC habla solo la corta una palabra de alto o al menos 2 palabras que ella no está diciendo
+function cuts(heard){
+  const said=words(lastSaid),list=words(heard);
+  const own=w=>said.some(x=>x===w||(w.length>2&&x.length>2&&x.slice(0,3)===w.slice(0,3)));
+  if(list.some(w=>/^(oye|espera|esperate|detente|callate|silencio|basta|alto|para|bagac)$/.test(w)&&!said.includes(w)))return true;
+  return list.slice(-4).filter(w=>w.length>2&&!own(w)).length>=2;
+}
 function deaf(){if(ear){ear.onresult=ear.onend=ear.onerror=null;ear.abort();ear=null}}
 function hush(){still();turn++;talking='';speechSynthesis.cancel()}
-let tries=0;
+let tries=0,down=null;
+$('call').addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+$('call').addEventListener('pointerup',e=>{
+  if(!down||!talking||Math.hypot(e.clientX-down[0],e.clientY-down[1])>12)return;
+  hush();thinking=false;saidAt=performance.now();phase('');face(mood);listen(call);
+});
 function listen(id){
   if(id!==call)return;
   deaf();
@@ -3168,7 +3180,7 @@ function listen(id){
   ear=new Recognition();ear.lang='es-MX';ear.interimResults=true;
   ear.onresult=e=>{
     tries=0;const r=e.results[e.results.length-1],heard=r[0].transcript;
-    if(isEcho(heard))return;
+    if(talking?!cuts(heard):isEcho(heard))return;
     if(talking){saidAt=performance.now();hush();phase('');face('sorprendido')}
     lean();
     $('heard').textContent=heard;
