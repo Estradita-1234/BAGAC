@@ -4010,22 +4010,24 @@ function toOutput(list,segments,speed){const out=[];let base=0;for(const s of se
 function overlayArgs(items,W,H){let chain=`[0:v]scale=${W}:${H}[b0]`;items.forEach((it,i)=>{const a=it.a.toFixed(2),b=it.b.toFixed(2);chain+=`;[b${i}][${i+1}:v]overlay=x=0:y='if(lt(t-${a},0.25),(0.25-(t-${a}))*${Math.round(H*.3)},0)':enable='between(t,${a},${b})'[b${i+1}]`});
  return['-i','salida.mp4',...items.flatMap((_,i)=>['-i','t'+i+'.png']),'-filter_complex',chain,'-map',`[b${items.length}]`,'-map','0:a?','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-af','loudnorm=I=-14:TP=-1.5','-ar','44100','-c:a','aac','final.mp4']}
 let videoEase=x=>1-Math.pow(1-x,3);
-function drawScene(g,sc,t,d){const W=720,H=1280,ease=x=>videoEase(Math.max(0,Math.min(1,x))),hex=(c,f)=>/^#[0-9a-f]{6}$/i.test(c)?c:f;
+function drawScene(g,sc,t,d,pic){const W=720,H=1280,ease=x=>videoEase(Math.max(0,Math.min(1,x))),hex=(c,f)=>/^#[0-9a-f]{6}$/i.test(c)?c:f;
  const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,hex(sc.bg?.[0],'#0b1f6b'));bg.addColorStop(1,hex(sc.bg?.[1],'#05081f'));g.globalAlpha=1;g.fillStyle=bg;g.fillRect(0,0,W,H);
- g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffffff14';for(let i=0;i<6;i++){g.beginPath();g.arc((i*233+t*30)%900-90,(i*397)%H+Math.sin(t+i)*30,40+i*18,0,7);g.fill()}
- (sc.emojis||[]).slice(0,4).forEach((e,i)=>{const k=ease((t-i*.12)*2);g.save();g.translate([130,590,120,600][i],[250,330,1010,1080][i]+Math.sin(t*2+i)*24);g.rotate(Math.sin(t+i)*.25);g.scale(k,k);g.font='120px system-ui';g.fillStyle='#fff';g.fillText(String(e),0,0);g.restore()});
+ const pw=pic&&(pic.videoWidth||pic.width),ph=pic&&(pic.videoHeight||pic.height);
+ if(pw){const k=Math.max(W/pw,H/ph)*(1+.08*Math.min(1,t/d));g.drawImage(pic,(W-pw*k)/2,(H-ph*k)/2,pw*k,ph*k);const shade=g.createLinearGradient(0,0,0,H);shade.addColorStop(0,'#0009');shade.addColorStop(.45,'#0002');shade.addColorStop(1,'#000c');g.fillStyle=shade;g.fillRect(0,0,W,H)}
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle=pw?'#0000':'#ffffff14';for(let i=0;i<6;i++){g.beginPath();g.arc((i*233+t*30)%900-90,(i*397)%H+Math.sin(t+i)*30,40+i*18,0,7);g.fill()}
+ (pw?[]:sc.emojis||[]).slice(0,4).forEach((e,i)=>{const k=ease((t-i*.12)*2);g.save();g.translate([130,590,120,600][i],[250,330,1010,1080][i]+Math.sin(t*2+i)*24);g.rotate(Math.sin(t+i)*.25);g.scale(k,k);g.font='120px system-ui';g.fillStyle='#fff';g.fillText(String(e),0,0);g.restore()});
  g.globalAlpha=Math.max(0,Math.min(1,(d-t)*4));
  const block=(txt,size,y,color,delay,weight)=>{if(!txt)return;const k=ease((t-delay)*2.5);if(!k)return;let lines;
   for(;;){g.font=weight+' '+size+'px system-ui';lines=[''];for(const w of String(txt).split(/\s+/)){const n=(lines.at(-1)+' '+w).trim();if(g.measureText(n).width>640&&lines.at(-1))lines.push(w);else lines[lines.length-1]=n}if(lines.length<=4||size<=30)break;size-=4}
   g.save();g.translate(W/2,y+(1-k)*90);g.scale(.8+k*.2,.8+k*.2);g.fillStyle=color;g.shadowColor='#000a';g.shadowBlur=12;lines.forEach((l,i)=>g.fillText(l,0,(i-(lines.length-1)/2)*size*1.15,660));g.restore()};
- block(sc.kicker,46,400,'#fff',0,'600');block(sc.title,112,580,hex(sc.accent,'#ffc20e'),.2,'900');
+ block(sc.kicker,46,pw?150:400,'#fff',0,'600');block(sc.title,pw?90:112,pw?270:580,hex(sc.accent,'#ffc20e'),.2,'900');
  // Subtítulos: la narración aparece por grupos de 6 palabras
  const said=String(sc.voice||sc.text||'').split(/\s+/),groups=[];for(let i=0;i<said.length;i+=6)groups.push(said.slice(i,i+6).join(' '));
- const n=Math.min(groups.length-1,Math.floor(t/d*groups.length));block(groups[n],56,860,'#fff',n/groups.length*d,'800');g.globalAlpha=1}
+ const n=Math.min(groups.length-1,Math.floor(t/d*groups.length));block(groups[n],56,pw?1050:860,'#fff',n/groups.length*d,'800');g.globalAlpha=1}
 // Voz con Gemini TTS
 async function narrate(ac,text){
  for(const model of ['gemini-3.8-flash-tts','gemini-3.1-flash-tts-preview']){try{
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(90000),body:JSON.stringify({contents:[{parts:[{text:'Narra en español latino, con energía y claridad: '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}})});
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},signal:AbortSignal.timeout(90000),body:JSON.stringify({contents:[{parts:[{text:'Narra en español latino, con energía y claridad. Donde dice [pausa] guarda un segundo de silencio y no lo pronuncies: '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:'Kore'}}}}})});
   if(!r.ok)continue;const d=(await r.json()).candidates?.[0]?.content?.parts?.find(x=>x.inlineData)?.inlineData;if(!d)continue;
   const bytes=Uint8Array.from(atob(d.data),c=>c.charCodeAt(0));
   if(String.fromCharCode(...bytes.slice(0,4))==='RIFF'||/mp3|mpeg|ogg/.test(d.mimeType))return await ac.decodeAudioData(bytes.buffer);
@@ -4033,23 +4035,40 @@ async function narrate(ac,text){
   for(let i=0;i<len;i++)ch[i]=pcm.getInt16(i*2,true)/32768;return buf;
  }catch(e){console.warn(model,e)}}
  return null}
+// Busca las pausas de la narración para cambiar de escena justo ahí
+function sceneTimes(samples,rate,weights){const win=Math.round(rate*.02),dur=samples.length/rate,pauses=[];let from=-1;
+ for(let i=0,w=0;i+win<=samples.length;i+=win,w++){let e=0;for(let j=i;j<i+win;j++)e+=samples[j]*samples[j];const quiet=Math.sqrt(e/win)<.012;
+  if(quiet&&from<0)from=w;if(!quiet&&from>=0){if(w-from>=9)pauses.push({t:(from+w)*.01,len:(w-from)*.02});from=-1}}
+ const sum=weights.reduce((a,b)=>a+b,0),marks=[0];let acc=0;
+ for(let i=0;i<weights.length-1;i++){acc+=weights[i];const want=dur*acc/sum,prev=marks.at(-1);
+  const best=pauses.filter(x=>x.t>prev+.8&&Math.abs(x.t-want)<3).sort((a,b)=>(Math.abs(a.t-want)-a.len*3)-(Math.abs(b.t-want)-b.len*3))[0];
+  marks.push(best?best.t:Math.max(prev+.8,want))}
+ marks.push(Math.max(dur+.6,marks.at(-1)+.8));return marks.slice(1).map((m,i)=>m-marks[i])}
 // Deja el video en MP4 con audio AAC y volumen normal
 async function finishVideo(blob){const ff=await loadFF();await ff.writeFile('crudo',new Uint8Array(await blob.arrayBuffer()));
- const code=await ff.exec(['-i','crudo',...(blob.type.includes('mp4')?['-c:v','copy']:['-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p']),'-af','loudnorm=I=-14:TP=-1.5','-ar','44100','-c:a','aac','listo.mp4']);
+ const code=await ff.exec(['-i','crudo','-vf','fps=30','-c:v','libx264','-preset','ultrafast','-crf','23','-g','60','-pix_fmt','yuv420p','-movflags','+faststart','-af','loudnorm=I=-14:TP=-1.5','-ar','44100','-c:a','aac','listo.mp4']);
  if(code!==0)throw Error('FFmpeg');const out=new Blob([await ff.readFile('listo.mp4')],{type:'video/mp4'});await ff.deleteFile('listo.mp4');await ff.deleteFile('crudo');return out}
 function music(ac,dest,len){const out=ac.createGain();out.gain.value=dest.quiet?.35:1;out.connect(dest);const notes=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],tone=(f,at,dur,vol,type)=>{const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(vol,at);v.gain.exponentialRampToValueAtTime(.001,at+dur);o.connect(v).connect(out);o.start(at);o.stop(at+dur)},hz=n=>440*2**((n-69)/12),t0=ac.currentTime+.05;
  for(let i=0;i*.25<len;i++){const c=notes[(i>>3)%4],at=t0+i*.25;tone(hz(c[i%3]+12),at,.22,.06,'triangle');if(i%2===0){tone(110,at,.15,.25,'sine')}if(i%8===0)tone(hz(c[0]-12),at,1.8,.09,'sine')}}
 async function makeVideo(typed){
- if(codeMode||att||!/\b(haz|hazme|crea|cr[eé]ame|genera|gener[aá]me|quiero)\b.{0,30}\bv[ií]deo(?!\s*-?juego)/i.test(typed))return false;
+ const files=att?[...att]:[],usable=files.every(a=>/^(image|video|audio)\//.test(a.type));
+ const asks=files.length?usable&&/v[ií]deo|edit|montaje|clip/i.test(typed)&&/haz|crea|genera|edit|monta|quiero|usa|une|junta/i.test(typed):/\b(haz|hazme|crea|cr[eé]ame|genera|gener[aá]me|quiero)\b.{0,30}\bv[ií]deo(?!\s*-?juego)/i.test(typed);
+ if(codeMode||!asks)return false;
  if(!key&&!localOn){showKey(true);return true}
- const ac=new AudioContext();ac.resume();busy=true;$('send').disabled=true;$('q').value='';$('q').blur();say(typed,'u');const out=say(''),note=t=>out.textContent=t;
+ const ac=new AudioContext();ac.resume();busy=true;$('send').disabled=true;$('q').value='';$('q').blur();const bubble=say(typed,'u');files.forEach(a=>preview(bubble,a));if(files.length)clearAtt();const out=say(''),note=t=>out.textContent=t;
+ const visual=files.filter(a=>!a.type.startsWith('audio/')),song=files.find(a=>a.type.startsWith('audio/'));let media=[];
  try{note('Escribiendo el guion de tu video…');
-  const answer=await ask('Eres director de videos cortos verticales con motion graphics. Responde SOLO JSON: {"scenes":[{"seconds":3,"kicker":"frase corta","title":"1 a 3 palabras","voice":"lo que dice el narrador en esta escena, 1 o 2 frases completas","emojis":["🍩","🥤"],"bg":["#0b1f6b","#05081f"],"accent":"#ffc20e"}]}. De 4 a 10 escenas, máximo 60 segundos en total, con gancho al inicio y llamada a la acción al final. Colores oscuros en bg y accent brillante, coherentes con el tema. Escribe con ortografía perfecta y revisa cada palabra. No inventes precios, datos ni promociones que no te den.',[{role:'user',parts:[{text:typed}]}],true,false,()=>{});
+  const answer=await ask('Eres director de videos cortos verticales con motion graphics. Responde SOLO JSON: {"scenes":[{"seconds":3,"kicker":"frase corta","title":"1 a 3 palabras","voice":"lo que dice el narrador en esta escena, 1 o 2 frases completas","emojis":["🍩","🥤"],"bg":["#0b1f6b","#05081f"],"accent":"#ffc20e"}]}. De 4 a 10 escenas, máximo 60 segundos en total, con gancho al inicio y llamada a la acción al final. Colores oscuros en bg y accent brillante, coherentes con el tema. Escribe con ortografía perfecta y revisa cada palabra. No inventes precios, datos ni promociones que no te den.',[{role:'user',parts:[...visual.flatMap((a,i)=>[{text:'Archivo '+(i+1)+':'},a.part].flat()),{text:typed+(visual.length?'\nUsa los '+visual.length+' archivos adjuntos: cada escena lleva "media" con el número del archivo que muestra lo que se narra en esa escena.':'')}]}],true,false,()=>{});
   const scenes=JSON.parse(String(answer).match(/\{[\s\S]*\}/)[0]).scenes.slice(0,10).map(x=>({...x,seconds:Math.max(2,Math.min(6,+x.seconds||3))}));
   if(!scenes.length)throw Error('guion');
-  let voice=null;
-  if(!/sin (voz|narraci)/i.test(typed)){note('Grabando la voz…');voice=await narrate(ac,scenes.map(x=>x.voice||x.title).join(' '));
-   if(voice){const chars=scenes.map(x=>String(x.voice||x.title||'').length+8),sum=chars.reduce((a,b)=>a+b,0);scenes.forEach((x,i)=>x.seconds=(voice.duration+.6)*chars[i]/sum)}}
+  media=await Promise.all(visual.map(a=>new Promise(ok=>{const video=a.type.startsWith('video/'),m=video?document.createElement('video'):new Image();if(video){m.muted=true;m.loop=true;m.playsInline=true;m.preload='auto';m.onloadeddata=()=>ok(m)}else m.onload=()=>ok(m);m.onerror=()=>ok(null);m.src=a.url})));
+  if(media.length)scenes.forEach((x,i)=>{if(!media[x.media-1])x.media=i%media.length+1});
+  let tune=null;if(song)try{tune=await ac.decodeAudioData(await song.file.arrayBuffer())}catch(e){}
+  const own=tune&&/mi (voz|narraci)|audio como (voz|narraci)/i.test(typed);
+  let voice=own?tune:null;
+  if(voice){const times=sceneTimes(voice.getChannelData(0),voice.sampleRate,scenes.map(x=>String(x.voice||x.title||'').length+8));scenes.forEach((x,i)=>x.seconds=times[i])}
+  if(!voice&&!/sin (voz|narraci)/i.test(typed)){note('Grabando la voz…');voice=await narrate(ac,scenes.map(x=>x.voice||x.title).join('\n\n[pausa]\n\n'));
+   if(voice){const times=sceneTimes(voice.getChannelData(0),voice.sampleRate,scenes.map(x=>String(x.voice||x.title||'').length+8));scenes.forEach((x,i)=>x.seconds=times[i])}}
   const noVoice=!voice&&!/sin (voz|narraci)/i.test(typed);
   try{const {gsap}=await import('https://cdn.jsdelivr.net/npm/gsap@3.12.5/+esm');videoEase=gsap.parseEase('back.out(1.4)')}catch(e){}
   const total=scenes.reduce((n,x)=>n+x.seconds,0);
@@ -4057,19 +4076,19 @@ async function makeVideo(typed){
   note('Grabando tu video ('+Math.round(total)+' s). No salgas de BAGAC.');out.append(cv);
   const type=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),dest=ac.createMediaStreamDestination(),parts=[];
   await ac.resume();const rec=new MediaRecorder(new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]),{mimeType:type,videoBitsPerSecond:5e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  const done=new Promise(ok=>rec.onstop=ok);dest.quiet=!!voice;rec.start();music(ac,dest,total);if(voice){const src=ac.createBufferSource();src.buffer=voice;src.connect(dest);src.start(ac.currentTime+.2)}const t0=performance.now();
-  await new Promise(ok=>{const loop=()=>{let t=(performance.now()-t0)/1000;if(t>=total)return ok();let i=0;while(t>=scenes[i].seconds)t-=scenes[i++].seconds;drawScene(g,scenes[i],t,scenes[i].seconds);requestAnimationFrame(loop)};loop()});
+  const done=new Promise(ok=>rec.onstop=ok);dest.quiet=!!voice;rec.start();if(tune&&!own){const bg=ac.createBufferSource(),vol=ac.createGain();bg.buffer=tune;bg.loop=true;vol.gain.value=voice?.2:.9;bg.connect(vol).connect(dest);bg.start(t0);bg.stop(t0+total)}else music(ac,dest,total);if(voice){const src=ac.createBufferSource();src.buffer=voice;src.connect(dest);src.start(t0)}const t0=ac.currentTime+.2;let shown=-1;
+  await new Promise(ok=>{const loop=()=>{let t=Math.max(0,ac.currentTime-t0);if(t>=total)return ok();let i=0;while(i<scenes.length-1&&t>=scenes[i].seconds)t-=scenes[i++].seconds;if(i!==shown){shown=i;media.forEach(m=>m?.pause?.());const m=media[scenes[i].media-1];if(m?.play){m.currentTime=0;m.play().catch(()=>{})}}drawScene(g,scenes[i],t,scenes[i].seconds,media[scenes[i].media-1]);requestAnimationFrame(loop)};loop()});
   rec.stop();await done;
   let file=new Blob(parts,{type});note('Terminando el video…');try{file=await finishVideo(file)}catch(e){console.warn(e)}
   const url=URL.createObjectURL(file),video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.style.cssText='width:100%;max-height:60vh;border-radius:12px';
   const link=document.createElement('a');link.href=url;link.download='bagac-video.'+(file.type.includes('mp4')?'mp4':'webm');link.textContent='Descargar video';link.style.cssText='display:block;padding:12px 0;color:#8ab4ff';
   cv.remove();note(noVoice?'Tu video está listo, pero Gemini no me dio la voz (puede ser el límite de tu clave).':'Tu video está listo.');out.append(video,link);
  }catch(e){console.error(e);note('No pude crear el video. Inténtalo otra vez.')}
- finally{ac.close();busy=false;$('send').disabled=false}
+ finally{media.forEach(m=>m?.pause?.());ac.close();busy=false;$('send').disabled=false}
  return true}
 async function directVideo(typed){
  const item=att?.find(a=>a.type.startsWith('video/'));
- if(!item||!/\b(edit|ed[ií]ta|c[oó]rta|corte|rec[oó]rta|montaje|resume|resumen en video|subt[ií]tul|t[ií]tulo|motion)/i.test(typed))return false;
+ if(!item||att.length>1||!/\b(edit|ed[ií]ta|c[oó]rta|corte|rec[oó]rta|montaje|resume|resumen en video|subt[ií]tul|t[ií]tulo|motion)/i.test(typed))return false;
  if(!key&&!localOn){showKey(true);return true}
  busy=true;$('send').disabled=true;$('q').value='';$('q').blur();
  const bubble=say(typed,'u');preview(bubble,item);clearAtt();const out=say('');const note=t=>out.textContent=t;
