@@ -34405,18 +34405,23 @@ async function dsFetch(url, opts) {
     });
   }
   const cfg = g.generationConfig || {};
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  const send = (model) => fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
     signal: opts.signal,
     body: JSON.stringify({
-      model: DS_MODEL,
+      model,
       messages,
       stream,
       max_tokens: cfg.maxOutputTokens,
       reasoning: { enabled: /MEDIUM|HIGH/.test(cfg.thinkingConfig?.thinkingLevel || "") },
     }),
   });
+  let res = await send(DS_MODEL);
+  if (res.status === 404) {
+    res = await send("openrouter/free");
+    if (res.ok) $("status").textContent = "DeepSeek gratuito no está disponible; respondió otro modelo gratuito.";
+  }
   if (!res.ok) return res;
   const gemini = (text) => ({ candidates: [{ content: { parts: [{ text }] } }] });
   if (!stream) {
@@ -43333,7 +43338,7 @@ async function ask(
           lastError =
             "Se alcanzó el límite de solicitudes. Espera un momento e inténtalo de nuevo.";
         } else if (response.status === 404) {
-          lastError = `El modelo ${model} no está disponible para esta clave o proyecto.`;
+          lastError = `OpenRouter no encontró un modelo gratuito disponible${detail ? ": " + detail : "."}`;
         } else {
           lastError = `El servicio respondió con error ${response.status}${detail ? ": " + detail : "."}`;
         }
@@ -43381,7 +43386,7 @@ async function ask(
       }
 
       if (text) {
-        $("status").textContent = "";
+        if (!/otro modelo gratuito/.test($("status").textContent)) $("status").textContent = "";
         onProgress("BAGAC: Respuesta preparada.");
         return text;
       }
