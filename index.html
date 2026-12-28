@@ -2767,9 +2767,11 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
   // Prioriza Flash-Lite para conversación y consultas generales; reserva Flash para tareas exigentes.
   const hasAudioInput=contents.some(c=>(c.parts||[]).some(p=>p.inlineData?.mimeType?.startsWith('audio/')));
   const drawing=system.includes(' GRÁFICAS:');
+  // Los guiones de video son largos: necesitan más espacio y más tiempo
+  const script=/director de videos|editor de video/.test(system);
   const models=powerMax?['gemini-3.8-flash','gemini-3.5-flash-lite']:['gemini-3.5-flash-lite','gemini-3.8-flash'];
   const hasVideo=contents.some(c=>(c.parts||[]).some(p=>(p.inlineData||p.fileData)?.mimeType?.startsWith('video/')));
-  const totalBudget=hasVideo?180000:codeMode?420000:simple?40000:(math?160000:coding?110000:(slow?60000:22000));
+  const totalBudget=script?240000:hasVideo?180000:codeMode?420000:simple?40000:(math?160000:coding?110000:(slow?60000:22000));
   const deadline=started+(drawing?150000:totalBudget);
   let lastError='el servidor no respondió';
 
@@ -2778,7 +2780,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
     onProgress(index===0?'BAGAC: Estoy organizando la consulta.':'BAGAC: Estoy usando una alternativa compatible.');
     const remaining=deadline-Date.now();
     if(remaining<=0)break;
-    const timeoutMs=Math.min(hasVideo?(index===0?110000:70000):codeMode?(index===0?300000:120000):drawing?(index===0?100000:50000):simple?(index===0?8000:20000):(index===0?(math?100000:coding?65000:14000):(math||coding?45000:8000)),remaining);
+    const timeoutMs=Math.min(script?(index===0?150000:90000):hasVideo?(index===0?110000:70000):codeMode?(index===0?300000:120000):drawing?(index===0?100000:50000):simple?(index===0?8000:20000):(index===0?(math?100000:coding?65000:14000):(math||coding?45000:8000)),remaining);
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),timeoutMs);
     let text='',ranCode=false,reader;
@@ -2793,7 +2795,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
           contents,
           ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
-            maxOutputTokens:codeMode?65536:drawing?20000:simple?1024:(math?8192:coding?4096:1200),
+            maxOutputTokens:script?16384:codeMode?65536:drawing?20000:simple?1024:(math?8192:coding?4096:1200),
             thinkingConfig:{thinkingLevel:math&&!simple&&!drawing&&!codeMode?'HIGH':codeMode&&powerMax?'HIGH':codeMode||drawing||coding?'MEDIUM':(model.includes('lite')?'MINIMAL':'LOW')}
           }
         })
@@ -4206,7 +4208,7 @@ async function makeVideo(typed){
   cv.remove();note(noVoice?'Tu video está listo, pero Gemini no me dio la voz (puede ser el límite de tu clave).':'Tu video está listo.');if(imageProblem)out.append(' No pude generar todas las imágenes: '+imageProblem);out.append(video,link);
   if(credits.length){const box=document.createElement('details'),head=document.createElement('summary');head.textContent='Créditos de las fotos (inclúyelos al publicar)';box.append(head);
    for(const c of credits){const a=document.createElement('a');a.href=c.page;a.target='_blank';a.textContent=c.title.replace('File:','')+': '+c.credit;box.append(a)}out.append(box)}
- }catch(e){console.error(e);note('No pude crear el video. Inténtalo otra vez.')}
+ }catch(e){console.error(e);note('No pude crear el video. '+(e instanceof SyntaxError?'El guion llegó incompleto; inténtalo otra vez.':'Motivo: '+String(e.message||e).slice(0,200)))}
  finally{media.forEach(m=>m?.pause?.());ac.close();busy=false;$('send').disabled=false}
  return true}
 // Audio de videos, y videos de ejemplo
