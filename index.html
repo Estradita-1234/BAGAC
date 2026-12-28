@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; connect-src 'self' https://generativelanguage.googleapis.com https://api.crossref.org https://es.wikipedia.org; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'; child-src 'self'; worker-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; connect-src 'self' https://generativelanguage.googleapis.com https://api.crossref.org https://es.wikipedia.org https://openrouter.ai; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'self'; child-src 'self'; worker-src 'none'; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>BAGAC</title>
@@ -34373,6 +34373,84 @@ try {
   localStorage.removeItem("bagac");
   sessionStorage.removeItem("bagac_key");
 } catch (e) {}
+// DeepSeek gratuito por OpenRouter: recibe el formato de Gemini que usa la app y responde igual.
+const DS_MODEL = "deepseek/deepseek-v4.1-flash-1214:free";
+async function dsFetch(url, opts) {
+  const g = JSON.parse(opts.body);
+  const stream = String(url).includes("alt=sse");
+  const textOf = (parts) => (parts || []).map((p) => p.text || "").join("\n");
+  const messages = [];
+  const system = textOf(g.systemInstruction?.parts);
+  if (system) messages.push({ role: "system", content: system });
+  for (const c of g.contents || []) {
+    const content = [];
+    for (const p of c.parts || []) {
+      if (p.text) content.push({ type: "text", text: p.text });
+      const d = p.inlineData || p.inline_data;
+      if (!d) continue;
+      const mime = d.mimeType || d.mime_type || "";
+      const data = `data:${mime};base64,${d.data}`;
+      if (mime.startsWith("image/"))
+        content.push({ type: "image_url", image_url: { url: data } });
+      else if (mime === "application/pdf")
+        content.push({ type: "file", file: { filename: "archivo.pdf", file_data: data } });
+      else if (mime.startsWith("text/"))
+        content.push({ type: "text", text: new TextDecoder().decode(Uint8Array.from(atob(d.data), (x) => x.charCodeAt(0))) });
+      else throw Error("La solicitud fue rechazada: DeepSeek no admite audio ni video. Escribe tu mensaje.");
+    }
+    const onlyText = content.every((x) => x.type === "text");
+    messages.push({
+      role: c.role === "model" ? "assistant" : "user",
+      content: onlyText ? content.map((x) => x.text).join("\n") : content,
+    });
+  }
+  const cfg = g.generationConfig || {};
+  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    signal: opts.signal,
+    body: JSON.stringify({
+      model: DS_MODEL,
+      messages,
+      stream,
+      max_tokens: cfg.maxOutputTokens,
+      reasoning: { enabled: /MEDIUM|HIGH/.test(cfg.thinkingConfig?.thinkingLevel || "") },
+    }),
+  });
+  if (!res.ok) return res;
+  const gemini = (text) => ({ candidates: [{ content: { parts: [{ text }] } }] });
+  if (!stream) {
+    const j = await res.json();
+    return new Response(JSON.stringify(gemini(j.choices?.[0]?.message?.content || "")), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+  const reader = res.body.getReader(), dec = new TextDecoder(), enc = new TextEncoder();
+  let buf = "";
+  return new Response(new ReadableStream({
+    async pull(out) {
+      for (;;) {
+        const { value, done } = await reader.read();
+        buf += done ? dec.decode() + "\n" : dec.decode(value, { stream: true });
+        const lines = buf.split(/\r?\n/);
+        buf = lines.pop();
+        let sent = false;
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          let text = "";
+          try { text = JSON.parse(line.slice(5)).choices?.[0]?.delta?.content || ""; } catch (e) {}
+          if (text) {
+            out.enqueue(enc.encode("data: " + JSON.stringify(gemini(text)) + "\n\n"));
+            sent = true;
+          }
+        }
+        if (done) return out.close();
+        if (sent) return;
+      }
+    },
+    cancel: () => reader.cancel(),
+  }));
+}
 const KEY_PATTERN = /^[A-Za-z0-9._-]{20,512}$/;
 function cleanSecretText(text) {
   return BS.redactSecrets(text, key);
@@ -34387,7 +34465,7 @@ $("save").onclick = () => {
   $("key").value = "";
   if (!KEY_PATTERN.test(v)) {
     $("status").textContent =
-      "Clave no válida. Revisa el formato de tu clave de Google AI Studio.";
+      "Clave no válida. Revisa el formato de tu clave de OpenRouter.";
     showKey(true);
     return;
   }
@@ -35422,8 +35500,7 @@ async function autoTitle(item) {
   if (item.renamed || item.auto || !user || !reply || !key) return;
   item.auto = true;
   try {
-    const r = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+    const r = await dsFetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -38902,6 +38979,7 @@ function traceImage(img, depth) {
 // ---- Generación de imágenes ----
 let imageModels;
 async function findImageModels() {
+  throw Error("La generación de imágenes no está disponible con DeepSeek gratuito.");
   if (imageModels) return imageModels;
   const r = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
@@ -38942,8 +39020,7 @@ async function generateImage(prompt, refs = []) {
   ];
   let last = "No se pudo generar la imagen.";
   for (const model of (await findImageModels()).slice(0, 3)) {
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    const r = await dsFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -38970,7 +39047,7 @@ async function generateImage(prompt, refs = []) {
       return `data:${img.mimeType};base64,${img.data}`;
     last =
       r.status === 429
-        ? "Se agotó la cuota de imágenes de tu clave. Puede que necesites activar la facturación en Google AI Studio."
+        ? "Se agotó la cuota de imágenes de tu clave. Puede que necesites activar la facturación en OpenRouter."
         : data.error?.message || "El modelo no devolvió una imagen.";
   }
   throw Error(last);
@@ -42579,8 +42656,7 @@ async function writeHeard(clip) {
   $("status").textContent = "Escribiendo lo que escuché…";
   try {
     const audio = await toWav(clip);
-    const res = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+    const res = await dsFetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
@@ -43096,7 +43172,7 @@ async function ask(
             : slow
               ? 60000
               : 22000;
-  const deadline = started + (drawing ? 150000 : totalBudget);
+  const deadline = started + Math.max(90000, drawing ? 150000 : totalBudget);
   let lastError = "el servidor no respondió";
 
   for (let index = 0; index < models.length; index++) {
@@ -43108,7 +43184,7 @@ async function ask(
     );
     const remaining = deadline - Date.now();
     if (remaining <= 0) break;
-    const timeoutMs = Math.min(
+    const timeoutMs = Math.min(remaining, Math.max(60000, Math.min(
       hasVideo
         ? index === 0
           ? 110000
@@ -43135,7 +43211,7 @@ async function ask(
                   ? 45000
                   : 8000,
       remaining,
-    );
+    )));
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let text = "",
@@ -43143,8 +43219,7 @@ async function ask(
       reader;
     // El progreso interno no se muestra como texto de interfaz.
     try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
+      const response = await dsFetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
         {
           method: "POST",
           headers: {
