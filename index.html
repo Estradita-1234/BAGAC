@@ -4039,7 +4039,79 @@ function drawMath(g,sc,t,d){const k=Math.min(1,t/(d*.7)),has=!!sc.plot,n=sc.imag
  sc.images.forEach((im,i)=>{g.globalAlpha=Math.max(0,Math.min(1,(t-i*d*.2)*3));const y=(has?360:420)+i*slot;
   if(typeof im==='string'){g.fillStyle='#fff';g.font='36px serif';g.fillText(im,360,y+slot/2,660)}else{const s=Math.min(1,(slot-16)/im.height);g.drawImage(im,360-im.width*s/2,y+(slot-im.height*s)/2,im.width*s,im.height*s)}});
  g.globalAlpha=1;if(has)drawPlot(g,sc.plot,k,690,320)}
-function drawScene(g,sc,t,d,pic){const W=720,H=1280,ease=x=>videoEase(Math.max(0,Math.min(1,x))),hex=(c,f)=>/^#[0-9a-f]{6}$/i.test(c)?c:f;
+// Videos documentales horizontales: imágenes de IA con cámara lenta y paneles de datos
+const CINE_PROMPT='FORMATO DOCUMENTAL CINEMATOGRÁFICO HORIZONTAL: de 10 a 12 escenas, unos 60 segundos, voice con una frase corta e intrigante por escena. Cada escena lleva "shot", la toma 3D que mejor ilustre lo que se narra, elegida entre: planeta, ciudad, chip, sol, estacion, red (cerebro, datos, IA), tunel, galaxia; no repitas la misma seguida. Lleva también "photo": de 2 a 3 palabras en inglés para buscar una foto real que ilustre la frase (ejemplos: "humanoid robot", "scientist laboratory", "people smartphones", "city night"). Incluye personas y robots cuando venga al caso, sin nombres de particulares. Pon "photo" en la mayoría de las escenas y déjalo vacío en 3 o 4 para mostrar la toma 3D. Lleva "image": descripción en inglés de la toma. En 2 o 3 escenas agrega "chart":{"title":"TÍTULO","labels":["1900","2000"],"values":[1,9]} solo con datos que conozcas; si son aproximados o de ejemplo, dilo en el title. Sin emojis.\n\n';
+// Escenas 3D propias: geometría proyectada, luz y cámara en movimiento
+const SHOTS=['planeta','ciudad','chip','sol','estacion','red','tunel','galaxia'];
+const rnd=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+function draw3D(g,shot,k,t){const W=1280,H=720,TAU=Math.PI*2,e=k*k*(3-2*k),items=[];
+ const cam={planeta:[-.6+e*1.1,.25,6.2-e*2],ciudad:[-.5+e*.9,.55-e*.25,15-e*6],chip:[.3+e*1.2,.75-e*.3,10-e*4],sol:[e*1.4,.35,9-e*3],estacion:[-.4+e,.5-e*.3,9-e*3.5],red:[e*1.6,.2,9-e*3],tunel:[Math.sin(t*.4)*.15,0,6],galaxia:[e*1.2,.9-e*.4,11-e*4]}[shot];
+ const[cy,sy,cp,sp]=[Math.cos(cam[0]),Math.sin(cam[0]),Math.cos(cam[1]),Math.sin(cam[1])];
+ const rot=([x,y,z])=>{const a=x*cy-z*sy,b=x*sy+z*cy;return[a,y*cp-b*sp,y*sp+b*cp]};
+ const pr=v=>{const[x,y,z]=rot(v),q=z+cam[2];return q>.3?[W/2+x*800/q,H/2-y*800/q,q]:null};
+ const dot=(v,r,color)=>{const a=pr(v);if(a)items.push({q:a[2],f:()=>{g.fillStyle=color;g.beginPath();g.arc(a[0],a[1],Math.min(40,r*800/a[2]),0,TAU);g.fill()}})};
+ const line=(u,v,color,w=1.5)=>{const a=pr(u),b=pr(v);if(a&&b)items.push({q:(a[2]+b[2])/2,f:()=>{g.strokeStyle=color;g.lineWidth=w;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}})};
+ const face=(pts,n,hue,sat,bias=0)=>{const a=pts.map(pr);if(a.some(x=>!x))return;const light=Math.max(0,n[0]*-.5+n[1]*.75+n[2]*-.4),q=bias+a.reduce((m,x)=>m+x[2],0)/a.length;
+  items.push({q,f:()=>{g.fillStyle=`hsl(${hue} ${sat}% ${8+light*42}%)`;g.strokeStyle=`hsl(${hue} 90% 65% / .35)`;g.lineWidth=1;g.beginPath();a.forEach((x,i)=>i?g.lineTo(x[0],x[1]):g.moveTo(x[0],x[1]));g.closePath();g.fill();g.stroke()}})};
+ const box=(x,y,z,w,h,d,hue,sat,bias)=>{const v=(i,j,l)=>[x+i*w/2,y+j*h/2,z+l*d/2];
+  face([v(-1,1,-1),v(1,1,-1),v(1,1,1),v(-1,1,1)],[0,1,0],hue,sat,bias);
+  for(const s of[-1,1]){face([v(s,-1,-1),v(s,1,-1),v(s,1,1),v(s,-1,1)],[s,0,0],hue,sat,bias);face([v(-1,-1,s),v(1,-1,s),v(1,1,s),v(-1,1,s)],[0,0,s],hue,sat,bias)}};
+ const ring=(R,n,f,color,w)=>{for(let i=0;i<n;i++)line(f(R,i/n*TAU),f(R,(i+1)/n*TAU),color,w)};
+ const sphere=(R,n,spin,color)=>{for(let i=0;i<n;i++){const y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),a=i*2.39996+spin,v=[Math.cos(a)*r*R,y*R,Math.sin(a)*r*R],z=rot(v)[2];if(z<.1*R)dot(v,.022,color(i*2.39996,y,-z/R))}};
+ const bg=g.createRadialGradient(W/2,H/2,50,W/2,H/2,800);bg.addColorStop(0,shot==='sol'?'#3a1203':'#0a1430');bg.addColorStop(1,'#000');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ for(let i=0;i<220;i++){g.fillStyle='#ffffff'+(i%3?'55':'bb');g.fillRect((rnd(i)*W-cam[0]*90%W+W)%W,rnd(i+999)*H,1+i%2,1+i%2)}
+ const glow=(r,color)=>{const a=pr([0,0,0]);if(!a)return;const R=r*800/a[2],q=g.createRadialGradient(a[0],a[1],R*.5,a[0],a[1],R);q.addColorStop(0,color);q.addColorStop(1,'transparent');g.fillStyle=q;g.fillRect(a[0]-R,a[1]-R,R*2,R*2)};
+ if(shot==='planeta'){glow(2.7,'#3b82f6aa');const a=pr([0,0,0]);g.fillStyle='#041028';g.beginPath();g.arc(a[0],a[1],2*800/a[2],0,TAU);g.fill();
+  sphere(2,3200,t*.12,(u,y,l)=>{const land=Math.sin(u%TAU*3)+Math.sin(y*7+u%TAU*2)+Math.sin(y*13)>.6;return`hsl(${land?110:210} 70% ${12+l*(land?35:45)}%)`});ring(3,90,(R,a)=>[Math.cos(a)*R,Math.sin(a)*R*.3,Math.sin(a)*R],'#7dd3fc66');dot([Math.cos(t)*3,Math.sin(t)*.9,Math.sin(t)*3],.07,'#fff')}
+ else if(shot==='ciudad'){for(let x=-5;x<=5;x++)for(let z=-5;z<=5;z++){const i=(x+5)*11+z+5,h=.3+rnd(i)*rnd(i+7)*4.5;box(x*1.1,h/2-2,z*1.1,.7,h,.7,200+rnd(i+3)*70,55);if(h>2)dot([x*1.1,h-1.9,z*1.1],.05,'#fde68a')}}
+ else if(shot==='chip'){box(0,-.3,0,7,.3,7,160,45,100);box(0,.2,0,3,.6,3,220,15);
+  for(let i=-6;i<=6;i++)for(const s of[-1,1]){const u=i*.23;box(u,0,s*1.75,.1,.1,.5,45,80);box(s*1.75,0,u,.5,.1,.1,45,80);line([u,-.1,s*2],[u*2.2,-.1,s*3.4],'#34d39988');line([s*2,-.1,u],[s*3.4,-.1,u*2.2],'#34d39988');const f=(t*.6+rnd(i+20+s))%1;dot([u*(1+1.2*f),0,s*(2+1.4*f)],.06,'#a7f3d0');dot([s*(2+1.4*f),0,u*(1+1.2*f)],.06,'#a7f3d0')}}
+ else if(shot==='sol'){glow(3.6,'#ff8a00dd');sphere(1.7,2200,t*.3,(u,y,l)=>`hsl(${20+rnd(u|0)*30} 100% ${35+l*35}%)`);
+  for(let j=0;j<3;j++)ring(2.7+j*.45,70,(R,a)=>{const b=a+t*.15*(j+1),x=Math.cos(b)*R,y=Math.sin(b)*R,c=Math.cos(j*1.1+.4),s=Math.sin(j*1.1+.4);return[x*c,y,x*s]},'#b45309',9-j*2)}
+ else if(shot==='estacion'){glow(1.5,'#38bdf855');for(let i=0;i<36;i++){const a=i/36*TAU+t*.2;box(Math.cos(a)*3,Math.sin(a)*3,0,.5,.5,.8,215,12);if(i%3===0)dot([Math.cos(a)*3,Math.sin(a)*3,-.6],.05,'#7dd3fc')}
+  for(let i=0;i<6;i++){const a=i/6*TAU+t*.2;line([0,0,0],[Math.cos(a)*3,Math.sin(a)*3,0],'#94a3b8',5)}box(0,0,0,.9,.9,1.6,215,15)}
+ else if(shot==='red'){const P=Array.from({length:90},(_,i)=>{const y=rnd(i)*2-1,a=rnd(i+100)*TAU,R=1.2+rnd(i+200)*2,r=Math.sqrt(1-y*y);return[Math.cos(a)*r*R,y*R*.8,Math.sin(a)*r*R]});
+  P.forEach((a,i)=>{dot(a,.06,'#c4b5fd');P.slice(i+1).forEach((b,j)=>{if(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<1.3){line(a,b,'#8b5cf677');if((i+j)%9===0){const f=(t*.7+rnd(i+j))%1;dot([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f],.04,'#fff')}}})})}
+ else if(shot==='tunel'){for(let i=0;i<26;i++){const z=((i*1.4-t*5)%36.4+36.4)%36.4-5;ring(3,8,(R,a)=>[Math.cos(a+i*.12)*R,Math.sin(a+i*.12)*R,z],`hsl(${190+i*5} 90% 60% / ${Math.max(.1,1-(z+5)/36)})`,3);if(i%2)dot([Math.cos(i)*2,Math.sin(i*2.7)*2,z],.08,'#fff')}}
+ else{glow(1.6,'#fde68acc');for(let i=0;i<1600;i++){const R=.2+rnd(i)*5,a=(i%3)*TAU/3+R*1.1+rnd(i+1)*.7+t*.06;dot([Math.cos(a)*R,(rnd(i+2)-.5)*.3,Math.sin(a)*R],.018,`hsl(${210+rnd(i+3)*100} 90% ${90-R*9}%)`)}}
+ items.sort((a,b)=>b.q-a.q).forEach(x=>x.f())}
+function drawCine(g,sc,t,d,pic){const W=1280,H=720,k=Math.min(1,t/d),odd=sc.n%2;g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,W,H);g.globalAlpha=Math.max(0,Math.min(1,t/.4,(d-t)/.4));
+ if(!pic&&SHOTS.includes(sc.shot)){const a=g.globalAlpha;draw3D(g,sc.shot,k,t);g.globalAlpha=a}
+ else if(pic){const pw=pic.videoWidth||pic.width,ph=pic.videoHeight||pic.height,z=Math.max(W/pw,H/ph)*(odd?1.18-.12*k:1.06+.12*k);g.drawImage(pic,(W-pw*z)/2+(odd?1:-1)*(k-.5)*40,(H-ph*z)/2,pw*z,ph*z)}
+ else{const bg=g.createRadialGradient(W/2,H*1.5,200,W/2,H*1.5,1300);bg.addColorStop(0,'#3b82f6');bg.addColorStop(.45,'#0b1533');bg.addColorStop(1,'#000');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.fillStyle='#fff';for(let i=0;i<140;i++){const z=1+i%3;g.fillRect((i*347+t*z*6)%W,(i*193)%H,z,z)}}
+ if(sc.credit){g.fillStyle='#fffb';g.font='15px system-ui';g.textAlign='right';g.textBaseline='alphabetic';g.fillText('Foto: '+sc.credit+', Wikimedia Commons',W-16,H-14,700)}
+ const c=sc.chart,v=(c?.values||[]).map(Number).filter(isFinite).slice(0,10);
+ if(v.length>1){g.save();g.translate(W/2,H/2-30);g.transform(1,.035,-.05,1,0,0);g.scale(.92+.08*Math.min(1,t),.92+.08*Math.min(1,t));
+  g.fillStyle='#0b122099';g.strokeStyle='#fff9';g.lineWidth=2;g.fillRect(-430,-230,860,450);g.strokeRect(-430,-230,860,450);
+  g.fillStyle='#fff';g.textAlign='center';g.font='600 28px system-ui';g.fillText(String(c.title||'').toUpperCase(),0,-190,800);
+  const max=Math.max(...v),min=Math.min(0,...v),X=i=>-370+i*740/(v.length-1),Y=n=>160-(n-min)/(max-min||1)*300,shown=Math.min(1,k/.7)*(v.length-1);
+  g.beginPath();g.moveTo(-390,-150);g.lineTo(-390,170);g.lineTo(390,170);g.stroke();
+  g.lineWidth=5;g.shadowColor='#7dd3fc';g.shadowBlur=18;g.beginPath();g.moveTo(X(0),Y(v[0]));
+  for(let i=1;i<v.length;i++){const f=Math.min(1,shown-i+1);if(f<=0)break;g.lineTo(X(i-1)+(X(i)-X(i-1))*f,Y(v[i-1])+(Y(v[i])-Y(v[i-1]))*f)}g.stroke();
+  g.shadowBlur=0;g.font='20px system-ui';v.forEach((n,i)=>{g.fillText(String(c.labels?.[i]??''),X(i),195,90);if(i<=shown)g.fillText(String(n),X(i),Y(n)-20)});g.restore()}
+ const said=String(sc.voice||sc.title||'').split(/\s+/),groups=[];for(let i=0;i<said.length;i+=6)groups.push(said.slice(i,i+6).join(' '));
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=10;g.font='600 30px system-ui';g.fillText(groups[Math.min(groups.length-1,Math.floor(k*groups.length))].toUpperCase(),W/2,H-70,1100);g.shadowBlur=0;g.globalAlpha=1}
+async function prepareCine(scenes,note){let problem='';
+ for(let i=0;i<scenes.length;i++){const sc=scenes[i];sc.cine=true;sc.n=i;if(problem)continue;note('Creando la imagen '+(i+1)+' de '+scenes.length+'…');
+  try{sc.pic=await loadPicture(await generateImage('Cinematic photorealistic 16:9 widescreen film still, dramatic lighting, no text, no watermark: '+(sc.image||sc.voice)))}catch(e){problem=e.message}}
+ return problem}
+// Fotos reales y gratuitas de Wikimedia Commons, con su autor y licencia
+async function findPhoto(query,used){const p=new URLSearchParams({action:'query',generator:'search',gsrnamespace:6,gsrsearch:'filetype:bitmap '+query,gsrlimit:20,prop:'imageinfo',iiprop:'url|size|mime|extmetadata',iiurlwidth:1280,format:'json',origin:'*'});
+ const j=await(await fetch('https://commons.wikimedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(10000)})).json();
+ for(const page of Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index)){const i=page.imageinfo?.[0],m=i?.extmetadata||{},license=m.LicenseShortName?.value||'';
+  if(used.has(page.title)||!i||i.mime!=='image/jpeg'||i.width<1000||i.width<i.height*1.2||!/^(cc0|cc[ -]by|public domain|pd)/i.test(license))continue;
+  const img=await new Promise(ok=>{const x=new Image();x.crossOrigin='anonymous';x.onload=()=>ok(x);x.onerror=()=>ok(null);x.src=i.thumburl||i.url});if(!img)continue;
+  used.add(page.title);const author=String(m.Artist?.value||'autor no indicado').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim().slice(0,50);
+  return{img,credit:author+', '+license,page:i.descriptionurl,title:page.title}}
+ return null}
+async function preparePhotos(scenes,note){const used=new Set(),credits=[];
+ for(let i=0;i<scenes.length;i++){const sc=scenes[i],q=String(sc.photo||'').trim();if(!q)continue;note('Buscando la foto '+(i+1)+' de '+scenes.length+'…');
+  try{const found=await findPhoto(q,used)||await findPhoto(q.split(/\s+/).slice(-1)[0],used);if(found){sc.pic=found.img;sc.credit=found.credit;credits.push(found)}}catch(e){console.warn(e)}}
+ return credits}
+function cineMusic(ac,dest,len){const out=ac.createGain(),f=ac.createBiquadFilter(),t0=ac.currentTime+.2;f.type='lowpass';f.frequency.value=700;out.gain.setValueAtTime(.001,t0);out.gain.linearRampToValueAtTime(dest.quiet?.05:.14,t0+3);f.connect(out).connect(dest);
+ for(const hz of [55,82.4,110,130.8,164.8]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.detune.value=Math.random()*8-4;o.connect(f);o.start(t0);o.stop(t0+len)}}
+function drawScene(g,sc,t,d,pic){if(sc.cine)return drawCine(g,sc,t,d,pic||sc.pic);const W=720,H=1280,ease=x=>videoEase(Math.max(0,Math.min(1,x))),hex=(c,f)=>/^#[0-9a-f]{6}$/i.test(c)?c:f;
  const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,hex(sc.bg?.[0],'#0b1f6b'));bg.addColorStop(1,hex(sc.bg?.[1],'#05081f'));g.globalAlpha=1;g.fillStyle=bg;g.fillRect(0,0,W,H);
  const pw=pic&&(pic.videoWidth||pic.width),ph=pic&&(pic.videoHeight||pic.height);
  if(pw){const k=Math.max(W/pw,H/ph)*(1+.08*Math.min(1,t/d));g.drawImage(pic,(W-pw*k)/2,(H-ph*k)/2,pw*k,ph*k);const shade=g.createLinearGradient(0,0,0,H);shade.addColorStop(0,'#0009');shade.addColorStop(.45,'#0002');shade.addColorStop(1,'#000c');g.fillStyle=shade;g.fillRect(0,0,W,H)}
@@ -4082,7 +4154,7 @@ function music(ac,dest,len){const out=ac.createGain();out.gain.value=dest.quiet?
  for(let i=0;i*.25<len;i++){const c=notes[(i>>3)%4],at=t0+i*.25;tone(hz(c[i%3]+12),at,.22,.06,'triangle');if(i%2===0){tone(110,at,.15,.25,'sine')}if(i%8===0)tone(hz(c[0]-12),at,1.8,.09,'sine')}}
 async function makeVideo(typed){
  const files=att?[...att]:[],usable=files.every(a=>/^(image|video|audio)\//.test(a.type));
- const example=usable&&files.some(isVideo)&&/ejemplo|referencia|estilo|como (este|estos|ese|esos)|parecid|similar|inspir/i.test(typed);
+ const example=usable&&files.some(isVideo)&&/ejemplo|referencia|estilo|como (este|estos|ese|esos)|\bas[ií](?![a-záéíóúñ])|parecid|similar|inspir/i.test(typed);
  const ownSound=usable&&files.some(isVideo)&&/(audio|sonido|m[uú]sica|canci[oó]n)/i.test(typed);
  const oldSound=!files.some(a=>isVideo(a)||isAudio(a))&&/(ese|mismo) (audio|sonido)|(audio|sonido|m[uú]sica|canci[oó]n) (de|del) (este|ese|el|mi) v[ií]deo/i.test(typed)&&makesVideo(typed)?lastAudio||lastVideo:null;
  if(/(olvida|borra|quita).{0,20}(ejemplo|estilo)/i.test(typed)&&styleRef){styleRef='';try{localStorage.removeItem('bagac_video_style')}catch(e){}}
@@ -4091,22 +4163,27 @@ async function makeVideo(typed){
  if(!key&&!localOn){showKey(true);return true}
  const ac=new AudioContext();ac.resume();busy=true;$('send').disabled=true;$('q').value='';$('q').blur();const bubble=say(typed,'u');files.forEach(a=>preview(bubble,a));if(files.length)clearAtt();const out=say(''),note=t=>out.textContent=t;
  const song=files.find(isAudio)||(ownSound?files.find(isVideo):null)||(oldSound&&{file:oldSound}),visual=files.filter(a=>!isAudio(a)&&!(isVideo(a)&&(example||ownSound)));let media=[];
- try{const isMath=MATH_VIDEO.test(typed);if(example){note('Viendo tus videos de ejemplo…');await learnStyle(files.filter(isVideo));
-   if(!/\b(haz|hazme|hacer|crea|genera|otro)/i.test(typed)){note('Ya aprendí el estilo. Ahora dime de qué quieres el video.');return true}}
+ try{const isMath=MATH_VIDEO.test(typed);let cine=false,imageProblem='',credits=[];if(example){note('Viendo tus videos de ejemplo…');await learnStyle(files.filter(isVideo));
+   if(!/\b(haz|hazme|hagas|hacer|crea|genera|genere|otro)/i.test(typed)){note('Ya aprendí el estilo. Ahora dime de qué quieres el video.');return true}}
   const borrowed=!!song&&!/de fondo|con (voz|narraci)/i.test(typed);let tune=null,heard=[];
   if(song){note('Preparando el audio…');try{const clip=song.file.type.startsWith('video/')?await extractAudio(song.file):song.file;tune=await ac.decodeAudioData(await clip.arrayBuffer())}catch(e){console.warn(e)}
    if(!tune){note('No pude sacar el audio de ese archivo. Revisa que tenga sonido.');return true}
    if(borrowed)try{heard=[{text:'Este es el audio que llevará el video, de '+Math.round(tune.duration)+' s. El tema es el que escribe el usuario. Si el audio tiene voz, en voice pon las palabras exactas que se dicen en cada parte; si es música, deja voice vacío. En seconds pon lo que dura cada parte.'},await toPart(new File([clip],'audio',{type:clip.type||'audio/mpeg'}))]}catch(e){}}
   note('Escribiendo el guion de tu video…');
   const about=/bagac/i.test(typed)?'BAGAC es una inteligencia artificial en una página web, creada por Christian. NO es bagazo, vajillas ni un producto ecológico. Sirve para: responder preguntas, leer fotos, PDF y Word, recibir audios y hacer llamadas de voz, crear documentos PDF y Word, gráficas, códigos QR, APK, código y videos. Habla solo de estas funciones.\n\n':'';
-  const answer=await ask((isMath?MATH_PROMPT:'')+about+'title, kicker y voice son solo mensajes para el público: nunca pongas en ellos instrucciones ni indicaciones de producción.\n\n'+(styleRef?'IMITA ESTE ESTILO de los videos de ejemplo del usuario (ritmo, estructura, tono y colores; el tema es el que pida ahora): '+styleRef+'\n\n':'')+'Eres director de videos cortos verticales con motion graphics. Responde SOLO JSON: {"scenes":[{"seconds":3,"kicker":"frase corta","title":"1 a 3 palabras","voice":"lo que dice el narrador en esta escena, 1 o 2 frases completas","emojis":["🍩","🥤"],"bg":["#0b1f6b","#05081f"],"accent":"#ffc20e"}]}. De 4 a 10 escenas, máximo 60 segundos en total, con gancho al inicio y llamada a la acción al final. Colores oscuros en bg y accent brillante, coherentes con el tema. Escribe con ortografía perfecta y revisa cada palabra. No inventes precios, datos ni promociones que no te den.',[{role:'user',parts:[...visual.flatMap((a,i)=>[{text:'Archivo '+(i+1)+':'},a.part].flat()),...heard,{text:typed+(visual.length?'\nUsa los '+visual.length+' archivos adjuntos: cada escena lleva "media" con el número del archivo que muestra lo que se narra en esa escena.':'')}]}],true,false,()=>{},isMath);
+  cine=!isMath&&(/documental|cinem|cinematogr|horizontal|fotorreal|fotos? (reales|realistas?)/i.test(typed)||/^\W*CINE\b/.test(styleRef));
+  const answer=await ask((isMath?MATH_PROMPT:cine?CINE_PROMPT:'')+about+'title, kicker y voice son solo mensajes para el público: nunca pongas en ellos instrucciones ni indicaciones de producción.\n\n'+(styleRef?'IMITA ESTE ESTILO de los videos de ejemplo del usuario (ritmo, estructura, tono y colores; el tema es el que pida ahora): '+styleRef+'\n\n':'')+'Eres director de videos cortos verticales con motion graphics. Responde SOLO JSON: {"scenes":[{"seconds":3,"kicker":"frase corta","title":"1 a 3 palabras","voice":"lo que dice el narrador en esta escena, 1 o 2 frases completas","emojis":["🍩","🥤"],"bg":["#0b1f6b","#05081f"],"accent":"#ffc20e"}]}. De 4 a 10 escenas, máximo 60 segundos en total, con gancho al inicio y llamada a la acción al final. Colores oscuros en bg y accent brillante, coherentes con el tema. Escribe con ortografía perfecta y revisa cada palabra. No inventes precios, datos ni promociones que no te den.',[{role:'user',parts:[...visual.flatMap((a,i)=>[{text:'Archivo '+(i+1)+':'},a.part].flat()),...heard,{text:typed+(visual.length?'\nUsa los '+visual.length+' archivos adjuntos: cada escena lleva "media" con el número del archivo que muestra lo que se narra en esa escena.':'')}]}],true,false,()=>{},isMath);
   let raw=String(answer).match(/\{[\s\S]*\}/)[0];if(isMath)raw=raw.replace(/\\\\|\\(?!["\/])/g,'\\\\');
-  const scenes=JSON.parse(raw).scenes.slice(0,isMath?16:10).map(x=>({...x,seconds:Math.max(2,Math.min(borrowed?60:6,+x.seconds||3))}));
+  const scenes=JSON.parse(raw).scenes.slice(0,isMath?16:cine?12:10).map(x=>({...x,seconds:Math.max(2,Math.min(borrowed?60:6,+x.seconds||3))}));
   if(!scenes.length)throw Error('guion');
   media=await Promise.all(visual.map(a=>new Promise(ok=>{const video=a.type.startsWith('video/'),m=video?document.createElement('video'):new Image();if(video){m.muted=true;m.loop=true;m.playsInline=true;m.preload='auto';m.onloadeddata=()=>ok(m)}else m.onload=()=>ok(m);m.onerror=()=>ok(null);m.src=a.url})));
   if(media.length)scenes.forEach((x,i)=>{if(!media[x.media-1])x.media=i%media.length+1});
     const own=tune&&/mi (voz|narraci)|audio como (voz|narraci)/i.test(typed);
   if(isMath){note('Preparando fórmulas y gráficas…');await prepareMath(scenes)}
+  if(cine){scenes.forEach((x,i)=>{x.cine=true;x.n=i;if(!SHOTS.includes(x.shot))x.shot=SHOTS[i%SHOTS.length]});
+   // Las imágenes de IA solo se usan si se piden; por defecto todo es 3D
+   if(/im[aá]gen(es)? (con|de) (la )?ia\b/i.test(typed))imageProblem=await prepareCine(scenes,note);
+   else if(!visual.length)credits=await preparePhotos(scenes,note)}
   let voice=own?tune:null;
   // El video dura lo mismo que el audio prestado (máximo 3 minutos)
   if(borrowed&&tune){const k=Math.min(180,tune.duration)/scenes.reduce((n,x)=>n+x.seconds,0);scenes.forEach(x=>x.seconds*=k)}
@@ -4116,17 +4193,19 @@ async function makeVideo(typed){
   const noVoice=!voice&&!borrowed&&!/sin (voz|narraci)/i.test(typed);
   try{const {gsap}=await import('https://cdn.jsdelivr.net/npm/gsap@3.12.5/+esm');videoEase=gsap.parseEase('back.out(1.4)')}catch(e){}
   const total=scenes.reduce((n,x)=>n+x.seconds,0);
-  const cv=document.createElement('canvas');cv.width=720;cv.height=1280;cv.style.cssText='width:100%;max-height:60vh;object-fit:contain';const g=cv.getContext('2d');drawScene(g,scenes[0],0,scenes[0].seconds);
+  const cv=document.createElement('canvas');cv.width=cine?1280:720;cv.height=cine?720:1280;cv.style.cssText='width:100%;max-height:60vh;object-fit:contain';const g=cv.getContext('2d');drawScene(g,scenes[0],0,scenes[0].seconds);
   note('Grabando tu video ('+Math.round(total)+' s). No salgas de BAGAC.');out.append(cv);
   const type=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),dest=ac.createMediaStreamDestination(),parts=[];
   await ac.resume();const rec=new MediaRecorder(new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]),{mimeType:type,videoBitsPerSecond:5e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  const done=new Promise(ok=>rec.onstop=ok);dest.quiet=!!voice;const t0=ac.currentTime+.2;rec.start();if(tune&&!own){const bg=ac.createBufferSource(),vol=ac.createGain();bg.buffer=tune;bg.loop=true;vol.gain.value=voice?.2:.9;bg.connect(vol).connect(dest);bg.start(t0);bg.stop(t0+total)}else music(ac,dest,total);if(voice){const src=ac.createBufferSource();src.buffer=voice;src.connect(dest);src.start(t0)}let shown=-1;
+  const done=new Promise(ok=>rec.onstop=ok);dest.quiet=!!voice;const t0=ac.currentTime+.2;rec.start();if(tune&&!own){const bg=ac.createBufferSource(),vol=ac.createGain();bg.buffer=tune;bg.loop=true;vol.gain.value=voice?.2:.9;bg.connect(vol).connect(dest);bg.start(t0);bg.stop(t0+total)}else(cine?cineMusic:music)(ac,dest,total);if(voice){const src=ac.createBufferSource();src.buffer=voice;src.connect(dest);src.start(t0)}let shown=-1;
   await new Promise(ok=>{const loop=()=>{let t=Math.max(0,ac.currentTime-t0);if(t>=total)return ok();let i=0;while(i<scenes.length-1&&t>=scenes[i].seconds)t-=scenes[i++].seconds;if(i!==shown){shown=i;media.forEach(m=>m?.pause?.());const m=media[scenes[i].media-1];if(m?.play){m.currentTime=0;m.play().catch(()=>{})}}drawScene(g,scenes[i],t,scenes[i].seconds,media[scenes[i].media-1]);requestAnimationFrame(loop)};loop()});
   rec.stop();await done;
   let file=new Blob(parts,{type});note('Terminando el video…');try{file=await finishVideo(file)}catch(e){console.warn(e)}
   lastVideo=file;const url=URL.createObjectURL(file),video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.style.cssText='width:100%;max-height:60vh;border-radius:12px';
   const link=document.createElement('a');link.href=url;link.download='bagac-video.'+(file.type.includes('mp4')?'mp4':'webm');link.textContent='Descargar video';link.style.cssText='display:block;padding:12px 0;color:#8ab4ff';
-  cv.remove();note(noVoice?'Tu video está listo, pero Gemini no me dio la voz (puede ser el límite de tu clave).':'Tu video está listo.');out.append(video,link);
+  cv.remove();note(noVoice?'Tu video está listo, pero Gemini no me dio la voz (puede ser el límite de tu clave).':'Tu video está listo.');if(imageProblem)out.append(' No pude generar todas las imágenes: '+imageProblem);out.append(video,link);
+  if(credits.length){const box=document.createElement('details'),head=document.createElement('summary');head.textContent='Créditos de las fotos (inclúyelos al publicar)';box.append(head);
+   for(const c of credits){const a=document.createElement('a');a.href=c.page;a.target='_blank';a.textContent=c.title.replace('File:','')+': '+c.credit;box.append(a)}out.append(box)}
  }catch(e){console.error(e);note('No pude crear el video. Inténtalo otra vez.')}
  finally{media.forEach(m=>m?.pause?.());ac.close();busy=false;$('send').disabled=false}
  return true}
@@ -4181,7 +4260,7 @@ async function directAudio(typed){
 // Aprende el estilo de los videos de ejemplo
 async function learnStyle(videos){const parts=[];
  for(const a of videos){if(a.file.size>14e6){const up=await geminiUpload(a.file);parts.push(up.part)}else parts.push(a.part)}
- const answer=await ask('Mira estos videos de ejemplo y describe en español su estilo para hacer otros parecidos: ritmo y segundos por escena, duración total, tipo de gancho, estructura, tono del narrador, textos en pantalla y colores en hexadecimal. Máximo 150 palabras. Describe solo lo que se ve y se oye.',[{role:'user',parts:[...parts,{text:'Analiza el estilo.'}]}],false,false,()=>{});
+ const answer=await ask('Mira estos videos de ejemplo y describe en español su estilo para hacer otros parecidos: ritmo y segundos por escena, duración total, tipo de gancho, estructura, tono del narrador, textos en pantalla y colores en hexadecimal. Máximo 150 palabras. Si es horizontal con estilo de documental o cine, empieza con la palabra CINE. Describe solo lo que se ve y se oye.',[{role:'user',parts:[...parts,{text:'Analiza el estilo.'}]}],false,false,()=>{});
  styleRef=String(answer);try{localStorage.setItem('bagac_video_style',styleRef)}catch(e){}}
 async function directVideo(typed){
  const item=att?.find(a=>a.type.startsWith('video/'));
