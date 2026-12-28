@@ -43092,7 +43092,7 @@ async function ask(
         : math
           ? 160000
           : coding
-            ? 110000
+            ? 320000
             : slow
               ? 60000
               : 22000;
@@ -43129,9 +43129,9 @@ async function ask(
                 ? math
                   ? 100000
                   : coding
-                    ? 65000
+                    ? 180000
                     : 14000
-                : math || coding
+                : coding ? 120000 : math
                   ? 45000
                   : 8000,
       remaining,
@@ -43176,7 +43176,7 @@ async function ask(
                     : math
                       ? 8192
                       : coding
-                        ? 4096
+                        ? 32768
                         : 1200,
               thinkingConfig: {
                 thinkingLevel:
@@ -43521,8 +43521,18 @@ async function send() {
   clearAtt();
   const isQR = /\bqr\b/i.test(typed);
   const prev = chat.at(-1)?.text || "";
+  const hasCode = chat
+    .slice(-8)
+    .some((m) => /```(html|js|javascript|css|python|java)\b/i.test(m.text || ""));
   const coding =
     codeMode ||
+    (hasCode &&
+      /sin ver|no (se )?(ve|mira|muestra|abre|carga|aparece|mueve)|(pantalla|cuadro) (negr|en blanco|vac)|cortad|incompleto|sigue (igual|sin|mal)|del nabo/i.test(
+        typed,
+      )) ||
+    /(haz|hazme|crea|programa|dame)\b.*(pac-?man|tetris|snake|viborita|calculadora|videojuego)/i.test(
+      typed,
+    ) ||
     (!(
       /\bqr\b/i.test(typed) &&
       !/html|programa|script|p[aá]gina|\bapp\b/i.test(typed)
@@ -43671,7 +43681,7 @@ async function send() {
         ? "La aplicación convierte tu respuesta en el archivo PDF, Word o TXT que pide el usuario: nunca digas que no puedes. Tu respuesta completa será el contenido del archivo, así que escribe directamente el texto pedido, completo, sin saludos previos, anuncios, comentarios sobre el archivo ni preguntas al usuario, y sin etiquetas. Nunca inventes datos, estudios, muestras, resultados, citas ni referencias. Al final, en un renglón aparte, escribe RESUMEN_BAGAC: seguido de una frase breve, hablándole de tú, sobre de qué trata el documento; agrega qué revisar solo si hay datos o citas que comprobar. En el último renglón escribe NOMBRE_BAGAC: seguido de un nombre de archivo corto, de 2 a 6 palabras, que describa el contenido, sin extensión. Si se refiere a algo anterior, copia ese contenido completo sin las partes de conversación. Escribe las fórmulas con texto normal, sin LaTeX. "
         : "") +
       (coding
-        ? "Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. "
+        ? "Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Entrégalo siempre en un solo bloque y un solo mensaje: nunca lo dividas en partes. Si es un juego, incluye controles táctiles y ajusta el canvas al ancho de la pantalla. Después explica en pocas líneas cómo usarlo. "
         : "") +
       "Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. " +
       (math
@@ -43834,7 +43844,7 @@ async function send() {
             progress,
             simple,
           );
-      if (codeMode)
+      if (coding)
         text = await completeCode(
           system,
           contents,
