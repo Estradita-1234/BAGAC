@@ -3497,6 +3497,32 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
 })();
 </script>
 <style>.graph .hear{display:block;width:100%;margin:8px 0 0;padding:12px;border:1px solid #ffffff1a;border-radius:16px;background:#10131a;color:#cfe1ff;font:600 15px system-ui}</style>
+<style>dialog.sens .rounds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 6px;align-items:start;margin-top:14px}
+dialog.sens .rounds button{display:flex;flex-direction:column;align-items:center;gap:7px;width:100%!important;min-width:0;margin:0!important;padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+dialog.sens .rounds i{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:color-mix(in srgb,var(--ink) 9%,var(--card));color:var(--ink)}
+dialog.sens .rounds svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+dialog.sens .rounds span{font-size:11px;font-weight:400;line-height:1.25;text-align:center;color:var(--mut)}
+dialog.sens .rounds button[aria-pressed=true] i{background:var(--ink);color:var(--card)}
+dialog.sens .rounds button:active i{transform:scale(.92)}</style>
+<script>
+function roundButtons(d){
+  const icons={'Medir': 'M3 12h4l3-8 4 16 3-8h4', 'CSV': 'M12 3v12M7 10l5 5 5-5M5 21h14', 'Analizar': 'M10 4a6 6 0 100 12 6 6 0 100-12M15 15l6 6', 'mejorada': 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z', 'conector': 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4', 'Cerrar': 'M7 7l10 10M17 7L7 17'},box=document.createElement('div');box.className='rounds';
+  d.append(box);
+  for(const b of d.querySelectorAll(':scope>button')){
+    const key=Object.keys(icons).find(k=>b.textContent.includes(k));
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[key]+'"/></svg>';
+    b.style.setProperty('--icon','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+    b.className='mask';box.append(b);
+  }
+}
+</script>
+<style>dialog.sens .rounds button[hidden]{display:none!important}
+dialog.sens .rounds button.mask{font-size:11px!important;font-weight:400!important;line-height:1.25;text-align:center;color:var(--mut)!important}
+dialog.sens .rounds button.mask::before{content:"";width:48px;height:48px;border-radius:50%;background:var(--icon) center/23px no-repeat,none;background-color:var(--ink);-webkit-mask:none}
+dialog.sens .rounds button.mask{position:relative}
+dialog.sens .rounds button.mask::before{background:color-mix(in srgb,var(--ink) 9%,var(--card))}
+dialog.sens .rounds button.mask::after{content:"";position:absolute;top:12.5px;left:calc(50% - 11.5px);width:23px;height:23px;background:var(--ink);-webkit-mask:var(--icon) center/contain no-repeat;mask:var(--icon) center/contain no-repeat}
+dialog.sens .rounds button.mask:active::before{transform:scale(.92)}</style>
 <style>body:has(#call:not([hidden])) #toBottom{display:none!important}</style>
 <style>#face{width:min(70vw,330px)!important;aspect-ratio:1;perspective:750px;flex:none;animation:flota 4s ease-in-out infinite}
 #face .head{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .28s ease-out;transform:translate3d(var(--tx,0px),var(--ty,0px),var(--z,0px)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
@@ -3550,7 +3576,7 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
   const lines=()=>[
     ['Aceleración (x/y/z)',vec(S.acc,'m/s²')],['Con gravedad',vec(S.grav,'m/s²')],['Giroscopio (x/y/z)',vec(S.gyro,'°/s')],
     ['Inclinación (frente/lado)',vec(S.tilt,'°')],['Brújula',S.heading==null?no:f(S.heading,0)+'° desde el norte'],
-    ['Magnetómetro',vec(S.magnet,'µT')],['Luz ambiental',S.light==null?no:f(S.light,0)+' lux'],
+    
     ['Batería',S.battery?S.battery[0]+' %'+(S.battery[1]?' (cargando)':''):no]];
   const summary=()=>lines().map(([k,v])=>k+': '+v).join('; ')+(hist.length?'; movimiento máximo en los últimos 5 s: '+f(Math.max(...hist.map(h=>h[1])))+' m/s²':'')+(last?'; última medición del usuario: '+last.text:'');
 
@@ -3571,6 +3597,7 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
     menu(false);await start();
     const d=document.createElement('dialog');d.className='sens';
     d.innerHTML='<h3>Sensores en vivo</h3><dl></dl><p></p><button type="button">Medir movimiento 10 s</button><button type="button" hidden>Descargar CSV</button><button type="button">Cerrar</button>';
+    roundButtons(d);
     const list=d.querySelector('dl'),out=d.querySelector('p'),[go,csv,close]=d.querySelectorAll('button');
     const show=()=>list.replaceChildren(...lines().flatMap(([k,v])=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=k;b.textContent=v;return[a,b]}));
     const timer=setInterval(show,250);show();
@@ -3639,10 +3666,10 @@ dialog.sens::backdrop{background:#000b}.sens h3{margin:0 0 10px}.sens dt{opacity
   btn.onclick=()=>{
     menu(false);
     const d=document.createElement('dialog');d.className='sens';
-    d.innerHTML='<h3>Mantenimiento de BAGAC</h3><p></p><dl></dl><button type="button"></button><button type="button">Revisar ahora</button><button type="button">Borrar lo aprendido</button><button type="button">Cerrar</button>';
+    d.innerHTML='<h3>Mantenimiento de BAGAC</h3><p></p><dl></dl><div class="rounds">'+[['M12 3v9M7 6a8 8 0 1010 0',''],['M20 12a8 8 0 11-2.3-5.6M20 4v4h-4','Revisar ahora'],['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13','Borrar lo aprendido'],['M7 7l10 10M17 7L7 17','Cerrar']].map(([path,text])=>'<button type="button"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg></i><span>'+text+'</span></button>').join('')+'</div>';
     const info=d.querySelector('p'),list=d.querySelector('dl'),[sw,now,wipe,close]=d.querySelectorAll('button');
     const show=()=>{
-      info.textContent=M.report+' Casos pendientes: '+M.notes.length+'.';sw.textContent=M.on?'Activado (tocar para apagar)':'Apagado (tocar para activar)';
+      info.textContent=M.report+' Casos pendientes: '+M.notes.length+'.';sw.querySelector('span').textContent=M.on?'Activado':'Apagado';sw.setAttribute('aria-pressed',M.on);
       list.replaceChildren(...(M.rules.length?M.rules:['Todavía no hay reglas.']).map(r=>{const x=document.createElement('dd');x.textContent='• '+r;return x}));
     };
     sw.onclick=()=>{M.on=!M.on;save();show()};
@@ -3705,6 +3732,7 @@ dialog.sens::backdrop{background:#000b}.sens h3{margin:0 0 10px}.sens dt{opacity
     menu(false);if(!key){showKey(true);return}
     const d=document.createElement('dialog');d.className='sens rev';
     d.innerHTML='<h3>Ingeniería inversa</h3><input type="url" placeholder="https://… (opcional)"><textarea rows="5" placeholder="o pega aquí el código"></textarea><input type="file" accept=".html,.js,.json,.txt,.css"><p></p>'+Object.keys(GOALS).map(g=>'<button type="button">'+g+'</button>').join('')+'<button type="button">Cerrar</button>';
+    roundButtons(d);
     const url=d.querySelector('[type=url]'),area=d.querySelector('textarea'),file=d.querySelector('[type=file]'),info=d.querySelector('p'),buttons=[...d.querySelectorAll('button')];
     file.onchange=async()=>{if(file.files[0])area.value=await file.files[0].text()};
     buttons.pop().onclick=()=>d.close();d.onclose=()=>d.remove();
