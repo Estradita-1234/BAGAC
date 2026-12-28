@@ -3096,8 +3096,8 @@ function spin(){
   if(spins++%2)faceBox.animate([{rotate:'0deg'},{rotate:spins%4?'360deg':'-360deg'}],{duration:900,easing:'ease-in-out'});
   else drawBox.animate([{translate:'0',scale:'1',opacity:1},{translate:'34% 0',scale:'.25 1',opacity:0,offset:.4},{translate:'-34% 0',scale:'.25 1',opacity:0,offset:.6},{translate:'0',scale:'1',opacity:1}],{duration:850,easing:'ease-in-out'});
 }
-setInterval(()=>{if($('call').hidden||mood==='triste'||shown.startsWith('llora'))return;
-  if(!talking){const r=a=>Math.random()*2*a-a;pose(r(18),r(30),r(42),r(36),thinking?0:80);headBox.style.rotate=r(10)+'deg';if(Math.random()<.18)spin()}},1400);
+setInterval(()=>{if($('call').hidden||turning||mood==='triste'||shown.startsWith('llora'))return;
+  if(!talking){const r=a=>Math.random()*2*a-a;pose(r(6),r(10),r(12),r(10),thinking?0:30);headBox.style.rotate=r(3)+'deg'}},1400);
 function pose(rx=0,ry=0,tx=0,ty=0,z=0){headBox.style.rotate='0deg';for(const[k,v]of Object.entries({fx:ry*.9+'px',fy:-rx*.9+'px',rx:rx+'deg',ry:ry+'deg',tx:tx+'px',ty:ty+'px',z:z+'px'}))headBox.style.setProperty('--'+k,v)}
 const lean=()=>pose(-3,0,0,0,80);
 const brows='<path d="M370 850L660 712M1272 712L1562 850" stroke-width="44"/>',
@@ -3105,10 +3105,44 @@ const brows='<path d="M370 850L660 712M1272 712L1562 850" stroke-width="44"/>',
   tear=(x,d)=>`<path class="tear" style="animation-delay:${d}s" d="M${x} 1150q52 78 0 106q-52-28 0-106z"/>`;
 MOODS.llora=MOODS.triste={eyes:brows+wet(506)+wet(1426)+'<path d="M380 1165q126 55 252 0M1300 1165q126 55 252 0"/>'+tear(420,0)+tear(590,.55)+tear(1340,.3)+tear(1510,.85),mouth:'<path class="sob" d="M835 1345Q900 1215 966 1250Q1032 1215 1097 1345Q966 1290 835 1345z"/>'};
 let faceTimer,mood='normal',shown='';
+MOODS.mareado={eyes:[506,1426].map(x=>`<path d="M${x} 990a25 25 0 0 1 50 0a55 55 0 0 1-110 0a85 85 0 0 1 170 0a115 115 0 0 1-230 0" stroke-width="28"/>`).join(''),mouth:'<path d="M800 1270q42-60 83 0t83 0t83 0t83 0"/>'};
+let turning=0,lastTurn='';
+const MOVES={
+  atras:[{translate:'0 0',scale:'1 1',opacity:1},{translate:'0 -36%',scale:'1 .2',opacity:0,offset:.4},{translate:'0 36%',scale:'1 .2',opacity:0,offset:.6},{translate:'0 0',scale:'1 1',opacity:1}],
+  izquierda:[{translate:'0 0',scale:'1 1',opacity:1},{translate:'-34% 0',scale:'.25 1',opacity:0,offset:.4},{translate:'34% 0',scale:'.25 1',opacity:0,offset:.6},{translate:'0 0',scale:'1 1',opacity:1}]};
+MOVES.derecha=MOVES.izquierda.map(k=>({...k,translate:k.translate.replace(/^(-?)(34%)/,(_,m,n)=>(m?'':'-')+n)}));
+function show(name){mood=name;shown='';face(name)}
+function stopTurn(){turning++;drawBox.getAnimations().concat(faceBox.getAnimations()).forEach(a=>a.id==='turn'&&a.cancel());if(mood==='mareado')show('normal')}
+async function doTurn(kind,times){
+  stopTurn();const me=turning,live=()=>me===turning&&!$('call').hidden,wait=ms=>new Promise(r=>setTimeout(r,ms));
+  lastTurn=kind;pose();
+  for(let i=0;i<times&&live();i++){
+    const t={duration:750,easing:'ease-in-out',id:'turn'};
+    if(kind==='atras')faceBox.animate([{transform:'none'},{transform:'translateY(-55px)',offset:.5},{transform:'none'}],t);
+    drawBox.animate(MOVES[kind],t);await wait(780);
+  }
+  if(live()&&times>1){
+    show('mareado');$('heard').textContent='Ay, qué mareo…';
+    faceBox.animate([0,-9,9,-7,7,-4,4,0].map(a=>({rotate:a+'deg'})),{duration:2600,id:'turn'});
+    await wait(3200);if(live())show('normal');
+  }
+  if(me===turning)turning=0;
+}
+// Devuelve true si la frase era una orden de movimiento
+function order(q){
+  const t=words(q).join(' '),forever=/no (te )?(detengas|pares)|sin (parar|detenerte)|sigue (girando|dando)|muchas (veces|vueltas)/.test(t);
+  if(!forever&&turning&&/^(bagac )?(ya )?(para|parate|detente|alto|basta)\b/.test(t)){stopTurn();turning=0;return true}
+  let kind=/\b(gira|girate|voltea|volteate)\b.*\bizquierda\b/.test(t)?'izquierda':
+    /\b(gira|girate|voltea|volteate)\b.*\bderecha\b/.test(t)?'derecha':
+    /\b(da|date|echa|echate|haz)( una| otra| un)? (vuelta|voltereta|marometa|back ?fli(p|ck))|\bda(me)? vueltas\b/.test(t)?'atras':'';
+  if(!kind&&forever)kind=lastTurn||'atras';
+  if(!kind)return false;
+  doTurn(kind,forever?8:1);return true;
+}
 function face(name,mouth){
   const m=MOODS[name]||MOODS.normal,key=name+(mouth||'')+(talking?'1':'');
   if(key===shown)return;shown=key;
-  if(talking&&mouth){const side=Math.floor(++beat/4)%2?1:-1,nod=mouth==='a'?1:mouth==='o'?-1:0;pose(nod*24||(beat%2?10:-10),side*(mouth==='e'?40:28),side*(beat%8<4?52:30),nod*48||(beat%2?18:-18),nod*30);headBox.style.rotate=side*(beat%8<4?14:7)+'deg';if(beat%22===0)spin()}
+  if(talking&&mouth){const side=Math.floor(++beat/4)%2?1:-1,nod=mouth==='a'?1:mouth==='o'?-1:0;pose(nod*7||(beat%2?3:-3),side*(mouth==='e'?12:8),side*(beat%8<4?14:8),nod*12||(beat%2?5:-5),nod*10);headBox.style.rotate=side*(beat%8<4?4:2)+'deg'}
   drawBox.innerHTML=`<svg viewBox="200 560 1532 840" aria-hidden="true">${m.eyes}${MOUTHS[mouth]||(talking?'<ellipse cx="966" cy="1250" rx="62" ry="24"/>':m.mouth)}</svg>`;
 }
 const still=()=>clearInterval(faceTimer);
@@ -3148,6 +3182,7 @@ function listen(id){
   try{ear.start()}catch(e){setTimeout(()=>listen(id),500)}
 }
 async function answer(id,q){
+  if(order(q)){turn++;thinking=false;if(lastOut&&lastOut.textContent==='…')lastOut.remove();$('heard').textContent=q;phase('');listen(id);return}
   if(thinking&&lastOut&&lastOut.textContent==='…')lastOut.remove();
   const mine=++turn,alive=()=>id===call&&mine===turn;
   $('heard').textContent=q;phase('');still();face('pensando');say(q,'u');const out=say('…');
@@ -3455,7 +3490,8 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
 @keyframes lagrima{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(520px);opacity:0}}
 #face .sob{animation:sollozo .35s ease-in-out infinite alternate;transform-origin:966px 1290px;transform-box:view-box}
 @keyframes sollozo{to{transform:scale(1.08,.86)}}
-#call #state,#call #heard{position:relative;z-index:1}</style>
+#call #state,#call #heard{position:relative;z-index:1}
+#face .head{transform-style:flat}</style>
 <style>#face{width:min(58vw,270px)!important;margin:56px 0}
 #face .head{transition:transform .38s cubic-bezier(.3,1.5,.5,1),rotate .38s ease-out}</style>
 <script>
@@ -3472,12 +3508,12 @@ body[data-custom] header p{background-image:linear-gradient(112deg,transparent 4
     if(mag==null)return;
     const now=performance.now();hist.push([now,mag]);while(hist.length&&now-hist[0][0]>5000)hist.shift();
     if(rec)rec.rows.push([(now-rec.t0)/1000,mag,...(S.grav||['','','']),...(S.gyro||['','',''])]);
-    if(mag>14&&now-shakeAt>2000&&!$('call').hidden){shakeAt=now;talking||(shown='',face('sorprendido'));spin()}
+    if(mag>14&&!turning&&now-shakeAt>2000&&!$('call').hidden){shakeAt=now;talking||(shown='',face('sorprendido'));spin()}
   }
   function orient(e){
     if(e.beta!=null)S.tilt=[e.beta,e.gamma];
     if(e.absolute&&e.alpha!=null)S.heading=(360-e.alpha)%360;
-    if(!$('call').hidden&&!talking&&!thinking&&e.gamma!=null&&Math.abs(e.gamma)>18)pose(0,Math.max(-40,Math.min(40,e.gamma)),Math.max(-60,Math.min(60,e.gamma*1.4)),0,80);
+    if(!$('call').hidden&&!talking&&!thinking&&e.gamma!=null&&Math.abs(e.gamma)>18)pose(0,Math.max(-14,Math.min(14,e.gamma)),Math.max(-20,Math.min(20,e.gamma*.5)),0,30);
   }
   async function start(){
     if(on)return;on=true;
