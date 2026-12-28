@@ -2946,6 +2946,7 @@ async function send(){
   if((!typed&&!att)||busy)return;
   if(await directApk(typed))return;
   if(await directVideo(typed))return;
+  if(await makeVideo(typed))return;
   const q=typed||(att[0].part.inlineData?.mimeType==='audio/wav'?'(Te envié un audio. Si es un mensaje mío hablándote, responde a lo que digo como si lo hubiera escrito, sin transcribirlo. Si es otra grabación, haz lo que venga al caso según la conversación.)':'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)');
 
   if(!key&&!localOn){showKey(true);$('key').focus();return}
@@ -3983,7 +3984,7 @@ function partArgs(input,seg,plan,out,copy){
  if(copy)return[...head,'-c','copy','-avoid_negative_ts','make_zero',out];
  const look={gris:',hue=s=0',sepia:',colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131',vivo:',eq=saturation=1.4:contrast=1.1',claro:',eq=brightness=0.08',cine:',eq=contrast=1.12:saturation=1.15,colorbalance=rs=-.08:bs=.1:rh=.1:bh=-.08,vignette',calido:',colorbalance=rm=.12:bm=-.12,eq=saturation=1.2'}[plan.filter]||'';
  const sp=[.5,1,1.5,2].includes(plan.speed)?plan.speed:1;
- return[...head,'-vf',`setpts=PTS/${sp},scale=w='min(${plan.width},iw)':h=-2${look}`,...(plan.mute?[]:['-af','atempo='+sp,'-c:a','aac']),'-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p',out]}
+ return[...head,'-vf',`setpts=PTS/${sp},${seg.zoom?'crop=iw/1.15:ih/1.15:(iw-ow)/2:(ih-oh)*0.3,':''}scale=${plan.W}:${plan.H},setsar=1${look}`,...(plan.mute?[]:['-af','atempo='+sp,'-c:a','aac']),'-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p',out]}
 // Videos de más de 14 MB: se suben a la API de archivos de Gemini para que los vea completos
 async function geminiUpload(file){
  const mime=file.type==='video/quicktime'?'video/mov':file.type,api='https://generativelanguage.googleapis.com/';
@@ -3999,12 +4000,46 @@ const durationOf=url=>new Promise((ok,no)=>{const v=document.createElement('vide
 function textLayer(it,W,H){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),u=Math.min(W,H);g.textAlign='center';g.textBaseline='middle';g.shadowColor='#0009';g.shadowBlur=u/40;
  const fit=(t,size,font,y,color)=>{g.font=font.replace('#',size);const w=g.measureText(t).width;if(w>W*.9)g.font=font.replace('#',size*W*.9/w);g.fillStyle=color;g.fillText(t,W/2,y)};
  if(it.title){fit(it.small||'',u*.08,'700 #px system-ui',H*.64,'#fff');fit(it.big||'',u*.22,'italic 900 #px Georgia,serif',H*.64+u*.15,it.color)}
- else{const words=String(it.text||'').split(/\s+/),lines=[''];for(const w of words){if((lines.at(-1)+' '+w).length>24&&lines.at(-1))lines.push(w);else lines[lines.length-1]=(lines.at(-1)+' '+w).trim()}lines.slice(0,2).forEach((l,i)=>fit(l,u*.065,'800 #px system-ui',H*.82+i*u*.085,'#fff'))}
+ else{const words=String(it.text||'').split(/\s+/),lines=[''];for(const w of words){if((lines.at(-1)+' '+w).length>24&&lines.at(-1))lines.push(w);else lines[lines.length-1]=(lines.at(-1)+' '+w).trim()}const key=String(it.key||'').toLowerCase(),size=u*.08;g.lineJoin='round';
+  lines.slice(0,2).forEach((l,i)=>{const parts=l.toUpperCase().split(' ');g.font='900 '+size+'px system-ui';let px=size;const total=g.measureText(parts.join(' ')).width;if(total>W*.9){px=size*W*.9/total;g.font='900 '+px+'px system-ui'}
+   let x=W/2-g.measureText(parts.join(' ')).width/2;const y=H*.8+i*u*.1;g.textAlign='left';g.lineWidth=px/4;g.strokeStyle='#000';
+   for(const w of parts){g.strokeText(w,x,y);g.fillStyle=key&&w.toLowerCase().includes(key)?'#ffe600':'#fff';g.fillText(w,x,y);x+=g.measureText(w+' ').width}})}
  return new Promise(ok=>c.toBlob(async b=>ok(new Uint8Array(await b.arrayBuffer())),'image/png'))}
 // Pasa los tiempos del video original a los del video ya cortado
 function toOutput(list,segments,speed){const out=[];let base=0;for(const s of segments){for(const it of list){const a=Math.max(+it.start,s.start),b=Math.min(+it.end,s.end);if(b-a>.15)out.push({...it,a:(base+a-s.start)/speed,b:(base+b-s.start)/speed})}base+=s.end-s.start}return out}
 function overlayArgs(items,W,H){let chain=`[0:v]scale=${W}:${H}[b0]`;items.forEach((it,i)=>{const a=it.a.toFixed(2),b=it.b.toFixed(2);chain+=`;[b${i}][${i+1}:v]overlay=x=0:y='if(lt(t-${a},0.25),(0.25-(t-${a}))*${Math.round(H*.3)},0)':enable='between(t,${a},${b})'[b${i+1}]`});
- return['-i','salida.mp4',...items.flatMap((_,i)=>['-i','t'+i+'.png']),'-filter_complex',chain,'-map',`[b${items.length}]`,'-map','0:a?','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','copy','final.mp4']}
+ return['-i','salida.mp4',...items.flatMap((_,i)=>['-i','t'+i+'.png']),'-filter_complex',chain,'-map',`[b${items.length}]`,'-map','0:a?','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-af','loudnorm=I=-14:TP=-1.5','-ar','44100','-c:a','aac','final.mp4']}
+function drawScene(g,sc,t,d){const W=720,H=1280,ease=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),3),hex=(c,f)=>/^#[0-9a-f]{6}$/i.test(c)?c:f;
+ const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,hex(sc.bg?.[0],'#0b1f6b'));bg.addColorStop(1,hex(sc.bg?.[1],'#05081f'));g.globalAlpha=1;g.fillStyle=bg;g.fillRect(0,0,W,H);
+ g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffffff14';for(let i=0;i<6;i++){g.beginPath();g.arc((i*233+t*30)%900-90,(i*397)%H+Math.sin(t+i)*30,40+i*18,0,7);g.fill()}
+ (sc.emojis||[]).slice(0,4).forEach((e,i)=>{const k=ease((t-i*.12)*2);g.save();g.translate([130,590,120,600][i],[250,330,1010,1080][i]+Math.sin(t*2+i)*24);g.rotate(Math.sin(t+i)*.25);g.scale(k,k);g.font='120px system-ui';g.fillStyle='#fff';g.fillText(String(e),0,0);g.restore()});
+ g.globalAlpha=Math.max(0,Math.min(1,(d-t)*4));
+ const block=(txt,size,y,color,delay,weight)=>{if(!txt)return;const k=ease((t-delay)*2.5);if(!k)return;g.font=weight+' '+size+'px system-ui';const lines=[''];for(const w of String(txt).split(/\s+/)){const n=(lines.at(-1)+' '+w).trim();if(g.measureText(n).width>640&&lines.at(-1))lines.push(w);else lines[lines.length-1]=n}
+  g.save();g.translate(W/2,y+(1-k)*90);g.scale(.8+k*.2,.8+k*.2);g.fillStyle=color;lines.slice(0,3).forEach((l,i)=>g.fillText(l,0,(i-(Math.min(lines.length,3)-1)/2)*size*1.12,660));g.restore()};
+ block(sc.kicker,46,420,'#fff',0,'600');block(sc.title,112,620,hex(sc.accent,'#ffc20e'),.2,'900');block(sc.text,52,860,'#fff',.55,'600');g.globalAlpha=1}
+function music(ac,out,len){const notes=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],tone=(f,at,dur,vol,type)=>{const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.value=f;v.gain.setValueAtTime(vol,at);v.gain.exponentialRampToValueAtTime(.001,at+dur);o.connect(v).connect(out);o.start(at);o.stop(at+dur)},hz=n=>440*2**((n-69)/12),t0=ac.currentTime+.05;
+ for(let i=0;i*.25<len;i++){const c=notes[(i>>3)%4],at=t0+i*.25;tone(hz(c[i%3]+12),at,.22,.06,'triangle');if(i%2===0){tone(110,at,.15,.25,'sine')}if(i%8===0)tone(hz(c[0]-12),at,1.8,.09,'sine')}}
+async function makeVideo(typed){
+ if(codeMode||att||!/\b(haz|hazme|crea|cr[eé]ame|genera|gener[aá]me|quiero)\b.{0,30}\bv[ií]deo(?!\s*-?juego)/i.test(typed))return false;
+ if(!key&&!localOn){showKey(true);return true}
+ const ac=new AudioContext();ac.resume();busy=true;$('send').disabled=true;$('q').value='';$('q').blur();say(typed,'u');const out=say(''),note=t=>out.textContent=t;
+ try{note('Escribiendo el guion de tu video…');
+  const answer=await ask('Eres director de videos cortos verticales con motion graphics. Responde SOLO JSON: {"scenes":[{"seconds":3,"kicker":"frase corta","title":"1 a 3 palabras","text":"frase de apoyo","emojis":["🍩","🥤"],"bg":["#0b1f6b","#05081f"],"accent":"#ffc20e"}]}. De 4 a 10 escenas, máximo 60 segundos en total, con gancho al inicio y llamada a la acción al final. Colores oscuros en bg y accent brillante, coherentes con el tema. No inventes precios, datos ni promociones que no te den.',[{role:'user',parts:[{text:typed}]}],true,false,()=>{});
+  const scenes=JSON.parse(String(answer).match(/\{[\s\S]*\}/)[0]).scenes.slice(0,10).map(x=>({...x,seconds:Math.max(2,Math.min(6,+x.seconds||3))}));
+  const total=scenes.reduce((n,x)=>n+x.seconds,0);if(!total)throw Error('guion');
+  const cv=document.createElement('canvas');cv.width=720;cv.height=1280;cv.style.cssText='width:100%;max-height:60vh;object-fit:contain';const g=cv.getContext('2d');drawScene(g,scenes[0],0,scenes[0].seconds);
+  note('Grabando tu video ('+Math.round(total)+' s). No salgas de BAGAC.');out.append(cv);
+  const type=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),dest=ac.createMediaStreamDestination(),parts=[];
+  await ac.resume();const rec=new MediaRecorder(new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]),{mimeType:type,videoBitsPerSecond:5e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+  const done=new Promise(ok=>rec.onstop=ok);rec.start();music(ac,dest,total);const t0=performance.now();
+  await new Promise(ok=>{const loop=()=>{let t=(performance.now()-t0)/1000;if(t>=total)return ok();let i=0;while(t>=scenes[i].seconds)t-=scenes[i++].seconds;drawScene(g,scenes[i],t,scenes[i].seconds);requestAnimationFrame(loop)};loop()});
+  rec.stop();await done;
+  const url=URL.createObjectURL(new Blob(parts,{type})),video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.style.cssText='width:100%;max-height:60vh;border-radius:12px';
+  const link=document.createElement('a');link.href=url;link.download='bagac-video.'+(type.includes('mp4')?'mp4':'webm');link.textContent='Descargar video';link.style.cssText='display:block;padding:12px 0;color:#8ab4ff';
+  note('Tu video está listo.');out.append(video,link);
+ }catch(e){console.error(e);note('No pude crear el video. Inténtalo otra vez.')}
+ finally{ac.close();busy=false;$('send').disabled=false}
+ return true}
 async function directVideo(typed){
  const item=att?.find(a=>a.type.startsWith('video/'));
  if(!item||!/\b(edit|ed[ií]ta|c[oó]rta|corte|rec[oó]rta|montaje|resume|resumen en video|subt[ií]tul|t[ií]tulo|motion)/i.test(typed))return false;
@@ -4015,7 +4050,7 @@ async function directVideo(typed){
   if(total>601){note('El video dura más de 10 minutos. Envía uno más corto.');return true}
   let source=item.part,uploaded;
   if(item.file.size>14e6){note('Subiendo tu video… con videos largos puede tardar varios minutos.');uploaded=await geminiUpload(item.file);source=uploaded.part;note('Viendo tu video para elegir los cortes…')}
-  const answer=await ask('Eres editor de video. Mira y escucha el video y aplica lo pedido. Si solo piden editarlo, quita silencios largos, esperas, tomas borrosas y partes repetidas, conservando lo importante. Responde SOLO JSON: {"segments":[{"start":0,"end":0}],"filter":"ninguno|gris|sepia|vivo|claro","speed":1,"mute":false,"titles":[{"start":0,"end":0,"small":"mis","big":"reglas","color":"#e3121b"}],"captions":[{"start":0,"end":0,"text":""}],"summary":"qué hiciste, en una frase"}. filter también puede ser cine o calido. titles: textos grandes animados en los momentos clave (máximo 6, palabras cortas). captions: subtítulos fieles a lo que se dice, de 2 a 6 palabras cada uno, solo si hay voz. Los tiempos de titles y captions son del video original. Si piden una edición estilo TikTok, motion o profesional, usa títulos, subtítulos y filtro cine; si piden solo cortes, deja titles y captions vacíos. Segmentos en segundos, en orden, sin encimarse. Duración: '+total.toFixed(2)+' s.',[{role:'user',parts:[source,{text:typed}]}],false,false,()=>{});
+  const answer=await ask('Eres editor de video. Mira y escucha el video y aplica lo pedido. Si solo piden editarlo, quita silencios largos, esperas, tomas borrosas y partes repetidas, conservando lo importante. Responde SOLO JSON: {"segments":[{"start":0,"end":0}],"filter":"ninguno|gris|sepia|vivo|claro","speed":1,"mute":false,"titles":[{"start":0,"end":0,"small":"mis","big":"reglas","color":"#e3121b"}],"captions":[{"start":0,"end":0,"text":"","key":"palabra más importante"}],"summary":"qué hiciste, en una frase"}. filter también puede ser cine o calido. titles: textos grandes animados en los momentos clave (máximo 6, palabras cortas). captions: subtítulos fieles a lo que se dice, de 2 a 6 palabras cada uno, solo si hay voz. Los tiempos de titles y captions son del video original. Si piden una edición estilo TikTok, motion o profesional, usa títulos, subtítulos y filtro cine; si piden solo cortes, deja titles y captions vacíos. Segmentos en segundos, en orden, sin encimarse. Duración: '+total.toFixed(2)+' s.',[{role:'user',parts:[source,{text:typed}]}],false,false,()=>{});
   uploaded?.remove();
   const plan=JSON.parse(String(answer).match(/\{[\s\S]*\}/)[0]);let last=0;
   plan.segments=(plan.segments||[]).map(s=>({start:Math.max(last,+s.start),end:Math.min(total,+s.end)})).filter(s=>{const good=s.end-s.start>=.2&&s.start>=last;if(good)last=s.end;return good}).slice(0,60);
@@ -4025,11 +4060,16 @@ async function directVideo(typed){
   await ff.createDir('/in').catch(()=>{});await ff.mount('WORKERFS',{files:[new File([item.file],'entrada')]},'/in');
   const plain=!['gris','sepia','vivo','claro','cine','calido'].includes(plan.filter)&&![.5,1.5,2].includes(plan.speed);
   let copy=plain&&total>90;plan.width=total>90?480:720;const made=[];
+  const probe=document.createElement('video');probe.src=item.url;await new Promise(ok=>{probe.onloadedmetadata=probe.onerror=ok});
+  const vw=probe.videoWidth||720,vh=probe.videoHeight||1280,W=Math.round(Math.min(plan.width,vw)/2)*2,H=Math.round(vh*W/vw/2)*2;plan.W=W;plan.H=H;
+  // Cambios de plano cada pocos segundos, como en TikTok
+  let cuts=plan.segments;
+  if(!copy&&((plan.captions||[]).length||(plan.titles||[]).length)){cuts=[];for(const x of plan.segments){const n=Math.max(1,Math.round((x.end-x.start)/2.5)),d=(x.end-x.start)/n;for(let k=0;k<n;k++)cuts.push({start:+(x.start+k*d).toFixed(3),end:+(x.start+(k+1)*d).toFixed(3),zoom:cuts.length%2===1})}}
   try{
-   for(let i=0;i<plan.segments.length;i++){
-    note('Cortando parte '+(i+1)+' de '+plan.segments.length+(copy?'…':'… (con efectos tarda bastante)'));
-    const name='p'+i+'.mp4';let code=await ff.exec(partArgs('/in/entrada',plan.segments[i],plan,name,copy));
-    if(code!==0&&copy&&i===0){copy=false;await ff.deleteFile(name).catch(()=>{});code=await ff.exec(partArgs('/in/entrada',plan.segments[i],plan,name,false))}
+   for(let i=0;i<cuts.length;i++){
+    note('Cortando parte '+(i+1)+' de '+cuts.length+(copy?'…':'… (con efectos tarda bastante)'));
+    const name='p'+i+'.mp4';let code=await ff.exec(partArgs('/in/entrada',cuts[i],plan,name,copy));
+    if(code!==0&&copy&&i===0){copy=false;await ff.deleteFile(name).catch(()=>{});code=await ff.exec(partArgs('/in/entrada',cuts[i],plan,name,false))}
     if(code!==0)throw Error('FFmpeg');made.push(name)}
    note('Uniendo las partes…');await ff.writeFile('lista.txt',made.map(n=>"file '"+n+"'").join('\n'));
    if(await ff.exec(['-f','concat','-safe','0','-i','lista.txt','-c','copy','salida.mp4'])!==0)throw Error('unión');
@@ -4041,8 +4081,6 @@ async function directVideo(typed){
   const length=plan.segments.reduce((n,x)=>n+x.end-x.start,0);
   if(items.length&&(length>180||items.length>60))skipped=' No puse textos: para eso el resultado debe durar 3 minutos o menos.';
   else if(items.length){note('Poniendo títulos y subtítulos…');
-   const probe=document.createElement('video');probe.src=item.url;await new Promise(ok=>{probe.onloadedmetadata=probe.onerror=ok});
-   const vw=probe.videoWidth||720,vh=probe.videoHeight||1280,W=Math.round(Math.min(plan.width,vw)/2)*2,H=Math.round(vh*W/vw/2)*2;
    for(let i=0;i<items.length;i++)await ff.writeFile('t'+i+'.png',await textLayer(items[i],W,H));
    if(await ff.exec(overlayArgs(items,W,H))===0)result='final.mp4';else skipped=' No pude poner los textos.';
    for(let i=0;i<items.length;i++)await ff.deleteFile('t'+i+'.png');}
