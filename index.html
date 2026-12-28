@@ -14,7 +14,8 @@ main{max-width:640px;margin:auto;padding:16px 16px 0;min-height:100vh;min-height
 .topline{display:flex;align-items:center;gap:10px;margin:4px 0 8px}.topline button{padding:8px 12px;font-size:18px}.topline .newchat{margin-left:auto;font-size:14px}
 #drawerShade{position:fixed;inset:0;background:#0009;z-index:19}#drawer{position:fixed;z-index:20;inset:0 auto 0 0;width:min(72vw,270px);background:var(--card);border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;transform:translateX(-105%);transition:transform .22s ease}#drawer.open{transform:translateX(0)}#drawerHead{display:flex;align-items:center;gap:8px;margin-bottom:12px}#drawerHead strong{font-size:21px}#historyList{overflow:auto;flex:1}#historyList button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#historyList button.active{background:color-mix(in srgb,var(--green) 30%,var(--bg));border-color:var(--green)}#drawerFoot{padding-top:10px;border-top:1px solid var(--line)}#drawerFoot button{width:100%}
 #historyList button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-@media(prefers-reduced-motion:reduce){#drawer{transition:none}}
+@media(prefers-reduced-motion:reduce){#drawer{transition:none}
+#drawer{bottom:auto;height:100vh;height:100dvh;box-sizing:border-box}#historyList{min-height:0}}
 #log{flex:1}
 #bar{position:sticky;bottom:0;background:var(--bg);padding-bottom:8px}
 #change{width:100%;margin:0 0 8px;font-size:14px;color:var(--mut);background:transparent}
@@ -2719,22 +2720,21 @@ async function search(q){
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
 // Chat local: la red corre en este dispositivo y queda guardada en el navegador
-const LOCAL_MODEL='Llama-3.2-1B-Instruct-q4f32_1-MLC';
 let localOn=false,localEngine=null;
 try{localOn=localStorage.getItem('bagac_local')==='1'}catch(e){}
 function loadLocal(){
   if(!navigator.gpu)return Promise.reject(Error('Este navegador no tiene WebGPU, necesario para el chat local. Prueba con Chrome actualizado o desactiva el chat local.'));
   return localEngine||=import('https://esm.run/@mlc-ai/web-llm@0.2.79')
-    .then(w=>w.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:r=>{$('status').textContent='Cargando tu red: '+Math.round(r.progress*100)+'%'}}))
+    .then(w=>w.CreateMLCEngine('Llama-3.2-1B-Instruct-q4f32_1-MLC',{initProgressCallback:r=>{$('status').textContent='Cargando tu red: '+Math.round(r.progress*100)+'%'}}))
     .catch(e=>{localEngine=null;throw e});
 }
 async function askLocal(contents,onText){
   if(contents.at(-1).parts.some(p=>p.inlineData))throw Error('El chat local solo lee texto. Desactívalo para enviar archivos o audio.');
   const engine=await loadLocal();
-  const messages=[{role:'system',content:'Eres BAGAC, una app de Christian Estrada. Responde en español, claro y breve. Si no sabes algo, dilo.'},
-    ...contents.slice(-5).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join(' ').slice(-1500)}))];
+  const messages=[{role:'system',content:'Eres BAGAC, una app de Christian Estrada. Responde en español, directo, en máximo 2 frases cortas salvo que te pidan detalle. Si no sabes algo, dilo.'},
+    ...contents.slice(-3).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join(' ').slice(-600)}))];
   let text='';
-  for await(const part of await engine.chat.completions.create({messages,stream:true,max_tokens:500,temperature:.6})){
+  for await(const part of await engine.chat.completions.create({messages,stream:true,max_tokens:160,temperature:.6})){
     text+=part.choices[0]?.delta?.content||'';if(text)onText(text);
   }
   $('status').textContent='';
@@ -2743,14 +2743,14 @@ async function askLocal(contents,onText){
 }
 (()=>{
   const b=document.createElement('button');b.type='button';
-  b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 4px);z-index:50;font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid #888;background:#222;color:#fff';
-  const paint=()=>b.textContent=localOn?'Chat local: sí':'Chat local: no';
+  b.id='localBtn';b.innerHTML='<i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></i><span></span>';
+  const paint=()=>b.querySelector('span').textContent=localOn?'Chat local: sí':'Chat local: no';
   b.onclick=()=>{
     if(!localOn&&!confirm('La primera vez se descarga la red (varios cientos de MB). Usa wifi. ¿Activar?'))return;
     localOn=!localOn;paint();try{localStorage.setItem('bagac_local',localOn?'1':'0')}catch(e){}
     if(localOn){showKey(false);loadLocal().then(()=>$('status').textContent='Tu red está lista.').catch(e=>$('status').textContent=e.message)}
   };
-  paint();document.body.appendChild(b);
+  paint();$('spaceBtn').parentNode.appendChild(b);
 })();
 async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>{},simple=false){
   if(localOn)return askLocal(contents,onText);
@@ -2882,7 +2882,7 @@ function typer(el){
     if(shown<target.length){
       shown=target.length;
       el.textContent=target.slice(0,shown);
-      if(follow){scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});last=scrollY}
+      if(follow&&!$('drawer').classList.contains('open')){scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});last=scrollY}
     }else if(done){end();done()}
   },40);
   return{add:t=>{if(!t.startsWith(target.slice(0,shown)))shown=0;target=t},
