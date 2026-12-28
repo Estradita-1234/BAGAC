@@ -3164,6 +3164,17 @@ function cuts(heard){
   if(list.some(w=>/^(oye|espera|esperate|detente|callate|silencio|basta|alto|para|bagac)$/.test(w)&&!said.includes(w)))return true;
   return list.slice(-4).filter(w=>w.length>2&&!own(w)).length>=2;
 }
+// El reconocimiento no conoce "BAGAC": corrige las formas en que suele escribirlo
+function fixName(t){
+  return t.replace(/(^|[^\p{L}])(?:[bv]a ?g[aá][ckgtd]|[bv]agac[ck]?|[bv]ac[aá]c|pagac|magac)(?![\p{L}])/giu,'$1BAGAC')
+    // Palabras reales: solo cuentan como su nombre después de un saludo
+    .replace(/^(\s*(?:hola|oye|hey|ey)[, ]+)(?:bogot[aá]|vagar|bazar|bac[aá]n|vaca|pagar|baga|vaga)(?![\p{L}])/iu,'$1BAGAC');
+}
+// De las opciones que da el reconocimiento, prefiere la que contiene su nombre
+function heardText(r){
+  const all=Array.from(r,a=>fixName(a.transcript));
+  return all.find(t=>t.includes('BAGAC'))||all[0];
+}
 function deaf(){if(ear){ear.onresult=ear.onend=ear.onerror=null;ear.abort();ear=null}}
 function hush(){still();turn++;talking='';speechSynthesis.cancel()}
 let tries=0,down=null;
@@ -3177,9 +3188,9 @@ function listen(id){
   deaf();
   let done=false,fatal='';
   if(!talking&&!thinking){phase('');face(mood);lean()}
-  ear=new Recognition();ear.lang='es-MX';ear.interimResults=true;
+  ear=new Recognition();ear.lang='es-MX';ear.interimResults=true;ear.maxAlternatives=5;
   ear.onresult=e=>{
-    tries=0;const r=e.results[e.results.length-1],heard=r[0].transcript;
+    tries=0;const r=e.results[e.results.length-1],heard=heardText(r);
     if(talking?!cuts(heard):isEcho(heard))return;
     if(talking){saidAt=performance.now();hush();phase('');face('sorprendido')}
     lean();
