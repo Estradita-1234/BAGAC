@@ -705,6 +705,7 @@ body[data-custom] #persona .actions button{color:var(--ink)}</style>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script src="biblioteca.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let busy=false,chat=[],key='',att=null,lastMath=false;
@@ -2052,6 +2053,8 @@ function fileCard(head,code){
   };
   return box;
 }
+// ===== Paquete de programación experta de BAGAC CODE =====
+const EXPERT_PACK=` MÉTODO EXPERTO: actúa como arquitecto, diseñador de interfaz y probador a la vez.\nARQUITECTURA: separa estado, lógica y pantalla; una sola fuente de verdad; funciones cortas con nombres claros; escucha eventos con addEventListener; no repitas código.\nDISEÑO: elige un estilo propio según el tema (no una plantilla genérica); define colores y espacios como variables CSS; jerarquía clara, una acción principal por pantalla, buen contraste, botones de 44px o más, diseño primero para celular, estados de vacío, carga y error con mensajes útiles.\nROBUSTEZ: valida las entradas, protege localStorage con try/catch, usa textContent para lo que escriba el usuario, evita temporizadores y eventos duplicados al reiniciar.\nRENDIMIENTO: en animaciones usa requestAnimationFrame con tiempo delta y anima transform u opacity.\nPRUEBA MENTAL antes de entregar: primer uso, dato vacío o enorme, doble toque, reinicio y girar el celular.`;
 const CODE_QUALITY=` TAMAÑO: el archivo debe caber completo en una sola respuesta. Escribe código compacto, sin comentarios largos ni partes repetidas. Si lo pedido es muy grande, entrega una versión más sencilla pero completa y funcional, con su bloque cerrado.\nCALIDAD: antes de escribir, planea por dentro las funciones, el estado y los controles. Entrega un producto pulido y completo, no una demostración mínima: pantalla de inicio, reinicio, retroalimentación visual, diseño cuidado y todo adaptado a celular (varios dedos a la vez, touch-action, preventDefault, touchcancel) y a PC. Cumple cada punto que pida el usuario.
 JUEGOS: usa delta time limitado, colisiones con obstáculos y límites del mapa, dificultad progresiva, puntuación, vida, sonidos con WebAudio, partículas, animaciones de caminar y disparo, y enemigos con estados. No uses alert para terminar.
 3D: Three.js r128 desde cdnjs (no existe CapsuleGeometry). En tercera persona, con adelante=(sin(giro),0,cos(giro)) la derecha es (-cos(giro),0,sin(giro)); joystick arriba avanza y derecha va a la derecha de la pantalla. Disparan hacia donde apunta la mira. El modelo mira hacia donde apunta. Reutiliza geometrías y materiales, limita pixelRatio a 2 y texturas pixeladas con canvas si el estilo es de bloques. No uses imágenes o archivos externos que puedan no existir.
@@ -2076,6 +2079,8 @@ async function improveCode(text,request,progress){
   try{
     progress('BAGAC CODE: probando el código…');
     const errors=[];for(const f of files)if(f.ext==='html')errors.push(...await testHtml(f.code));
+    // Potencia Min: sin errores, se entrega sin la segunda revisión (más rápido)
+    if(!errors.length&&!powerMax)return text;
     progress(errors.length?'BAGAC CODE: corrigiendo errores…':'BAGAC CODE: revisando y puliendo…');
     const answer=await ask('Eres un revisor de código muy exigente. Compara el código con la petición: busca errores de sintaxis y ejecución, botones sin función, controles invertidos, fallos en pantallas táctiles y requisitos sin cumplir. Si no hay nada que corregir responde solo OK. Si lo hay, devuelve cada archivo corregido y COMPLETO en un bloque ```lenguaje nombre.ext con el mismo nombre, sin quitar funciones y sin explicaciones.'+CODE_QUALITY,
       [{role:'user',parts:[{text:'PETICIÓN:\n'+request+'\n\nERRORES AL EJECUTARLO:\n'+(errors.join('\n')||'ninguno detectado')+'\n\nCÓDIGO:\n'+files.map(f=>'```'+f.lang+' '+f.name+'\n'+f.code+'\n```').join('\n')}]}],false,true,()=>{});
@@ -2789,7 +2794,7 @@ async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>
           ...(math&&!simple&&!hasAudioInput?{tools:[{codeExecution:{}}]}:{}),
           generationConfig:{
             maxOutputTokens:codeMode?65536:drawing?20000:simple?1024:(math?8192:coding?4096:1200),
-            thinkingConfig:{thinkingLevel:math&&!simple&&!drawing&&!codeMode?'HIGH':codeMode||drawing||coding?'MEDIUM':(model.includes('lite')?'MINIMAL':'LOW')}
+            thinkingConfig:{thinkingLevel:math&&!simple&&!drawing&&!codeMode?'HIGH':codeMode&&powerMax?'HIGH':codeMode||drawing||coding?'MEDIUM':(model.includes('lite')?'MINIMAL':'LOW')}
           }
         })
       });
@@ -3030,7 +3035,8 @@ async function send(){
     if(calm&&!quickMath)system='SOLO RESULTADO. Responde en español, con calma y en pocas oraciones cortas. Resuelve y di el resultado, mostrando solo las operaciones indispensables. Sin títulos, sin apartados como Datos, Método o Resultado, y sin clasificar el problema. Escribe las ecuaciones entre $$.';
     if(hasAttachment)system+=' El usuario adjuntó un archivo. Examina directamente su contenido y responde a la instrucción que acompaña al archivo. Si es una imagen, describe o analiza solo lo que realmente se ve; si contiene texto, fórmulas o ejercicios, léelos con cuidado. Si algún detalle no se distingue, indícalo en vez de inventarlo.';
     if(!wants&&!simple)system+=QR_RULE;
-    if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY+' SI PIDEN UN APK O UNA APP PARA ANDROID: entrega un solo archivo HTML completo (funcionará dentro de un WebView) y di que toquen «Descargar APK», donde pueden poner nombre y foto; no afirmes que el APK ya está compilado.';
+    if(codeMode)system='Eres BAGAC CODE, un programador experto y cuidadoso. Responde en español. FORMATO: cada archivo va completo en un bloque cuya primera línea es ```lenguaje nombre-descriptivo.ext, con un nombre según lo pedido (ejemplo: ```html calculadora-de-propinas.html), y termina con ```. Para páginas web entrega un solo HTML con CSS y JS incluidos, adaptado a celular. AL MODIFICAR: parte de la VERSIÓN ACTUAL, conserva el mismo nombre y todas las funciones y el diseño que ya había, cambia solo lo que se pide y devuelve el archivo completo, sin omitir partes ni escribir "resto igual". No rehagas el proyecto desde cero ni añadas cosas no pedidas. Antes de responder, revisa que cada botón tenga su función, que no haya errores de sintaxis y que lo anterior siga funcionando. Si la petición es ambigua o falta un dato esencial, haz una sola pregunta antes de programar. Si solo preguntan algo, contesta sin reescribir el código. Después del código resume en una o dos frases qué hiciste. No afirmes que lo ejecutaste. Si piden algo ajeno a programar, invita a volver a BAGAC.'+CODE_QUALITY+EXPERT_PACK+' SI PIDEN UN APK O UNA APP PARA ANDROID: entrega un solo archivo HTML completo (funcionará dentro de un WebView) y di que toquen «Descargar APK», donde pueden poner nombre y foto; no afirmes que el APK ya está compilado.';
+    if(codeMode)system+=window.buscarBiblioteca?.(typed)||'';
     const writer=typer(out);let text;
     try{text=praise?['¡Qué alegría que te haya gustado!','¡Me encanta que te guste!','¡Con mucho gusto!'][chat.length/2%3|0]:await ask(system,contents,!!file,coding||review,wants?()=>{}:chunk=>{out.hidden=false;writer.add(hideCode(chunk))},math&&!calm,progress,simple);if(codeMode)text=await completeCode(system,contents,text,t=>writer.add(hideCode(t)),progress);if(!wants)await writer.finish()}
     finally{writer.stop()}
