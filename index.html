@@ -33664,7 +33664,7 @@ window.BS = (() => {
       "[CLAVE PRIVADA OCULTA]",
     );
     s = s.replace(
-      /\b(?:AIza[0-9A-Za-z_-]{20,}|sk-(?:live|proj|ant)-[0-9A-Za-z_-]{12,}|sk-[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[0-9A-Za-z-]{10,}|AKIA[0-9A-Z]{16}|npm_[A-Za-z0-9]{20,})\b/g,
+      /\b(?:AQ\.[0-9A-Za-z_-]{20,}|AIza[0-9A-Za-z_-]{20,}|sk-(?:live|proj|ant)-[0-9A-Za-z_-]{12,}|sk-[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|xox[baprs]-[0-9A-Za-z-]{10,}|AKIA[0-9A-Z]{16}|npm_[A-Za-z0-9]{20,})\b/g,
       "[CLAVE OCULTA]",
     );
     s = s.replace(
@@ -34373,7 +34373,7 @@ try {
   localStorage.removeItem("bagac");
   sessionStorage.removeItem("bagac_key");
 } catch (e) {}
-const KEY_PATTERN = /^[A-Za-z0-9_-]{20,200}$/;
+const KEY_PATTERN = /^[A-Za-z0-9._-]{20,512}$/;
 function cleanSecretText(text) {
   return BS.redactSecrets(text, key);
 }
@@ -34383,7 +34383,7 @@ function showKey(open) {
 }
 showKey(!key);
 $("save").onclick = () => {
-  const v = $("key").value.trim();
+  const v = $("key").value.replace(/[\s"'`\u200B-\u200D\uFEFF]/g, "");
   $("key").value = "";
   if (!KEY_PATTERN.test(v)) {
     $("status").textContent =
@@ -43202,7 +43202,7 @@ async function ask(
         } catch (e) {}
         if (response.status === 401 || response.status === 403) {
           throw Error(
-            "La clave API no es válida o no tiene permiso para usar este modelo.",
+            `La clave API no es válida o no tiene permiso para usar este modelo (error ${response.status}${detail ? ": " + detail : ""}).`,
           );
         }
         if (response.status === 400) {
