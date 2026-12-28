@@ -2718,7 +2718,42 @@ async function search(q){
   const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
+// Chat local: la red corre en este dispositivo y queda guardada en el navegador
+const LOCAL_MODEL='Llama-3.2-1B-Instruct-q4f32_1-MLC';
+let localOn=false,localEngine=null;
+try{localOn=localStorage.getItem('bagac_local')==='1'}catch(e){}
+function loadLocal(){
+  if(!navigator.gpu)return Promise.reject(Error('Este navegador no tiene WebGPU, necesario para el chat local. Prueba con Chrome actualizado o desactiva el chat local.'));
+  return localEngine||=import('https://esm.run/@mlc-ai/web-llm@0.2.79')
+    .then(w=>w.CreateMLCEngine(LOCAL_MODEL,{initProgressCallback:r=>{$('status').textContent='Cargando tu red: '+Math.round(r.progress*100)+'%'}}))
+    .catch(e=>{localEngine=null;throw e});
+}
+async function askLocal(contents,onText){
+  if(contents.at(-1).parts.some(p=>p.inlineData))throw Error('El chat local solo lee texto. Desactívalo para enviar archivos o audio.');
+  const engine=await loadLocal();
+  const messages=[{role:'system',content:'Eres BAGAC, una app de Christian Estrada. Responde en español, claro y breve. Si no sabes algo, dilo.'},
+    ...contents.slice(-5).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join(' ').slice(-1500)}))];
+  let text='';
+  for await(const part of await engine.chat.completions.create({messages,stream:true,max_tokens:500,temperature:.6})){
+    text+=part.choices[0]?.delta?.content||'';if(text)onText(text);
+  }
+  $('status').textContent='';
+  if(!text)throw Error('El modelo local no devolvió texto.');
+  return text;
+}
+(()=>{
+  const b=document.createElement('button');b.type='button';
+  b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 4px);z-index:50;font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid #888;background:#222;color:#fff';
+  const paint=()=>b.textContent=localOn?'Chat local: sí':'Chat local: no';
+  b.onclick=()=>{
+    if(!localOn&&!confirm('La primera vez se descarga la red (varios cientos de MB). Usa wifi. ¿Activar?'))return;
+    localOn=!localOn;paint();try{localStorage.setItem('bagac_local',localOn?'1':'0')}catch(e){}
+    if(localOn){showKey(false);loadLocal().then(()=>$('status').textContent='Tu red está lista.').catch(e=>$('status').textContent=e.message)}
+  };
+  paint();document.body.appendChild(b);
+})();
 async function ask(system,contents,slow,coding,onText,math=false,onProgress=()=>{},simple=false){
+  if(localOn)return askLocal(contents,onText);
   const started=Date.now();
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now=new Date().toLocaleString('es-MX',{dateStyle:'full',timeStyle:'short'});
@@ -2907,7 +2942,7 @@ async function send(){
   if(await directApk(typed))return;
   const q=typed||(att[0].part.inlineData?.mimeType==='audio/wav'?'(Te envié un audio. Si es un mensaje mío hablándote, responde a lo que digo como si lo hubiera escrito, sin transcribirlo. Si es otra grabación, haz lo que venga al caso según la conversación.)':'(Envié este archivo sin escribir nada. Deduce por la conversación qué quiero que hagas con él y hazlo: si venimos arreglando código o un error, úsalo para corregirlo; si te pedí algo antes, aplícalo a este archivo. No lo resumas ni lo transcribas si no lo pedí. Si no queda claro, di en una frase qué es y pregunta qué hago con él.)');
 
-  if(!key){showKey(true);$('key').focus();return}
+  if(!key&&!localOn){showKey(true);$('key').focus();return}
   busy=true;$('send').disabled=true;$('q').value='';$('q').blur();
   const bubble=say(typed,'u');if(att)att.forEach(a=>preview(bubble,a));
   const photos=(att||[]).filter(a=>a.type.startsWith('image/')).map(a=>a.url);
