@@ -3506,7 +3506,7 @@ dialog.sens .rounds button[aria-pressed=true] i{background:var(--ink);color:var(
 dialog.sens .rounds button:active i{transform:scale(.92)}</style>
 <script>
 function roundButtons(d){
-  const icons={'Medir': 'M3 12h4l3-8 4 16 3-8h4', 'CSV': 'M12 3v12M7 10l5 5 5-5M5 21h14', 'Analizar': 'M10 4a6 6 0 100 12 6 6 0 100-12M15 15l6 6', 'mejorada': 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z', 'conector': 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4', 'Cerrar': 'M7 7l10 10M17 7L7 17'},box=document.createElement('div');box.className='rounds';
+  const icons={'Medir': 'M3 12h4l3-8 4 16 3-8h4', 'CSV': 'M12 3v12M7 10l5 5 5-5M5 21h14', 'Analizar': 'M10 4a6 6 0 100 12 6 6 0 100-12M15 15l6 6', 'mejorada': 'M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z', 'conector': 'M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4', 'Cerrar': 'M7 7l10 10M17 7L7 17', 'Descargar código': 'M12 3v12M7 10l5 5 5-5M5 21h14'},box=document.createElement('div');box.className='rounds';
   d.append(box);
   for(const b of d.querySelectorAll(':scope>button')){
     const key=Object.keys(icons).find(k=>b.textContent.includes(k));
@@ -3702,12 +3702,42 @@ dialog.sens::backdrop{background:#000b}.sens h3{margin:0 0 10px}.sens dt{opacity
       list('Eventos',all(/addEventListener\(\s*['"](\w+)/g)),
       'Posibles cuellos de botella: '+(warn.join('; ')||'no veo señales obvias')].join('\n');
   }
+  // Si subes worker.js a Cloudflare, pega aquí su dirección: es la vía más confiable
+  const MY_PROXY='';
+  const ROUTES=[
+    u=>[u],
+    ...(MY_PROXY?[u=>[MY_PROXY+'?url='+encodeURIComponent(u)]]:[]),
+    u=>['https://api.allorigins.win/raw?url='+encodeURIComponent(u)],
+    u=>['https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)],
+    u=>['https://r.jina.ai/'+u,{'X-Return-Format':'html'}]
+  ];
+  // Prueba las rutas una por una hasta que una entregue el contenido
+  async function get(url){
+    for(const route of ROUTES){
+      const[target,headers]=route(url),stop=new AbortController(),timer=setTimeout(()=>stop.abort(),12000);
+      try{
+        const r=await fetch(target,{headers,credentials:'omit',signal:stop.signal});
+        if(!r.ok)continue;
+        const text=await r.text();
+        if(text.trim()&&!/<title>\s*(just a moment|attention required|access denied)/i.test(text))return text;
+      }catch(e){}finally{clearTimeout(timer)}
+    }
+    throw new Error('sin acceso');
+  }
   async function load(url){
-    const get=async u=>{const r=await fetch(u,{credentials:'omit'});if(!r.ok)throw new Error('respuesta '+r.status);return r.text()};
-    const html=await get(url);let code=html;
-    const scripts=[...new DOMParser().parseFromString(html,'text/html').querySelectorAll('script[src]')].map(x=>new URL(x.getAttribute('src'),url)).filter(u=>u.origin===new URL(url).origin).slice(0,4);
-    for(const u of scripts)try{code+='\n\n/* '+u.pathname+' */\n'+await get(u)}catch(e){}
-    return code;
+    url=url.trim();if(!/^https?:\/\//i.test(url))url='https://'+url;
+    const html=await get(url);
+    if(/^\s*<\?xml|^\s*<(rss|feed|urlset|sitemapindex)\b/i.test(html))return html;
+    const doc=new DOMParser().parseFromString(html,'text/html'),host=new URL(url).hostname;
+    const files=[...doc.querySelectorAll('script[src],link[rel=stylesheet][href]')].map(x=>{try{return new URL(x.getAttribute('src')||x.getAttribute('href'),url)}catch(e){}}).filter(u=>u&&u.hostname===host).slice(0,8);
+    const parts=await Promise.all(files.map(u=>get(u.href).then(t=>'\n\n/* '+u.pathname+' */\n'+t,()=>'')));
+    return html+parts.join('');
+  }
+  function download(code){
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([code],{type:'text/plain;charset=utf-8'}));
+    a.download=/^\s*<\?xml|^\s*<(rss|feed|urlset|sitemapindex)\b/i.test(code)?'codigo.xml':'codigo.txt';
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }
   const GOALS={
     'Analizar':'Explica su arquitectura, mapa de funciones, flujo y manejo de datos, cuellos de botella y problemas de seguridad con su arreglo. Sé concreto.',
@@ -3731,15 +3761,16 @@ dialog.sens::backdrop{background:#000b}.sens h3{margin:0 0 10px}.sens dt{opacity
   btn.onclick=()=>{
     menu(false);if(!key){showKey(true);return}
     const d=document.createElement('dialog');d.className='sens rev';
-    d.innerHTML='<h3>Ingeniería inversa</h3><input type="url" placeholder="https://… (opcional)"><textarea rows="5" placeholder="o pega aquí el código"></textarea><input type="file" accept=".html,.js,.json,.txt,.css"><p></p>'+Object.keys(GOALS).map(g=>'<button type="button">'+g+'</button>').join('')+'<button type="button">Cerrar</button>';
+    d.innerHTML='<h3>Ingeniería inversa</h3><input type="url" placeholder="https://… (opcional)"><textarea rows="5" placeholder="o pega aquí el código"></textarea><input type="file" accept=".html,.js,.json,.txt,.css,.xml"><p></p>'+Object.keys(GOALS).map(g=>'<button type="button">'+g+'</button>').join('')+'<button type="button">Descargar código</button><button type="button">Cerrar</button>';
     roundButtons(d);
     const url=d.querySelector('[type=url]'),area=d.querySelector('textarea'),file=d.querySelector('[type=file]'),info=d.querySelector('p'),buttons=[...d.querySelectorAll('button')];
     file.onchange=async()=>{if(file.files[0])area.value=await file.files[0].text()};
     buttons.pop().onclick=()=>d.close();d.onclose=()=>d.remove();
     buttons.forEach(b=>b.onclick=async()=>{
       let code=area.value.trim(),source=file.files[0]?.name||'código pegado';
-      if(!code&&url.value){info.textContent='Descargando…';try{code=await load(url.value);source=url.value}catch(e){info.textContent='Esa página no deja leer su código desde otra web. Ábrela, copia su código y pégalo aquí.';return}}
+      if(!code&&url.value){info.textContent='Descargando…';try{code=await load(url.value);source=url.value}catch(e){info.textContent='No pude leer esa página por ninguna vía. Guárdala en tu teléfono y súbela como archivo.';return}}
       if(!code){info.textContent='Pon una URL o pega el código.';return}
+      if(b.textContent==='Descargar código'){download(code);info.textContent='Código descargado.';return}
       d.close();run(b.textContent,source,code);
     });
     document.body.append(d);d.showModal();
