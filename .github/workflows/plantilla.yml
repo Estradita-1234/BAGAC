@@ -135,7 +135,12 @@ jobs:
               if(g.length>0&&g[0]==0)ask.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else ask.deny();
               ask=null;
             }
-            @Override public void onBackPressed(){if(keep)moveTaskToBack(true);else super.onBackPressed();}
+            @Override public void onBackPressed(){
+              w.evaluateJavascript("!!(window.bagacBack&&window.bagacBack())",r->{
+                if("true".equals(r))return;
+                if(keep)moveTaskToBack(true);else MainActivity.super.onBackPressed();
+              });
+            }
           @Override protected void onDestroy(){stopService(new Intent(this,Keep.class));stopEar();tts.shutdown();w.destroy();super.onDestroy();}
           void keepAlive(){
             try{Intent i=new Intent(this,Keep.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception e){}
