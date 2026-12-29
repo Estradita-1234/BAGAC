@@ -5407,7 +5407,8 @@ html,body{touch-action:pan-x pan-y}
 #ve .tools{min-height:0;padding:2px 4px}#ve .tools button{min-width:60px;height:48px;min-height:48px;gap:2px;font-size:11px}#ve .tools svg{width:20px;height:20px}
 #ve .fbar{display:none;align-items:center;gap:10px;padding:8px 12px;font-size:13px}
 #ve .fbar input{flex:1;min-width:0;height:36px;accent-color:#00c8e0}
-#ve.full>.fbar{display:flex}#ve.full>:not(canvas):not(.fbar){display:none}
+#ve.full>.fbar{display:flex}#ve .tl:after{z-index:4}
+#ve.full>:not(canvas):not(.fbar){display:none}
 #txp.fxp input{flex:1;min-width:0;font:inherit;font-size:14px;padding:10px 12px;border:0;border-radius:10px;background:#3a3a3a;color:#fff}
 #ve #txp.fxp .grid button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;min-width:0;font-size:11px}
 #txp.fxp canvas{width:100%;height:auto;object-fit:cover;aspect-ratio:3/4;flex:none;border-radius:10px;border:2px solid transparent;box-sizing:border-box}
@@ -5490,11 +5491,7 @@ function media(tag,url){
     if(tag==='img'){e.onload=()=>ok(e)}else{e.preload='auto';e.playsInline=true;e.onloadeddata=()=>ok(e)}e.src=url});
 }
 const base=(el,url,d)=>({el,url,in:0,out:d,t:0,speed:1,rot:0,flip:1,zoom:1,filter:'none',light:1,text:'',mute:false});
-async function copy(c){
-  const n={...c,gain:null};
-  if(isV(c)){n.el=await media('video',c.url);n.gain=audio(n.el)}
-  return n;
-}
+const copy=c=>({...c});
 function pick(accept,f){const i=make('input');i.type='file';i.accept=accept;i.multiple=true;i.onchange=()=>f([...i.files]);i.click()}
 async function add(files){
   const t0=T();
