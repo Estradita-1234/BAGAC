@@ -4405,7 +4405,7 @@ async function directVideo(typed){
 <script>
 // ===== Entrenar IA: red neuronal propia (predice la siguiente palabra) =====
 (()=>{
-const C=3,E=24,H=64,MAXV=6000,NET='bagac_red_v1',DATA='bagac_red_datos';
+const C=3,E=24,H=64,MAXV=40000,NET='bagac_red_v1',DATA='bagac_red_datos';
 let net=null,training=false,auto=false,quit=false;
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 const tok=t=>String(t).toLowerCase().replace(/```[\s\S]*?```/g,' ').match(/[\p{L}\p{N}]+|[.,;:¿?¡!]/gu)||[];
@@ -4419,6 +4419,8 @@ const rand=n=>Float32Array.from({length:n},()=>(Math.random()-.5)*.2);
 function prepare(list){
   const seqs=list.map(([q,a])=>['<p>',...tok(q).slice(0,40),'<r>',...tok(a).slice(0,60),'<fin>']);
   const count={};seqs.flat().forEach(w=>count[w]=(count[w]||0)+1);
+  for(const f of texto)for(const w of tok(f))count[w]=(count[w]||0)+1;
+  for(let i=Math.min(1500,texto.length);i>0;i--)seqs.push(['<p>',...tok(texto[Math.random()*texto.length|0]).slice(0,60),'<fin>']);
   const vocab=[...new Set(['<no>','<p>','<r>','<fin>',...Object.keys(count).sort((a,b)=>count[b]-count[a])])].slice(0,MAXV);
   const id=new Map(vocab.map((w,i)=>[w,i]));
   // Conserva lo aprendido de las palabras que ya conocía
@@ -4441,9 +4443,13 @@ function forward(ctx){
   return{x,h,p};
 }
 function learn([ctx,y],lr){
-  const{x,h,p}=forward(ctx),dh=new Float32Array(H),loss=-Math.log(p[y]+1e-9);
-  for(let k=0;k<p.length;k++){const g=p[k]-(k===y);if(Math.abs(g)<.001)continue;
-    for(let j=0;j<H;j++){dh[j]+=g*net.w2[k*H+j];net.w2[k*H+j]-=lr*g*h[j]}net.b2[k]-=lr*g}
+  const V=net.vocab.length,x=new Float32Array(C*E),h=new Float32Array(H),dh=new Float32Array(H);
+  ctx.forEach((w,c)=>x.set(net.emb.subarray(w*E,w*E+E),c*E));
+  for(let j=0;j<H;j++){let t=net.b1[j];for(let i=0;i<C*E;i++)t+=x[i]*net.w1[i*H+j];h[j]=Math.tanh(t)}
+  const ks=[y];if(V<=201){for(let k=0;k<V;k++)if(k!==y)ks.push(k)}else while(ks.length<201){const k=Math.random()*V|0;if(k!==y)ks.push(k)}
+  const z=ks.map(k=>{let t=net.b2[k];for(let j=0;j<H;j++)t+=h[j]*net.w2[k*H+j];return t}),max=Math.max(...z),p=z.map(v=>Math.exp(v-max)),sum=p.reduce((m,v)=>m+v,0);
+  ks.forEach((k,n)=>{const g=p[n]/sum-(n===0);for(let j=0;j<H;j++){dh[j]+=g*net.w2[k*H+j];net.w2[k*H+j]-=lr*g*h[j]}net.b2[k]-=lr*g});
+  const loss=-Math.log(p[0]/sum+1e-9);
   for(let j=0;j<H;j++){dh[j]*=1-h[j]*h[j];net.b1[j]-=lr*dh[j]}
   const dx=new Float32Array(C*E);
   for(let i=0;i<C*E;i++)for(let j=0;j<H;j++){dx[i]+=dh[j]*net.w1[i*H+j];net.w1[i*H+j]-=lr*dh[j]*x[i]}
@@ -4454,7 +4460,7 @@ const KEYS=['emb','w1','b1','w2','b2'];
 const b64=f=>{const u=new Uint8Array(f.buffer,f.byteOffset,f.byteLength);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 const unb64=s=>new Float32Array(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
 // La red y los ejemplos se guardan en IndexedDB (cabe mucho más que en localStorage)
-let extra=[];
+let extra=[],texto=[];
 const idb=(mode,fn)=>new Promise((ok,no)=>{const o=indexedDB.open('bagac_ia',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);
   o.onsuccess=()=>{const d=o.result,t=d.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=()=>{d.close();ok(r.result)};t.onerror=t.onabort=()=>{d.close();no(t.error)}}});
 const put=(k,v)=>idb('readwrite',st=>st.put(v,k)).catch(()=>note('No pude guardar. Exporta tu red y libera espacio.'));
@@ -4462,14 +4468,14 @@ const get=k=>idb('readonly',st=>st.get(k)).catch(()=>undefined);
 const save=()=>put('red',net);
 // Carga lo guardado y trae lo de la versión anterior
 const ready=(async()=>{
-  net=await get('red')||null;extra=await get('datos')||[];
+  net=await get('red')||null;extra=await get('datos')||[];texto=await get('texto')||[];
   const old=read(NET,null);
   if(!net&&old){KEYS.forEach(k=>old[k]=unb64(old[k]));net=old;await save()}
   if(!extra.length){extra=read(DATA,[]);await put('datos',extra)}
   if(await get('red'))localStorage.removeItem(NET);
 })();
 function exportIA(){
-  const o={bagac_ia:1,datos:pairs(),red:null};
+  const o={bagac_ia:1,datos:pairs(),texto,red:null};
   if(net){o.red={vocab:net.vocab,steps:net.steps};KEYS.forEach(k=>o.red[k]=b64(net[k]))}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));
   a.download='mi-red-bagac-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();
@@ -4485,7 +4491,7 @@ async function importIA(file){
       const V=n.vocab.length;if(n.emb.length!==V*E||n.w2.length!==V*H||n.b2.length!==V||n.w1.length!==C*E*H||n.b1.length!==H)throw Error()}
     if(!confirm('Se reemplazará tu red actual y se sumarán los ejemplos. ¿Continuar?'))return;
     extra=[...new Map(extra.concat(o.datos).map(x=>[JSON.stringify(x),x])).values()].slice(-3000);
-    await put('datos',extra);if(n){net=n;await save()}
+    await put('datos',extra);if(o.texto){texto=[...new Set(texto.concat(o.texto))].slice(-60000);await put('texto',texto)}if(n){net=n;await save()}
     info();note('Red importada.');
   }catch(e){note('Ese archivo no es una red de BAGAC o está dañado.')}
 }
@@ -4494,14 +4500,14 @@ const style=document.createElement('style');
 style.textContent='#iaPanel{position:fixed;inset:0;z-index:999;overflow:auto;background:var(--bg);color:var(--ink);padding:calc(16px + env(safe-area-inset-top)) 16px 32px}#iaPanel[hidden]{display:none}#iaPanel>*{display:block;max-width:560px;margin:0 auto 12px}#iaPanel button,#iaPanel input,#iaPanel select{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}#iaPanel .main{border:2px solid var(--green)}#iaLog{white-space:pre-wrap;font-size:14px}';
 document.head.append(style);
 const panel=document.createElement('section');panel.id='iaPanel';panel.hidden=true;
-panel.innerHTML='<button id="iaClose">← Volver</button><h2>Entrenar IA</h2><p id="iaInfo"></p><button id="iaTrain" class="main">Entrenar con mis conversaciones</button><input id="iaAsk" placeholder="Pregúntale a tu red"><button id="iaTry">Probar mi red</button><h3>Modo automático</h3><input id="iaTopic" placeholder="Tema (ej. ciencia, cocina)"><select id="iaMax"><option value="10">10 rondas</option><option value="50">50 rondas</option><option value="0">Sin límite, hasta que lo detenga</option></select><button id="iaAuto" class="main">Iniciar modo automático</button><button id="iaExport">Exportar mi red</button><button id="iaImport">Importar una red</button><input id="iaFile" type="file" accept=".json,application/json" hidden><button id="iaWipe">Borrar mi red</button><p id="iaLog" aria-live="polite"></p>';
+panel.innerHTML='<button id="iaClose">← Volver</button><h2>Entrenar IA</h2><p id="iaInfo"></p><button id="iaTrain" class="main">Entrenar con mis conversaciones</button><input id="iaAsk" placeholder="Pregúntale a tu red"><button id="iaTry">Probar mi red</button><h3>Modo automático</h3><input id="iaTopic" placeholder="Tema (ej. ciencia, cocina)"><select id="iaMax"><option value="10">10 rondas</option><option value="50">50 rondas</option><option value="0">Sin límite, hasta que lo detenga</option></select><button id="iaAuto" class="main">Iniciar modo automático</button><button id="iaText">Aprender de un texto (.txt)</button><input id="iaTxt" type="file" accept=".txt,text/plain" hidden><button id="iaExport">Exportar mi red</button><button id="iaImport">Importar una red</button><input id="iaFile" type="file" accept=".json,application/json" hidden><button id="iaWipe">Borrar mi red</button><p id="iaLog" aria-live="polite"></p>';
 document.body.append(panel);
 const note=t=>$('iaLog').textContent=t;
 const info=()=>$('iaInfo').textContent=`Ejemplos: ${pairs().length}. Palabras: ${net?.vocab.length||0}. Pasos de entrenamiento: ${net?.steps||0}.`;
 
 async function train(epochs){
   await ready;if(training)return;const list=pairs();
-  if(!list.length){note('Primero platica un poco con BAGAC.');return}
+  if(!list.length&&!texto.length){note('Primero platica un poco con BAGAC.');return}
   training=true;quit=false;
   try{
     const s=prepare(list);
@@ -4512,7 +4518,7 @@ async function train(epochs){
         if(Date.now()-t>40){await new Promise(r=>setTimeout(r));t=Date.now();if(quit)break}}
       note(`Entrenando: vuelta ${ep} de ${epochs}, error ${(loss/n).toFixed(2)}`);
     }
-    save();info();
+    await save();info();
   }finally{training=false}
 }
 const words=t=>new Set(tok(String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'')).filter(w=>/[a-z0-9]/.test(w)));
@@ -4573,9 +4579,16 @@ $('iaAuto').onclick=()=>{if(auto){auto=false;quit=true;$('iaAuto').textContent='
 $('iaExport').onclick=async()=>{await ready;exportIA()};
 $('iaImport').onclick=()=>$('iaFile').click();
 $('iaFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f){await ready;importIA(f)}};
+$('iaText').onclick=()=>$('iaTxt').click();
+$('iaTxt').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;await ready;
+  if(training||auto){note('Detén el entrenamiento primero.');return}
+  const parts=(await f.text()).split(/(?<=[.!?])\s+|\n{2,}/).map(t=>t.replace(/\s+/g,' ').trim()).filter(t=>t.length>10);
+  texto=[...new Set(texto.concat(parts))].slice(-60000);await put('texto',texto);
+  const all=new Set();for(const t of texto)for(const w of tok(t))all.add(w);
+  note(`Texto guardado. Tus textos tienen ${all.size} palabras distintas. Toca "Entrenar".`)};
 $('iaClose').onclick=()=>panel.hidden=true;
 $('iaWipe').onclick=()=>{if(training||auto){note('Detén el entrenamiento primero.');return}
-  if(confirm('¿Borrar la red y sus ejemplos automáticos?')){net=null;extra=[];put('red',null);put('datos',[]);localStorage.removeItem(NET);localStorage.removeItem(DATA);info();note('Red borrada.')}};
+  if(confirm('¿Borrar la red y sus ejemplos automáticos?')){net=null;extra=[];texto=[];put('texto',[]);put('red',null);put('datos',[]);localStorage.removeItem(NET);localStorage.removeItem(DATA);info();note('Red borrada.')}};
 const btn=document.createElement('button');btn.type='button';btn.id='iaBtn';
 btn.innerHTML='<i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 8l3 3M7 16l3-3M14 12h3"/></svg></i><span>Entrenar IA</span>';
 btn.onclick=()=>{closeSettings();showHistory(false);panel.hidden=false;ready.then(info)};
