@@ -701,16 +701,120 @@ body[data-custom] #persona .actions button{color:var(--ink)}</style>
 (()=>{
 const A=window.AndroidBagac,k=location.hash.slice(1);if(!A)return;
 const set=(n,v)=>Object.defineProperty(window,n,{value:v,configurable:true,writable:true});
-const live=new Map();let n=0,ear=null;
+const live=new Map();let n=0,ear=null,fails=0;
+window.print=()=>A.print(k);
+let cwd='/storage/emulated/0',sel=null,pending=null;const trash=[];
+window.bagacCmd=t=>{
+ const q=t.trim().replace(/[.!]+$/,'');let m;
+ const reply=x=>{say(t,'u');say(x);document.getElementById('q').textContent='';return true};
+ if(m=q.match(/^(prende|enciende|activa|apaga|desactiva)( la)? (linterna|l[aá]mpara|luz)$/i)){const on=!/^(apaga|desactiva)/i.test(m[1]);return reply(A.torch(k,on)?'Linterna '+(on?'encendida.':'apagada.'):'No pude usar la linterna.')}
+ // ---- Archivos y carpetas
+ let s=q.replace(/^((oye|hey) )?bagac[,:]? +/i,'').replace(/^(por favor,? +)/i,'').replace(/,? +por favor$/i,'');
+ const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const HOME='/storage/emulated/0',TRASH=HOME+'/.bagac_papelera';
+ const N='(carpeta|archivo|documento|foto|imagen|video|canci[oó]n|audio|pdf)',D='(?:(?:la|el|mi|una?) )?';
+ const cmd=re=>s.match(new RegExp('^'+re+'$','i'));
+ const up=p=>p.slice(0,p.lastIndexOf('/')),base=p=>p.slice(p.lastIndexOf('/')+1),join=(a,b)=>a+'/'+b;
+ const fs=(op,a,b='')=>A.fs(k,op,a,b);
+ const ls=p=>{const r=A.ls(k,p);return r?JSON.parse(r):null};
+ const alias={descargas:'Download',documentos:'Documents',camara:'DCIM',galeria:'DCIM',fotos:'DCIM',imagenes:'Pictures',musica:'Music',videos:'Movies',capturas:'Pictures/Screenshots'};
+ // Busca un nombre dentro de una carpeta: exacto, sin extensión y por último parcial
+ const pick=(dir,name,isDir)=>{
+  const list=(ls(dir)||[]).filter(x=>isDir===undefined||x.d===isDir),n=norm(name);
+  for(const test of [x=>norm(x.n)===n,x=>norm(x.n.replace(/\.[^.]+$/,''))===n,x=>norm(x.n).includes(n)]){const hit=list.filter(test);if(hit.length)return hit}
+  return []};
+ // Devuelve la ruta, o explica por qué no
+ const locate=(name,isDir)=>{
+  const n=norm(name);
+  if(/^(est[ae]|es[ae])( carpeta| archivo| documento)?$/.test(n)){const p=isDir?cwd:sel;if(!p)reply('Primero dime cuál: «busca archivo …» o «abre el documento …».');return p}
+  if(isDir&&/^(inicio|memoria|memoria interna|almacenamiento)$/.test(n))return HOME;
+  if(isDir&&/^(memoria |tarjeta )?sd$|^tarjeta$/.test(n)){const sd=JSON.parse(A.roots(k)).find(r=>r!==HOME);if(!sd)reply('No encontré una tarjeta SD.');return sd}
+  const parts=name.split(/\s*\/\s*|\s+dentro de\s+/i);if(/dentro de/i.test(name))parts.reverse();
+  let dir=cwd;
+  for(let i=0;i<parts.length;i++){
+   const last=i===parts.length-1,want=last?isDir:true,a=want&&alias[norm(parts[i])];
+   let hit=pick(dir,parts[i],want);
+   if(!hit.length&&i===0&&a){dir=join(HOME,a);continue}
+   if(!hit.length&&i===0&&dir!==HOME)hit=pick(HOME,parts[i],want);
+   if(!hit.length){reply('No encontré «'+parts[i]+'». Prueba con «busca '+parts[i]+'».');return}
+   if(hit.length>1){reply('Hay varios parecidos: '+hit.map(x=>x.n).join(', ')+'. Dime el nombre completo.');return}
+   dir=hit[0].p}
+  return dir};
+ const safe=p=>{if(p===HOME||/^\/storage\/[^/]+$/.test(p)||/^\/storage\/(emulated\/0|[^/]+)\/Android(\/|$)/.test(p)){reply('Esa carpeta es del sistema; moverla o borrarla puede dañar tus apps.');return false}return true};
+ const show=(p,list)=>reply((p===HOME?'Memoria interna':p.replace(HOME+'/',''))+':\n'+(list.length?list.slice(0,100).map(x=>(x.d?'📁 ':'📄 ')+x.n).join('\n')+(list.length>100?'\n… y '+(list.length-100)+' más':''):'(vacía)'));
+ const rename=(p,name)=>{
+  name=name.trim();const ext=base(p).match(/\.[^.]+$/);
+  if(/[\/\\]/.test(name)||/^\.*$/.test(name))return reply('Ese nombre no es válido.');
+  if(ext&&!/\.\w{1,5}$/.test(name)&&!(ls(up(p))||[]).some(x=>x.p===p&&x.d))name+=ext[0];
+  const to=join(up(p),name);if(!fs('move',p,to))return reply('No pude renombrar. ¿Ya existe algo con ese nombre?');
+  if(cwd===p)cwd=to;sel=to;return reply('Ahora se llama '+name+'.')};
+ if(pending){const p=pending;pending=null;if(/^(cancela|cancelar|nada|no)$/i.test(s))return reply('Cancelado.');return rename(p,s)}
+ let verb;
+ const files=
+  cmd('(dame |activa |pide )?(el )?(acceso|permiso)( a| de)?( mis| los| todos los)? archivos')?'access':
+  (m=cmd('(?:entra|ve|[aá]bre|abrir|mu[eé]strame|muestra|lista)(?: a| en)? '+D+'carpeta (.+)'))||(m=cmd('(?:entra|ve) (?:a|en) '+D+'(.+)'))?'cd':
+  cmd('(sube|atr[aá]s|regresa|vuelve)( una carpeta| de carpeta)?')?'up':
+  cmd('(lista|muestra|ver|qu[eé] hay en)( mis| los)? (archivos|esta carpeta)')?'ls':
+  (m=cmd('(?:busca|encuentra) '+D+N+' (.+)'))?'find':
+  (m=cmd('(?:abre|abrir) '+D+N+' (.+)'))?'open':
+  (m=cmd('(?:lee|adjunta|analiza|resume) '+D+N+' (.+)'))?'read':
+  (m=cmd('(?:crea|haz) '+D+'carpeta (?:llamada |que se llame )?(.+)'))?'mkdir':
+  (m=cmd('(?:crea|guarda) '+D+'(?:archivo|documento) (?:llamado )?([^:]+\\.\\w{1,5})(?:\\s*:\\s*([\\s\\S]+))?'))?'write':
+  (m=cmd('(?:renombra|c[aá]mbiale el nombre a) (.+?)(?: (?:a|por|como) (.+))?'))&&new RegExp('^'+D+'((est[ae]|es[ae]) )?'+N,'i').test(m[1])?'rename':
+  (m=cmd('(borra|elimina)(?: (definitivamente|para siempre))? '+D+'((?:est[ae] |es[ae] )?)'+N+'(?: (.+?))?( definitivamente| para siempre)?'))?'del':
+  (m=cmd('(mueve|copia) '+D+'((?:est[ae] |es[ae] )?)'+N+'(?: (.+?))? (?:a|en|hacia) (.+)'))?'move':
+  cmd('(deshacer|deshaz|recupera lo (que )?borr(aste|ado|é))( eso)?')?'undo':
+  cmd('vac[ií]a la papelera')?'empty':'';
+ if(!files)return false;
+ if(!A.access(k))return reply('Activa «Permitir acceso a todos los archivos» para BAGAC y repite la orden. Solo funciona en la app que se llame BAGAC.');
+ if(files==='access')return reply('Ya tengo acceso a tus archivos.');
+ if(files==='cd'){const p=locate(m[1],true);if(p){const l=ls(p);if(!l)return reply('No pude entrar ahí.');cwd=p;sel=null;show(p,l)}return true}
+ if(files==='up'){if(!/^\/storage\/(emulated\/0|[^/]+)$/.test(cwd))cwd=up(cwd);return show(cwd,ls(cwd)||[])}
+ if(files==='ls')return show(cwd,ls(cwd)||[]);
+ if(files==='find'){const hit=JSON.parse(A.find(k,cwd,m[2]));if(hit.length===1)sel=hit[0].p;return reply(hit.length?hit.map(x=>(x.d?'📁 ':'📄 ')+x.p.replace(HOME+'/','')).join('\n'):'No encontré nada con ese nombre aquí.')}
+ if(files==='open'||files==='read'){const p=locate(m[2],false);if(!p)return true;sel=p;
+  if(files==='open')return reply(fs('open',p)?'Abriendo '+base(p)+'.':'No pude abrirlo.');
+  const data=A.read(k,p);if(!data)return reply('No pude leerlo (máximo 8 MB).');
+  const d=new DataTransfer();d.items.add(new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],base(p)));const i=document.getElementById('doc');i.files=d.files;i.dispatchEvent(new Event('change'));return reply('Adjunté '+base(p)+'. Escribe qué quieres que haga con él.')}
+ if(files==='mkdir'){const name=m[1].trim();return reply(fs('mkdir',join(cwd,name))?'Creé la carpeta '+name+'.':'No pude crearla. ¿Ya existe?')}
+ if(files==='write'){const name=m[1].trim(),p=join(cwd,name),text=m[2]||[...chat].reverse().find(x=>x.role==='model')?.text;
+  if(!text)return reply('No hay texto para guardar.');
+  if((ls(cwd)||[]).some(x=>norm(x.n)===norm(name))&&!confirm('Ya existe '+name+'. ¿Reemplazarlo?'))return reply('No cambié nada.');
+  if(!fs('write',p,text))return reply('No pude guardar.');sel=p;return reply('Guardé '+name+'.')}
+ if(files==='rename'){
+  const t=m[1].match(new RegExp('^'+D+'((?:est[ae] |es[ae] )?)'+N+'(?: (.+))?$','i'));
+  const p=locate(t[1]?'este':t[3]||'este',/carpeta/i.test(t[2]));if(!p||!safe(p))return true;
+  if(!m[2]){pending=p;return reply('¿Qué nombre le pongo a '+base(p)+'? (o di «cancelar»)')}
+  return rename(p,m[2])}
+ if(files==='del'){
+  const forever=m[2]||m[6],p=locate(m[3]?'este':m[5]||'este',/carpeta/i.test(m[4]));if(!p||!safe(p))return true;
+  if(!confirm(forever?'¿Borrar PARA SIEMPRE '+p+'?':'¿Mandar a la papelera '+p+'?'))return reply('No borré nada.');
+  let done;
+  if(forever||p.startsWith(TRASH))done=fs('rm',p);
+  else{fs('mkdir',TRASH);const to=join(TRASH,Date.now()+'_'+base(p));done=fs('move',p,to);if(done)trash.push([p,to])}
+  if(!done)return reply('No pude borrarlo.');
+  if(cwd===p||cwd.startsWith(p+'/'))cwd=up(p);sel=null;
+  return reply(forever?'Borrado para siempre.':'Lo mandé a la papelera. Di «deshacer» para recuperarlo.')}
+ if(files==='undo'){const last=trash.pop();return reply(!last?'No hay nada que deshacer.':fs('move',last[1],last[0])?'Recuperé '+base(last[0])+'.':'No pude recuperarlo.')}
+ if(files==='empty'){if(!confirm('¿Vaciar la papelera? No se puede deshacer.'))return reply('No borré nada.');trash.length=0;return reply(fs('rm',TRASH)?'Papelera vacía.':'La papelera ya estaba vacía.')}
+ if(files==='move'){
+  const copy=/copia/i.test(m[1]),p=locate(m[2]?'este':m[4]||'este',/carpeta/i.test(m[3]));if(!p||(!copy&&!safe(p)))return true;
+  const dest=locate(m[5].replace(/^(la |el )?(carpeta )?/i,''),true);if(!dest)return true;
+  const to=join(dest,base(p));if(!fs(copy?'copy':'move',p,to))return reply('No pude. Puede que ya exista algo con ese nombre ahí.');
+  sel=to;return reply((copy?'Copié ':'Moví ')+base(p)+'.')}
+ return false};
+A.background?.(k);
+Object.defineProperty(navigator,'share',{value:async d=>A.share(k,d.text||''),configurable:true});
 set('SpeechSynthesisUtterance',class extends EventTarget{constructor(t){super();this.text=t;this.rate=1;this.pitch=1}});
 set('speechSynthesis',{getVoices:()=>[],speak(u){const id=String(++n);live.set(id,u);A.say(k,id,u.text,u.rate,u.pitch)},cancel(){live.clear();A.hush(k)}});
 window.bagacTTS=(id,type)=>{const u=live.get(id);if(!u)return;if(type!=='start')live.delete(id);const e=new Event(type);u['on'+type]?.(e);u.dispatchEvent(e)};
 set('SpeechRecognition',class{start(){ear=this;this.id=String(++n);A.listen(k,this.id)}abort(){if(ear===this){ear=null;A.deaf(k)}}});
 window.bagacEar=(id,type,data)=>{const r=ear;if(!r||r.id!==id)return;
- if(type==='end'){ear=null;r.onend?.()}else if(type==='error')r.onerror?.({error:data});
- else{const res=data.map(t=>({transcript:t,confidence:1}));res.isFinal=type==='final';r.onresult?.({resultIndex:0,results:[res]})}};
+ if(type==='end'){ear=null;r.onend?.()}else if(type==='error'){if(data.startsWith('codigo')){if(++fails>5)document.getElementById('heard').textContent='Voz del teléfono: error '+data.slice(7)}else r.onerror?.({error:data})}
+ else{fails=0;const res=data.map(t=>({transcript:t,confidence:1}));res.isFinal=type==='final';r.onresult?.({resultIndex:0,results:[res]})}};
 const local=a=>a&&a.download&&/^(blob|data):/.test(a.href);
-const send=async a=>{const name=a.download,b=await(await fetch(a.href)).blob(),f=new FileReader();f.onload=()=>A.save(k,name,b.type||'application/octet-stream',f.result.split(',')[1]||'');f.readAsDataURL(b)};
+const blobs=new Map(),make=URL.createObjectURL.bind(URL);URL.createObjectURL=o=>{const u=make(o);if(o instanceof Blob)blobs.set(u,o);return u};
+const send=async a=>{const name=a.download,b=blobs.get(a.href)||await(await fetch(a.href)).blob(),f=new FileReader();f.onload=()=>A.save(k,name,b.type||'application/octet-stream',f.result.split(',')[1]||'');f.readAsDataURL(b)};
 const click=HTMLAnchorElement.prototype.click;
 HTMLAnchorElement.prototype.click=function(){local(this)?send(this):click.call(this)};
 document.addEventListener('click',e=>{const a=e.target.closest?.('a');if(local(a)){e.preventDefault();send(a)}},true);
@@ -874,9 +978,21 @@ function chatMenu(id){
   add('Cambiar nombre',()=>renameConversation(id));add('Borrar chat',()=>deleteConversation(id));add('Cancelar');
   back.onclick=e=>{if(e.target===back)back.remove()};document.body.append(back);
 }
-function renameConversation(id){
+function askText(label,value){
+  return new Promise(done=>{
+    const d=document.createElement('dialog'),f=document.createElement('form'),t=document.createElement('p'),i=document.createElement('input'),row=document.createElement('div');
+    d.style.cssText='background:#1b1b1d;color:#fff;border:1px solid #333;border-radius:24px;padding:20px;width:min(86vw,360px)';
+    i.style.cssText='box-sizing:border-box;width:100%;background:#000;color:#fff;border:1px solid #333;border-radius:14px;padding:14px;font:inherit';
+    row.style.cssText='display:flex;justify-content:flex-end;gap:10px;margin-top:16px';
+    t.textContent=label;i.value=value||'';f.method='dialog';
+    for(const [text,v] of [['Guardar','ok'],['Cancelar','no']]){const b=document.createElement('button');b.textContent=text;b.value=v;b.style.cssText='order:'+(v==='ok'?2:1)+';border:0;border-radius:99px;padding:10px 18px;font:inherit;background:'+(v==='ok'?'#fff;color:#000':'#2a2a2d;color:#fff');row.append(b)}
+    f.append(t,i,row);d.append(f);document.body.append(d);
+    d.onclose=()=>{d.remove();done(d.returnValue==='ok'?i.value:null)};d.showModal();i.select();
+  });
+}
+async function renameConversation(id){
   const item=conversations.find(x=>x.id===id);if(!item)return;
-  const name=(prompt('Nombre del chat:',item.title)||'').trim().slice(0,60);if(!name)return;
+  const name=(await askText('Nombre del chat',item.title)||'').trim().slice(0,60);if(!name)return;
   item.title=name;item.renamed=true;storeHistory();drawHistory();
 }
 function savedPersona(){try{return localStorage.getItem('bagac_persona')||''}catch(e){return''}}
@@ -985,13 +1101,13 @@ function outlineChat(){
   items.forEach((n,i)=>{const b=el('button',(i+1)+'. '+n.textContent.trim().slice(0,60));b.onclick=()=>{closePanel();goTo(n);setTimeout(()=>n.classList.remove('found'),2000)};p.append(b)});
 }
 function togglePin(){const c=curChat();if(!c)return;c.pinned=!c.pinned;storeHistory();drawHistory();$('status').textContent=c.pinned?'Chat fijado':'Chat desfijado'}
-function addProject(){
+async function addProject(){
   const c=curChat();if(!c)return;
   const all=[...new Set(conversations.map(x=>x.project).filter(Boolean))];
-  const name=prompt('Nombre del proyecto (vacío para quitarlo):'+(all.length?'\nYa tienes: '+all.join(', '):''),c.project||'');
+  const name=await askText('Nombre del proyecto (vacío para quitarlo):'+(all.length?'\nYa tienes: '+all.join(', '):''),c.project||'');
   if(name===null)return;c.project=name.trim().slice(0,40);storeHistory();drawHistory();$('status').textContent=c.project?'Agregado a '+c.project:'Quitado del proyecto';
 }
-function addHome(){alert('En Chrome toca el menú ⋮ (arriba a la derecha) y elige «Agregar a la pantalla principal».')}
+function addHome(){if(window.AndroidBagac){AndroidBagac.pin(location.hash.slice(1),curChat()?.title||'BAGAC');return}alert('En Chrome toca el menú ⋮ (arriba a la derecha) y elige «Agregar a la pantalla principal».')}
 async function shareChat(){
   const text=chat.map(m=>(m.role==='user'?'Yo: ':'BAGAC: ')+(m.text||'')).join('\n\n');
   if(!text){$('status').textContent='Este chat está vacío.';return}
@@ -2149,17 +2265,26 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'F'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+            <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+            <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
             <uses-permission android:name="android.permission.RECORD_AUDIO"/>
             <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+            <uses-permission android:name="android.permission.WAKE_LOCK"/>
             <queries>
               <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
               <intent><action android:name="android.speech.RecognitionService"/></intent>
             </queries>
-            <application android:label="${APK_LABEL}" android:icon="@drawable/ic_bagac" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <application android:requestLegacyExternalStorage="true" android:label="${APK_LABEL}" android:icon="@drawable/ic_bagac" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
               </activity>
-            </application>
+            <service android:name="com.bagac.base.MainActivity$Keep" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="mediaPlayback|microphone"/>
+              </application>
           </manifest>
           F
           cat > app/src/main/java/com/bagac/base/MainActivity.java <<'F'
@@ -2170,15 +2295,18 @@ jobs:
           import android.provider.MediaStore;
           import android.speech.*;
           import android.speech.tts.*;
+          import android.text.TextUtils;
           import android.webkit.*;
           import java.util.*;
           import org.json.*;
           public class MainActivity extends android.app.Activity {
-            WebView w; TextToSpeech tts; SpeechRecognizer rec; ValueCallback<Uri[]> files; PermissionRequest ask; Uri shot;
+            WebView w; boolean keep; TextToSpeech tts; SpeechRecognizer rec; ValueCallback<Uri[]> files; PermissionRequest ask; Uri shot;
             final String key=UUID.randomUUID().toString(), MIC="android.permission.RECORD_AUDIO";
             @Override protected void onCreate(Bundle b){
               super.onCreate(b);
-              w=new WebView(this);
+              w=new WebView(this){
+              @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(keep?android.view.View.VISIBLE:v);}
+            };
               WebSettings s=w.getSettings();
               s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
               tts=new TextToSpeech(this,x->tts.setLanguage(new Locale("es","MX")));
@@ -2234,11 +2362,81 @@ jobs:
               files.onReceiveValue(out); files=null;
             }
             @Override public void onRequestPermissionsResult(int q,String[] p,int[] g){
-              if(ask==null)return;
+              if(keep)keepAlive();
+            if(ask==null)return;
               if(g.length>0&&g[0]==0)ask.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else ask.deny();
               ask=null;
             }
-            void js(String code){runOnUiThread(()->w.evaluateJavascript(code,null));}
+            @Override public void onBackPressed(){if(keep)moveTaskToBack(true);else super.onBackPressed();}
+          @Override protected void onDestroy(){stopService(new Intent(this,Keep.class));stopEar();tts.shutdown();w.destroy();super.onDestroy();}
+          void keepAlive(){
+            try{Intent i=new Intent(this,Keep.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception e){}
+          }
+          public static class Keep extends android.app.Service{
+            PowerManager.WakeLock lock;
+            @Override public IBinder onBind(Intent i){return null;}
+            @Override public int onStartCommand(Intent i,int f,int id){
+              android.app.Notification.Builder n;
+              if(Build.VERSION.SDK_INT>=26){
+                getSystemService(android.app.NotificationManager.class).createNotificationChannel(new android.app.NotificationChannel("bg","Segundo plano",2));
+                n=new android.app.Notification.Builder(this,"bg");
+              }else n=new android.app.Notification.Builder(this);
+              n.setSmallIcon(getApplicationInfo().icon).setContentTitle("BAGAC sigue activo").setContentText("Toca para volver")
+                .setContentIntent(android.app.PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),67108864));
+              int type=2;
+              if(Build.VERSION.SDK_INT>=30&&checkSelfPermission("android.permission.RECORD_AUDIO")==0)type|=128;
+              try{if(Build.VERSION.SDK_INT>=29)startForeground(1,n.build(),type);else startForeground(1,n.build());}catch(Exception e){stopSelf();}
+              if(lock==null){lock=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(1,"bagac:bg");lock.acquire(3600000);}
+              return START_NOT_STICKY;
+            }
+            @Override public void onDestroy(){if(lock!=null&&lock.isHeld())lock.release();super.onDestroy();}
+          }
+          // Solo la app llamada BAGAC puede tocar archivos (no las que crees con BAGAC CODE)
+          boolean mine(){return getApplicationInfo().loadLabel(getPackageManager()).toString().trim().equalsIgnoreCase("BAGAC");}
+          boolean granted(){
+            if(Build.VERSION.SDK_INT>=30)return Environment.isExternalStorageManager();
+            return checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==0;
+          }
+          java.io.File file(String p) throws Exception{
+            java.io.File f=new java.io.File(p).getCanonicalFile();
+            if(!f.getPath().startsWith("/storage/"))throw new SecurityException();
+            return f;
+          }
+          boolean copyAll(java.io.File a,java.io.File b) throws Exception{
+            if(a.isDirectory()){
+              if(!b.isDirectory()&&!b.mkdirs())return false;
+              java.io.File[] l=a.listFiles(); if(l==null)return false;
+              for(java.io.File c:l)if(!copyAll(c,new java.io.File(b,c.getName())))return false;
+              return true;
+            }
+            try(java.io.InputStream in=new java.io.FileInputStream(a);java.io.OutputStream o=new java.io.FileOutputStream(b)){
+              byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)o.write(buf,0,n);
+            }
+            return true;
+          }
+          boolean wipe(java.io.File f){
+            java.io.File[] l=f.listFiles();
+            if(l!=null&&f.getAbsolutePath().equals(canon(f)))for(java.io.File c:l)wipe(c);
+            return f.delete();
+          }
+          String canon(java.io.File f){try{return f.getCanonicalPath();}catch(Exception e){return "";}}
+          String plain(String s){
+            String d=java.text.Normalizer.normalize(s.toLowerCase(),java.text.Normalizer.Form.NFD);
+            StringBuilder o=new StringBuilder();
+            for(char c:d.toCharArray())if(Character.getType(c)!=Character.NON_SPACING_MARK)o.append(c);
+            return o.toString();
+          }
+          JSONObject info(java.io.File f) throws Exception{return new JSONObject().put("n",f.getName()).put("p",f.getPath()).put("d",f.isDirectory());}
+          void search(java.io.File dir,String q,JSONArray out,int depth) throws Exception{
+            java.io.File[] l=dir.listFiles(); if(l==null||depth>12)return;
+            for(java.io.File f:l){
+              if(out.length()>=30)return;
+              if(f.getName().startsWith(".")||f.getName().equals("Android"))continue;
+              if(plain(f.getName()).contains(q))out.put(info(f));
+              if(f.isDirectory())search(f,q,out,depth+1);
+            }
+          }
+          void js(String code){runOnUiThread(()->w.evaluateJavascript(code,null));}
             void voice(String id,String type){js("bagacTTS("+JSONObject.quote(id)+","+JSONObject.quote(type)+")");}
             void ear(String id,String type,String data){js("bagacEar("+JSONObject.quote(id)+","+JSONObject.quote(type)+","+data+")");}
             void stopEar(){if(rec!=null){rec.destroy();rec=null;}}
@@ -2253,7 +2451,10 @@ jobs:
                 if(key.equals(k))runOnUiThread(()->{
                   stopEar();
                   if(checkSelfPermission(MIC)!=0){requestPermissions(new String[]{MIC},1);ear(id,"error","'not-allowed'");ear(id,"end","null");return;}
-                  rec=SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
+                  ComponentName google=null;
+          for(android.content.pm.ResolveInfo i:getPackageManager().queryIntentServices(new Intent("android.speech.RecognitionService"),0))
+            if(i.serviceInfo.packageName.startsWith("com.google."))google=new ComponentName(i.serviceInfo.packageName,i.serviceInfo.name);
+          rec=google==null?SpeechRecognizer.createSpeechRecognizer(MainActivity.this):SpeechRecognizer.createSpeechRecognizer(MainActivity.this,google);
                   rec.setRecognitionListener(new RecognitionListener(){
                     void send(String type,Bundle r){
                       ArrayList<String> l=r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -2262,7 +2463,7 @@ jobs:
                     public void onResults(Bundle r){send("final",r);ear(id,"end","null");}
                     public void onPartialResults(Bundle r){send("partial",r);}
                     public void onError(int e){
-                      if(e==9)ear(id,"error","'not-allowed'");else if(e==1||e==2)ear(id,"error","'network'");
+                      if(e==9)ear(id,"error","'not-allowed'");else if(e==1||e==2)ear(id,"error","'network'");else if(e!=6&&e!=7)ear(id,"error","'codigo "+e+"'");
                       ear(id,"end","null");
                     }
                     public void onReadyForSpeech(Bundle b){} public void onBeginningOfSpeech(){} public void onRmsChanged(float v){}
@@ -2274,7 +2475,103 @@ jobs:
                     .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true));
                 });
               }
-              @JavascriptInterface public void save(String k,String name,String type,String data){
+              @JavascriptInterface public void background(String k){
+              if(key.equals(k))runOnUiThread(()->{
+                keep=true;keepAlive();
+                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},3);
+              });
+            }
+            @JavascriptInterface public boolean torch(String k,boolean on){
+              if(!key.equals(k))return false;
+              try{
+                android.hardware.camera2.CameraManager m=(android.hardware.camera2.CameraManager)getSystemService(CAMERA_SERVICE);
+                for(String id:m.getCameraIdList())
+                  if(Boolean.TRUE.equals(m.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE))){m.setTorchMode(id,on);return true;}
+              }catch(Exception e){}
+              return false;
+            }
+            @JavascriptInterface public boolean access(String k){
+              if(!key.equals(k)||!mine())return false;
+              if(granted())return true;
+              runOnUiThread(()->{
+                if(Build.VERSION.SDK_INT>=30)try{startActivity(new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",Uri.parse("package:"+getPackageName())));}
+                catch(Exception e){startActivity(new Intent("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION"));}
+                else requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"},5);
+              });
+              return false;
+            }
+            boolean ok(String k){return key.equals(k)&&mine()&&granted();}
+            @JavascriptInterface public String roots(String k){
+              if(!ok(k))return "[]";
+              JSONArray out=new JSONArray();
+              for(java.io.File f:getExternalFilesDirs(null))if(f!=null){
+                int i=f.getPath().indexOf("/Android/"); if(i>0)out.put(f.getPath().substring(0,i));
+              }
+              return out.toString();
+            }
+            @JavascriptInterface public String ls(String k,String path){
+              if(!ok(k))return "";
+              try{
+                java.io.File[] l=file(path).listFiles(); if(l==null)return "";
+                Arrays.sort(l);
+                JSONArray out=new JSONArray();for(java.io.File f:l)out.put(info(f));
+                return out.toString();
+              }catch(Exception e){return "";}
+            }
+            @JavascriptInterface public String find(String k,String path,String q){
+              if(!ok(k))return "[]";
+              try{JSONArray out=new JSONArray();search(file(path),plain(q),out,0);return out.toString();}catch(Exception e){return "[]";}
+            }
+            @JavascriptInterface public String read(String k,String path){
+              if(!ok(k))return "";
+              try{
+                java.io.File f=file(path); if(f.length()>8388608)return "";
+                java.io.ByteArrayOutputStream o=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream in=new java.io.FileInputStream(f)){byte[] b=new byte[65536];int n;while((n=in.read(b))>0)o.write(b,0,n);}
+                return android.util.Base64.encodeToString(o.toByteArray(),2);
+              }catch(Exception e){return "";}
+            }
+            @JavascriptInterface public boolean fs(String k,String op,String from,String to){
+              if(!ok(k))return false;
+              try{
+                java.io.File a=file(from);
+                if(op.equals("mkdir"))return a.mkdirs();
+                if(op.equals("write")){
+                  try(java.io.OutputStream o=new java.io.FileOutputStream(a)){o.write(to.getBytes("UTF-8"));}
+                  return true;
+                }
+                if(!a.exists())return false;
+                if(op.equals("rm"))return wipe(a);
+                if(op.equals("open")){
+                  android.media.MediaScannerConnection.scanFile(MainActivity.this,new String[]{a.getPath()},null,(p,u)->runOnUiThread(()->{
+                    try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u,getContentResolver().getType(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
+                    catch(Exception e){android.widget.Toast.makeText(MainActivity.this,"No hay app para abrirlo",1).show();}
+                  }));
+                  return true;
+                }
+                java.io.File b=file(to);
+                if((b.getPath()+"/").startsWith(a.getPath()+"/"))return false;
+                if(b.exists()&&!b.getPath().equalsIgnoreCase(a.getPath()))return false;
+                boolean done=op.equals("move")&&a.renameTo(b);
+                if(!done){done=copyAll(a,b);if(done&&op.equals("move"))done=wipe(a);}
+                if(done)android.media.MediaScannerConnection.scanFile(MainActivity.this,new String[]{from,to},null,null);
+                return done;
+              }catch(Exception e){return false;}
+            }
+            @JavascriptInterface public void share(String k,String text){
+              if(key.equals(k))startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir"));
+            }
+            @JavascriptInterface public void print(String k){
+              if(key.equals(k))runOnUiThread(()->((android.print.PrintManager)getSystemService(PRINT_SERVICE)).print("BAGAC",w.createPrintDocumentAdapter("BAGAC"),null));
+            }
+            @JavascriptInterface public void pin(String k,String label){
+              if(!key.equals(k)||Build.VERSION.SDK_INT<26)return;
+              android.content.pm.ShortcutManager m=getSystemService(android.content.pm.ShortcutManager.class);
+              m.requestPinShortcut(new android.content.pm.ShortcutInfo.Builder(MainActivity.this,"s"+label.hashCode()).setShortLabel(label)
+                .setIcon(android.graphics.drawable.Icon.createWithResource(MainActivity.this,getApplicationInfo().icon))
+                .setIntent(new Intent(MainActivity.this,MainActivity.class).setAction(Intent.ACTION_VIEW)).build(),null);
+            }
+            @JavascriptInterface public void save(String k,String name,String type,String data){
                 if(!key.equals(k))return;
                 try{
                   byte[] bytes=android.util.Base64.decode(data,0);
@@ -2421,7 +2718,7 @@ function apkBox(html,name){
     if(!app){help.textContent='Escribe primero el nombre de tu app.';title.focus();return}
     make.disabled=true;recipe.hidden=true;help.textContent='Creando tu APK…';
     try{
-      const res=await fetch('plantilla.apk',{cache:'no-store'});
+      const res=await fetch((location.protocol==='file:'?'https://estradita-1234.github.io/BAGAC/':'')+'plantilla.apk',{cache:'no-store'});
       if(!res.ok){recipe.hidden=false;throw Error('falta la plantilla. Copia la receta, ponla en .github/workflows/plantilla.yml y ejecútala')}
       const apk=await buildApk(new Uint8Array(await res.arrayBuffer()),html,app,photo.files[0]);
       const file=(app.replace(/[\\/:*?"<>|]/g,'')||'app')+'.apk',a=document.createElement('a');
@@ -3102,6 +3399,7 @@ async function send(){
   let typed=$('q').value.trim();
   if(!typed&&att&&!busy){const order=await heardOrder();if(order){typed=order;$('q').textContent=order;if(!/(usa|utiliza|con) (este|mi) (audio|voz)/i.test(order))clearAtt()}}
   if((!typed&&!att)||busy)return;
+  if(window.bagacCmd?.(typed))return;
   const hf=typed.match(/\bhf_[A-Za-z0-9]{20,}\b/);
   if(hf){try{localStorage.setItem('bagac_hf',hf[0])}catch(e){}ltxApp=null;$('q').value='';say('Guardé tu token de Hugging Face en este dispositivo.');return}
   const link=typed.match(/https?:\/\/[^\s"'<>]+/)?.[0];
@@ -3395,6 +3693,13 @@ $('call').addEventListener('pointerup',e=>{
   if(!down||!talking||Math.hypot(e.clientX-down[0],e.clientY-down[1])>12)return;
   hush();thinking=false;saidAt=performance.now();phase('');face(mood);listen(call);
 });
+let busySince=0;
+setInterval(()=>{
+  let b=document.getElementById('stuck');
+  if(!busy){busySince=0;b?.remove();return}
+  busySince=busySince||Date.now();
+  if(!b&&Date.now()-busySince>60000){b=document.createElement('button');b.id='stuck';b.textContent='¿Se trabó? Cancelar tarea';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:110px;z-index:99;border:0;border-radius:99px;padding:12px 20px;background:#fff;color:#000;font:inherit';b.onclick=()=>location.reload();document.body.append(b)}
+},3000);
 function listen(id){
   if(id!==call)return;
   deaf();
@@ -3417,7 +3722,7 @@ function listen(id){
   try{ear.start()}catch(e){setTimeout(()=>listen(id),500)}
 }
 async function answer(id,q){
-  if(order(q)){turn++;thinking=false;if(lastOut&&lastOut.textContent==='…')lastOut.remove();$('heard').textContent=q;phase('');listen(id);return}
+  if(window.bagacCmd?.(q)||order(q)){turn++;thinking=false;if(lastOut&&lastOut.textContent==='…')lastOut.remove();$('heard').textContent=q;phase('');listen(id);return}
   if(thinking&&lastOut&&lastOut.textContent==='…')lastOut.remove();
   const mine=++turn,alive=()=>id===call&&mine===turn;
   $('heard').textContent=q;phase('');still();face('pensando');say(q,'u');const out=say('…');
@@ -4437,7 +4742,7 @@ async function makeVideo(typed){
   const done=new Promise(ok=>rec.onstop=ok);dest.quiet=!!voice;const t0=ac.currentTime+.2;rec.start();if(tune&&!own){const bg=ac.createBufferSource(),vol=ac.createGain();bg.buffer=tune;bg.loop=true;vol.gain.value=voice?.2:.9;bg.connect(vol).connect(dest);bg.start(t0);bg.stop(t0+total)}else if(classicTune){const bg=ac.createBufferSource(),vol=ac.createGain();bg.buffer=classicTune;bg.loop=true;vol.gain.value=voice?.18:.9;bg.connect(vol).connect(dest);bg.start(t0);bg.stop(t0+total)}else(classic?canonMusic:cine?cineMusic:music)(ac,dest,total);if(voice){const src=ac.createBufferSource();src.buffer=voice;src.connect(dest);src.start(t0)}let shown=-1;
   await new Promise(ok=>{const loop=()=>{let t=Math.max(0,ac.currentTime-t0);if(t>=total)return ok();let i=0;while(i<scenes.length-1&&t>=scenes[i].seconds)t-=scenes[i++].seconds;if(i!==shown){shown=i;media.forEach(m=>m?.pause?.());scenes.forEach(x=>x.pic?.pause?.());scenes[i].pic?.play?.()?.catch(()=>{});const m=media[scenes[i].media-1];if(m?.play){m.currentTime=0;m.play().catch(()=>{})}}drawScene(g,scenes[i],t,scenes[i].seconds,media[scenes[i].media-1]);requestAnimationFrame(loop)};loop()});
   rec.stop();await done;awakeLock?.release().catch(()=>{});
-  let file=new Blob(parts,{type});note('Terminando el video…');try{if(total<=150||!file.type.includes('mp4'))file=await finishVideo(file)}catch(e){console.warn(e)}
+  let file=new Blob(parts,{type});note('Terminando el video…');try{if(!file.type.includes('mp4'))file=await Promise.race([finishVideo(file),new Promise((ok,no)=>setTimeout(()=>no(Error('tardó demasiado')),60000))])}catch(e){console.warn(e)}
   lastVideo=file;const url=URL.createObjectURL(file),video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.style.cssText='width:100%;max-height:60vh;border-radius:12px';
   const link=document.createElement('a');link.href=url;link.download='bagac-video.'+(file.type.includes('mp4')?'mp4':'webm');link.textContent='Descargar video';link.style.cssText='display:block;padding:12px 0;color:#8ab4ff';
   cv.remove();note(noVoice?'Tu video está listo, pero Gemini no me dio la voz (puede ser el límite de tu clave).':'Tu video está listo.');if(imageProblem)out.append(' '+imageProblem.trim());out.append(video,link);
