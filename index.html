@@ -2282,7 +2282,7 @@ jobs:
               <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
               <intent><action android:name="android.speech.RecognitionService"/></intent>
             </queries>
-            <application android:requestLegacyExternalStorage="true" android:label="${APK_LABEL}" android:icon="@drawable/ic_bagac" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <application android:requestLegacyExternalStorage="true" android:label="${APK_LABEL}" android:icon="@drawable/ic_app" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
               </activity>
@@ -2384,7 +2384,7 @@ jobs:
                 getSystemService(android.app.NotificationManager.class).createNotificationChannel(new android.app.NotificationChannel("bg","Segundo plano",2));
                 n=new android.app.Notification.Builder(this,"bg");
               }else n=new android.app.Notification.Builder(this);
-              n.setSmallIcon(getApplicationInfo().icon).setContentTitle("BAGAC sigue activo").setContentText("Toca para volver")
+              n.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("BAGAC sigue activo").setContentText("Toca para volver")
                 .setContentIntent(android.app.PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),67108864));
               int type=2;
               if(Build.VERSION.SDK_INT>=30&&checkSelfPermission("android.permission.RECORD_AUDIO")==0)type|=128;
@@ -2602,6 +2602,9 @@ jobs:
           echo plantilla > app/src/main/assets/index.html
           mkdir -p app/src/main/res/drawable-nodpi
           echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d > app/src/main/res/drawable-nodpi/ic_bagac.png
+          mkdir -p app/src/main/res/drawable app/src/main/res/drawable-anydpi-v26
+          echo '<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/ic_bagac"/>' > app/src/main/res/drawable/ic_app.xml
+          echo '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/ic_bagac"/><foreground android:drawable="@android:color/transparent"/></adaptive-icon>' > app/src/main/res/drawable-anydpi-v26/ic_app.xml
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../plantilla.apk
           cd ..
@@ -2677,15 +2680,20 @@ async function signApk([body,cd,eocd]){
   const end=eocd.slice();end.set(le(body.length+block.length),16);
   return cat(body,block,cd,end);
 }
+// Dibuja la foto con el zoom y la posición elegidos; «frame» es el cuadro que se ve
+function iconDraw(g,size,frame,p){
+  const w=p.img.naturalWidth,h=p.img.naturalHeight,s=frame/Math.min(w,h)*p.zoom;
+  g.drawImage(p.img,(size-w*s)/2+p.x*frame,(size-h*s)/2+p.y*frame,w*s,h*s);
+}
 // La foto elegida (o la inicial del nombre) como icono cuadrado
-async function apkIcon(photo,name){
-  const c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=192;
+async function apkIcon(photo,name,adaptive){
+  const c=document.createElement('canvas'),g=c.getContext('2d'),size=adaptive?432:192,frame=adaptive?288:192;c.width=c.height=size;
   if(photo){
-    const w=photo.naturalWidth,h=photo.naturalHeight,side=Math.min(w,h);
-    g.drawImage(photo,(w-side)/2,(h-side)/2,side,side,0,0,192,192);
+    g.drawImage(photo.img,0,0,1,1,0,0,size,size); // fondo con el color de la esquina
+    iconDraw(g,size,frame,photo);
   }else{
-    g.fillStyle='#153d27';g.fillRect(0,0,192,192);g.fillStyle='#3fd66f';g.font='bold 110px sans-serif';
-    g.textAlign='center';g.textBaseline='middle';g.fillText(name.charAt(0).toUpperCase(),96,102);
+    g.fillStyle='#153d27';g.fillRect(0,0,size,size);g.fillStyle='#3fd66f';g.font='bold '+Math.round(frame*.57)+'px sans-serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillText(name.charAt(0).toUpperCase(),size/2,size/2+frame*.03);
   }
   const blob=await new Promise(done=>c.toBlob(done,'image/png'));
   return new Uint8Array(await blob.arrayBuffer());
@@ -2700,7 +2708,7 @@ async function buildApk(template,html,name,photo){
   Object.assign(manifest,{method:0,data:xml,size:xml.length,crc:crc32(xml)});
   const icon=files.find(f=>/^res\/.*ic_bagac\.png$/.test(f.name));
   if(!icon)throw Error('tu plantilla es la anterior. Copia la receta nueva, reemplaza plantilla.yml y ejecútala otra vez');
-  const png=await apkIcon(photo,label);
+  const png=await apkIcon(photo,label,files.some(f=>/ic_app\.xml$/.test(f.name)));
   Object.assign(icon,{method:0,data:png,size:png.length,crc:crc32(png)});
   const page=enc(html);
   files.push({name:'assets/index.html',method:0,data:page,size:page.length,crc:crc32(page)});
@@ -2713,7 +2721,19 @@ function apkBox(html,name){
   photo.type='file';photo.accept='image/*';photo.style.cssText='display:block;width:100%;margin:4px 0 8px';
   pick.append('Foto de la app (opcional)',photo);
   preview.hidden=true;preview.alt='Icono elegido';preview.style.cssText='width:72px;height:72px;object-fit:cover;border-radius:16px;margin-bottom:8px';
-  photo.onchange=()=>{const f=photo.files[0];preview.hidden=!f;if(f)preview.src=URL.createObjectURL(f)};
+  const adjust=document.createElement('div'),view_=document.createElement('canvas'),range=document.createElement('input'),pos={img:preview,zoom:1,x:0,y:0};
+  adjust.hidden=true;adjust.style.cssText='text-align:center;margin-bottom:8px';
+  view_.width=view_.height=288;view_.style.cssText='width:144px;height:144px;border-radius:50%;touch-action:none;border:2px solid #888;cursor:move';
+  range.type='range';range.min=.5;range.max=4;range.step=.01;range.setAttribute('aria-label','Zoom del icono');range.style.cssText='display:block;width:100%';
+  adjust.append(view_,range,Object.assign(document.createElement('small'),{textContent:'Arrastra la foto y usa la barra para acercar o alejar.'}));
+  const paintIcon=()=>{const g=view_.getContext('2d');g.drawImage(preview,0,0,1,1,0,0,288,288);iconDraw(g,288,288,pos)};
+  range.oninput=()=>{pos.zoom=+range.value;paintIcon()};
+  let last=null;
+  view_.onpointerdown=e=>{view_.setPointerCapture(e.pointerId);last=[e.clientX,e.clientY]};
+  view_.onpointermove=e=>{if(!last)return;const size=view_.getBoundingClientRect().width;pos.x+=(e.clientX-last[0])/size;pos.y+=(e.clientY-last[1])/size;last=[e.clientX,e.clientY];paintIcon()};
+  view_.onpointerup=view_.onpointercancel=()=>last=null;
+  preview.onload=()=>{pos.zoom=1;pos.x=pos.y=0;range.value=1;adjust.hidden=false;paintIcon()};
+  photo.onchange=()=>{const f=photo.files[0];adjust.hidden=true;if(f)preview.src=URL.createObjectURL(f);else preview.removeAttribute('src')};
   make.type=recipe.type='button';make.className=recipe.className='act';make.dataset.i='APK';recipe.dataset.i='Copiar';pick.className='photo';make.textContent='Descargar APK';recipe.textContent='Copiar receta';recipe.hidden=true;help.style.display='block';
   recipe.onclick=async()=>{try{await navigator.clipboard.writeText(APK_RECETA);recipe.textContent='Receta copiada'}catch(e){recipe.textContent='No se pudo copiar'}};
   make.onclick=async()=>{
@@ -2723,7 +2743,7 @@ function apkBox(html,name){
     try{
       const res=await fetch((location.protocol==='file:'?'https://estradita-1234.github.io/BAGAC/':'')+'plantilla.apk',{cache:'no-store'});
       if(!res.ok){recipe.hidden=false;throw Error('falta la plantilla. Copia la receta, ponla en .github/workflows/plantilla.yml y ejecútala')}
-      const apk=await buildApk(new Uint8Array(await res.arrayBuffer()),html,app,!preview.hidden&&preview.naturalWidth?preview:null);
+      const apk=await buildApk(new Uint8Array(await res.arrayBuffer()),html,app,!adjust.hidden?pos:null);
       const file=(app.replace(/[\\/:*?"<>|]/g,'')||'app')+'.apk',a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([apk],{type:'application/vnd.android.package-archive'}));
       a.download=file;a.textContent='Abrir '+file;a.style.cssText='display:block;color:var(--green)';
@@ -2731,7 +2751,7 @@ function apkBox(html,name){
     }catch(e){help.textContent='No pude crear el APK: '+e.message;if(/receta/.test(e.message))recipe.hidden=false}
     finally{make.disabled=false}
   };
-  box.append(title,pick,preview,make,recipe,help);return box;
+  box.append(title,pick,adjust,make,recipe,help);return box;
 }
 // ===== Gráficas de pastel 2D y 3D =====
 function pieBox(spec){
@@ -3174,6 +3194,18 @@ async function search(q){
   const j=await(await fetch('https://es.wikipedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(6000)})).json();
   return Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index);
 }
+function confirmLocal(){
+  try{if(localStorage.getItem('bagac_local_noask')==='1')return Promise.resolve(true)}catch(e){}
+  return new Promise(done=>{
+    const d=document.createElement('dialog');d.id='persona';
+    d.innerHTML='<label>Activar chat local</label><p style="margin:0 0 12px">La primera vez se descarga la red (varios cientos de MB). Usa wifi.</p><div style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="noAsk" style="width:22px;height:22px;padding:0"><span>No volver a recordar</span></div><div class="actions"><button type="button">Cancelar</button><button type="button">Activar</button></div>';
+    document.body.append(d);
+    const [no,yes]=d.querySelectorAll('button');
+    const end=ok=>{if(ok&&d.querySelector('#noAsk').checked)try{localStorage.setItem('bagac_local_noask','1')}catch(e){}d.close();d.remove();done(ok)};
+    no.onclick=()=>end(false);yes.onclick=()=>end(true);d.oncancel=e=>{e.preventDefault();end(false)};
+    d.showModal();
+  });
+}
 // Chat local: la red corre en este dispositivo y queda guardada en el navegador
 let localOn=false,localEngine=null;
 try{localOn=localStorage.getItem('bagac_local')==='1'}catch(e){}
@@ -3186,10 +3218,12 @@ function loadLocal(){
 async function askLocal(contents,onText){
   if(contents.at(-1).parts.some(p=>p.inlineData))throw Error('El chat local solo lee texto. Desactívalo para enviar archivos o audio.');
   const engine=await loadLocal();
-  const messages=[{role:'system',content:'Eres BAGAC, una app de Christian Estrada. Responde en español, directo, en máximo 2 frases cortas salvo que te pidan detalle. Si no sabes algo, dilo.'},
+  const messages=[{role:'system',content:'Tu nombre es BAGAC. Eres un asistente de conversación creado por Christian Estrada. Cuando digan BAGAC se refieren a ti. Responde en español, con naturalidad, en máximo 2 frases cortas salvo que pidan detalle. Si no sabes un dato, dilo.'},
+    {role:'user',content:'hola'},{role:'assistant',content:'¡Hola! ¿En qué te ayudo?'},
+    {role:'user',content:'¿quién eres?'},{role:'assistant',content:'Soy BAGAC, un asistente creado por Christian Estrada.'},
     ...contents.slice(-3).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join(' ').slice(-600)}))];
   let text='';
-  for await(const part of await engine.chat.completions.create({messages,stream:true,max_tokens:160,temperature:.6})){
+  for await(const part of await engine.chat.completions.create({messages,stream:true,max_tokens:160,temperature:.4})){
     text+=part.choices[0]?.delta?.content||'';if(text)onText(text);
   }
   $('status').textContent='';
@@ -3200,8 +3234,8 @@ async function askLocal(contents,onText){
   const b=document.createElement('button');b.type='button';
   b.id='localBtn';b.innerHTML='<i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></i><span></span>';
   const paint=()=>b.querySelector('span').textContent=localOn?'Chat local: sí':'Chat local: no';
-  b.onclick=()=>{
-    if(!localOn&&!confirm('La primera vez se descarga la red (varios cientos de MB). Usa wifi. ¿Activar?'))return;
+  b.onclick=async()=>{
+    if(!localOn&&!await confirmLocal())return;
     localOn=!localOn;paint();try{localStorage.setItem('bagac_local',localOn?'1':'0')}catch(e){}
     if(localOn){showKey(false);loadLocal().then(()=>$('status').textContent='Tu red está lista.').catch(e=>$('status').textContent=e.message)}
   };
@@ -4388,6 +4422,11 @@ dialog.sens::backdrop{background:#000b}.sens h3{margin:0 0 10px}.sens dt{opacity
   const KEY='bagac-subrayados';let saved={},range=null;
   try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
   const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}};
+  const OLD={y:'#faff00',g:'#39ff6a',p:'#ff3fc8'},PALETTE='bagac_hl_colors';
+  let colors=Object.values(OLD);
+  try{const c=JSON.parse(localStorage.getItem(PALETTE));if(Array.isArray(c)&&c.length&&c.every(x=>/^#[0-9a-f]{6}$/i.test(x)))colors=c}catch(e){}
+  const dye=(node,c)=>{const n=parseInt(c.slice(1),16),light=(n>>16)*.299+((n>>8)&255)*.587+(n&255)*.114>130,ink=light?'#08090c':'#ffffff';
+    node.style.background=c;node.style.boxShadow='0 0 8px '+c+'99';node.style.setProperty('color',ink,'important');node.style.setProperty('-webkit-text-fill-color',ink,'important')};
   // Texto del mensaje sin contar el panel de "Limpiar ruido"
   const nodes=msg=>{const w=document.createTreeWalker(msg,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.clean,.fcard,svg,.katex-mathml')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}),out=[];while(w.nextNode())out.push(w.currentNode);return out};
   const id=list=>{const t=list.map(n=>n.data).join('');let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h};
@@ -4401,12 +4440,31 @@ dialog.sens::backdrop{background:#000b}.sens h3{margin:0 0 10px}.sens dt{opacity
         const from=Math.max(0,a-start),to=Math.min(node.data.length,b-start);
         if(from>=to)continue;
         const part=node.splitText(from);part.splitText(to-from);
-        const m=document.createElement('mark');m.className='hl '+color;part.replaceWith(m);m.append(part);
+        const m=document.createElement('mark');m.className='hl';dye(m,OLD[color]||color);part.replaceWith(m);m.append(part);
       }
     }
   }
   const bar=document.createElement('div');bar.id='hlbar';bar.hidden=true;
-  bar.innerHTML=[['y','Amarillo'],['g','Verde'],['p','Rosa'],['x','Quitar']].map(([c,n])=>'<button type="button" data-c="'+c+'" aria-label="'+n+'">'+(c==='x'?'✕':'')+'</button>').join('');
+  const fill=()=>{
+    bar.textContent='';
+    const add=(c,label,text)=>{const b=document.createElement('button');b.type='button';b.dataset.c=c;b.textContent=text;b.setAttribute('aria-label',label);bar.append(b);return b};
+    colors.forEach((c,i)=>dye(add(c,'Color '+(i+1),''),c));
+    add('x','Quitar','✕');add('edit','Cambiar colores','＋');
+  };
+  fill();
+  const hsl=(h,s,l)=>'#'+[0,8,4].map(n=>{const k=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('');
+  function editColors(){
+    const d=document.createElement('dialog');d.id='persona';let list=[...colors],at=0;
+    d.innerHTML='<label>Tus colores</label><div class="hlrow"></div><p style="margin:12px 0 6px">Toca uno y muévele al tono o a la luz.</p><input type="range" min="0" max="359" aria-label="Tono" class="hue"><input type="range" min="15" max="90" aria-label="Luz" class="lum"><div class="actions"><button type="button">Añadir</button><button type="button">Quitar</button><button type="button">Guardar</button></div>';
+    const row=d.querySelector('.hlrow'),hue=d.querySelector('.hue'),lum=d.querySelector('.lum'),[more,less,save]=d.querySelectorAll('.actions button');
+    const draw=()=>{row.textContent='';list.forEach((c,i)=>{const b=document.createElement('button');b.type='button';dye(b,c);b.className=i===at?'sel':'';b.setAttribute('aria-label','Color '+(i+1));b.onclick=()=>{at=i;draw()};row.append(b)})};
+    const change=()=>{list[at]=hsl(+hue.value,1,lum.value/100);draw()};
+    hue.value=60;lum.value=55;hue.oninput=lum.oninput=change;
+    more.onclick=()=>{if(list.length<8){at=list.push(hsl(+hue.value,1,lum.value/100))-1;draw()}};
+    less.onclick=()=>{if(list.length>1){list.splice(at,1);at=Math.min(at,list.length-1);draw()}};
+    save.onclick=()=>{colors=list;try{localStorage.setItem(PALETTE,JSON.stringify(colors))}catch(e){}fill();d.close()};
+    d.onclose=()=>d.remove();document.body.append(d);draw();d.showModal();
+  }
   document.body.append(bar);
   const owner=n=>(n.nodeType===1?n:n.parentElement)?.closest('#log>.m:not(.u)');
   document.addEventListener('selectionchange',()=>{
@@ -4421,7 +4479,9 @@ dialog.sens::backdrop{background:#000b}.sens h3{margin:0 0 10px}.sens dt{opacity
   });
   bar.onpointerdown=e=>e.preventDefault();
   bar.onclick=e=>{
-    const color=e.target.dataset.c,msg=range&&owner(range.startContainer);if(!color||!msg)return;
+    const color=e.target.dataset.c,msg=range&&owner(range.startContainer);
+    if(color==='edit'){getSelection().removeAllRanges();bar.hidden=true;editColors();return}
+    if(!color||!msg)return;
     const list=nodes(msg);let at=0,a=null,b=null;
     for(const node of list){
       if(range.intersectsNode(node)){
@@ -4447,7 +4507,12 @@ dialog.sens::backdrop{background:#000b}.sens h3{margin:0 0 10px}.sens dt{opacity
 #hlbar{position:fixed;z-index:30;display:flex;gap:10px;padding:8px 12px;border-radius:99px;background:#15181f;border:1px solid #ffffff33;box-shadow:0 8px 28px #000c}#hlbar[hidden]{display:none}
 #hlbar button{width:34px;height:34px;padding:0;border:0;border-radius:50%;color:#fff;font:16px system-ui}
 #hlbar [data-c=y]{background:#faff00;box-shadow:0 0 10px #faff00}#hlbar [data-c=g]{background:#39ff6a;box-shadow:0 0 10px #39ff6a}#hlbar [data-c=p]{background:#ff3fc8;box-shadow:0 0 10px #ff3fc8}#hlbar [data-c=x]{background:#333844}
-mark.hl{color:#08090c!important;-webkit-text-fill-color:#08090c;text-shadow:none;border-radius:4px;padding:0 1px}mark.hl.y{background:#faff00;box-shadow:0 0 8px #faff0099}mark.hl.g{background:#39ff6a;box-shadow:0 0 8px #39ff6a99}mark.hl.p{background:#ff6ad5;box-shadow:0 0 8px #ff6ad599}</style>
+mark.hl{color:#08090c!important;-webkit-text-fill-color:#08090c;text-shadow:none;border-radius:4px;padding:0 1px}mark.hl.y{background:#faff00;box-shadow:0 0 8px #faff0099}mark.hl.g{background:#39ff6a;box-shadow:0 0 8px #39ff6a99}mark.hl.p{background:#ff6ad5;box-shadow:0 0 8px #ff6ad599}
+#hlbar{flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 16px);box-sizing:border-box;border-radius:24px}
+#persona .hlrow{display:flex;flex-wrap:wrap;gap:10px}#persona .hlrow button{width:40px;height:40px;padding:0;border:3px solid transparent;border-radius:50%}
+#persona .hlrow button.sel{border-color:#fff}#persona .hue,#persona .lum{width:100%;margin:6px 0;padding:0}
+#persona .hue{-webkit-appearance:none;appearance:none;height:14px;border-radius:9px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)!important}
+#persona .hue::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:2px solid #000}</style>
 <script>
 // ===== Edición de video desde el chat (Gemini decide los cortes, FFmpeg los hace) =====
 let ffLoad;
