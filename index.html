@@ -5363,7 +5363,7 @@ b.onclick=open;$('spaceBtn').parentNode.appendChild(b);
 #ve button{min-height:44px;min-width:44px;border:0;background:none;color:#fff;font:inherit;font-size:12px;padding:0 8px;flex:none}
 #ve .bar{display:flex;gap:6px;padding:4px 8px;align-items:center;justify-content:space-between}
 #ve .go{background:#3b5bff;border-radius:12px;font-size:15px;padding:0 16px}
-#ve canvas{flex:1;min-height:0;width:100%;object-fit:contain}
+#ve canvas{flex:none;height:36vh;width:100%;object-fit:contain}
 #ve .time{font-size:12px;opacity:.7;padding:0 12px}
 #ve .tl{position:relative}#ve .tl:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
 #ve .scroll{overflow-x:auto;padding:6px 50%;scrollbar-width:none}
@@ -5380,7 +5380,9 @@ b.onclick=open;$('spaceBtn').parentNode.appendChild(b);
 #ve .ruler span{font-size:10px;opacity:.55;overflow:hidden;white-space:nowrap;flex:none}
 #ve .scroll{touch-action:pan-x;max-height:32vh;overflow-y:auto}#ve canvas{touch-action:none}
 #ve .tools button[hidden]{display:none}
-#ve.full>:not(canvas){display:none}
+#ve.full>:not(canvas){display:none}#ve.full canvas{flex:1;height:auto;min-height:0}
+#ve .tl{flex:1;min-height:0}
+#ve button.plus{position:absolute;right:10px;top:30px;width:48px;height:48px;min-width:48px;background:#fff;color:#000;border-radius:10px;font-size:28px;z-index:2}
 #ve .tools{min-height:72px}#ve .tools[hidden]{display:none}
 #ve .row button.clip,#ve .lane2 button{position:relative}#ve .lane2 button{position:absolute}
 #ve .row button.clip[aria-pressed=true],#ve .lane2 button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff;overflow:visible;z-index:1}
@@ -5488,8 +5490,7 @@ function list(){
   const step=PX>=150?1/3:PX>=40?1:5;
   for(let n=0,t=0;t<total()+step&&n<900;t=++n*step){const e=make('span',step<1&&n%3?n%3*10+'f':stamp(t+.001));e.style.width=step*PX+'px';ruler.append(e)}
   clips.forEach((c,i)=>{const b=btn(len(c).toFixed(1)+' s',()=>{});b.onclick=e=>{if(rec)return;picked=!(picked&&i===cur&&!sel);sel=null;if(i!==cur){if(isV(C()))C().el.pause();cur=i;at(c.in+e.offsetX/PX*c.speed)}list()};b.className='clip';b.style.width=len(c)*PX+'px';b.style.backgroundImage='url('+c.thumb+')';b.setAttribute('aria-pressed',picked&&i===cur&&!sel);if(picked&&i===cur&&!sel)handles(b,c);row.append(b)});
-  row.append(btn('＋ Importar',()=>pick('video/*,image/*',add)));strip.append(ruler,row);
-  const plus=make('div');plus.className='lane2';const pb=btn('＋ Superponer video o foto',addOverlay);pb.className='over';pb.style.left='0';plus.append(pb);strip.append(plus);
+  strip.append(ruler,row);
   for(const type of ['over','audio','text','sub']){
     const ends=[],lanes=[];
     for(const x of extras.filter(x=>x.type===type).sort((a,b)=>a.start-b.start)){
@@ -5659,6 +5660,8 @@ function effect(c){
 }
 function draw(){
   if(!v)return;requestAnimationFrame(draw);
+  const pb=v.querySelector('.play');
+  if(pb.dataset.p!==String(playing)){pb.dataset.p=String(playing);pb.setAttribute('aria-label',playing?'Pausar':'Reproducir');pb.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(playing?'M8 5v14M16 5v14':'M7 4l13 8-13 8z')+'"/></svg>'}
   const c=C(),now=performance.now(),W=cv.width,H=cv.height;
   if(c&&playing){
     if(isV(c))c.t=c.el.currentTime;else c.t+=(now-last)/1000*c.speed;
@@ -5712,7 +5715,7 @@ function open(){
   closeSettings();showHistory(false);
   v=make('div');v.id='ve';cv=make('canvas');g=cv.getContext('2d');size();
   clock=make('div');clock.className='time';strip=make('div');strip.className='scroll';strip.onscroll=scrub;
-  const top=make('div'),mid=make('div'),tl=make('div'),tools=make('div');top.className=mid.className='bar';tl.className='tl';tools.className='tools';tl.append(strip);
+  const top=make('div'),mid=make('div'),tl=make('div'),tools=make('div');top.className=mid.className='bar';tl.className='tl';tools.className='tools';const plus=btn('＋',()=>pick('video/*,image/*',add));plus.className='plus';plus.setAttribute('aria-label','Importar video o foto');tl.append(strip,plus);
   strip.ontouchmove=e=>{if(e.touches.length<2)return;const [a,b]=e.touches,d=Math.abs(a.clientX-b.clientX);if(pinch){const n=Math.min(300,Math.max(12,PX*d/pinch));if(Math.abs(n-PX)>1){PX=n;list()}else return}pinch=d};
   strip.ontouchend=()=>pinch=0;
   let stroke=null;cv.onpointerdown=()=>stroke=null;
@@ -5722,7 +5725,7 @@ function open(){
   const res=btn(hd>1?'1080p ▾':'720p ▾',()=>choose('Calidad',[['720p',1],['1080p',1.5],['4K',3]].map(([x,n])=>[x,()=>{hd=n;res.textContent=x+' ▾';pen=false;size()}])));
   const exp=btn('Exportar',save);exp.className='go';const right=make('div');right.append(res,exp);
   top.append(btn('✕',()=>{stop();const e=v;v=null;e.classList.remove('on');setTimeout(()=>e.remove(),220)}),right);
-  mid.append(btn('⛶',()=>v.classList.toggle('full')),btn('▶ / ❚❚',()=>playing?stop():run()),btn('↶',()=>back(past,next)),btn('↷',()=>back(next,past)));
+  mid.append(btn('⛶',()=>v.classList.toggle('full')),Object.assign(btn('',()=>playing?stop():run()),{className:'play'}),btn('↶',()=>back(past,next)),btn('↷',()=>back(next,past)));
   let group='Edición';
   const tool=(x,d,f)=>{const b=btn(x,f);b.dataset.g=group;b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';b.append(make('span',x));b.onclick=()=>{if(!rec)f()};tools.append(b)};
   const pickSet=(title,opts,key)=>()=>choose(title,opts.map(([x,val])=>[x,()=>{stop();set(c=>c[key]=val)}]));
