@@ -5381,6 +5381,14 @@ b.onclick=open;$('spaceBtn').parentNode.appendChild(b);
 #ve .scroll{touch-action:pan-x;max-height:32vh;overflow-y:auto}#ve canvas{touch-action:none}
 #ve .tools button[hidden]{display:none}
 #ve.full>:not(canvas){display:none}
+#ve .tools{min-height:72px}#ve .tools[hidden]{display:none}
+#ve .row button.clip,#ve .lane2 button{position:relative}#ve .lane2 button{position:absolute}
+#ve .row button.clip[aria-pressed=true],#ve .lane2 button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff;overflow:visible;z-index:1}
+#ve .h{position:absolute;top:0;bottom:0;width:18px;background:#fff;touch-action:none}
+#ve .h:after{content:"";position:absolute;left:8px;top:30%;bottom:30%;width:2px;background:#777}
+#ve .h.l{left:-18px;border-radius:6px 0 0 6px}#ve .h.r{right:-18px;border-radius:0 6px 6px 0}
+#fxm.ve>div{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;align-items:center;width:100%}
+#fxm.ve strong{flex:none}#fxm.ve button{flex:none;width:auto;min-width:80px;height:64px;text-align:center;border-radius:12px}
 </style>
 <script>
 (()=>{
@@ -5393,7 +5401,7 @@ const state=()=>({c:clips.map(c=>({...c})),x:extras.map(c=>({...c}))});
 const snap=()=>{past.push(state());if(past.length>30)past.shift();next=[]};
 const back=(a,b)=>{if(!a.length)return;stop();b.push(state());const q=a.pop();clips=q.c;extras=q.x;go(cur)};
 function choose(title,items){
-  const m=make('div'),s=make('div');m.id='fxm';s.append(make('strong',title));s.style.cssText='max-height:70vh;overflow:auto';
+  const m=make('div'),s=make('div');m.id='fxm';m.className='ve';s.append(make('strong',title));
   for(const [x,f] of items)s.append(btn(x,()=>{m.remove();f()}));
   s.append(btn('Cancelar',()=>m.remove()));
   m.onclick=e=>{if(e.target===m)m.remove()};m.append(s);document.body.append(m);m.offsetWidth;m.classList.add('on');
@@ -5479,7 +5487,7 @@ function list(){
   const ruler=make('div'),row=make('div');ruler.className='row ruler';row.className='row';
   const step=PX>=150?1/3:PX>=40?1:5;
   for(let n=0,t=0;t<total()+step&&n<900;t=++n*step){const e=make('span',step<1&&n%3?n%3*10+'f':stamp(t+.001));e.style.width=step*PX+'px';ruler.append(e)}
-  clips.forEach((c,i)=>{const b=btn(len(c).toFixed(1)+' s',()=>{picked=!(picked&&i===cur&&!sel);sel=null;go(i)});b.className='clip';b.style.width=len(c)*PX+'px';b.style.backgroundImage='url('+c.thumb+')';b.setAttribute('aria-pressed',picked&&i===cur&&!sel);row.append(b)});
+  clips.forEach((c,i)=>{const b=btn(len(c).toFixed(1)+' s',()=>{});b.onclick=e=>{if(rec)return;picked=!(picked&&i===cur&&!sel);sel=null;if(i!==cur){if(isV(C()))C().el.pause();cur=i;at(c.in+e.offsetX/PX*c.speed)}list()};b.className='clip';b.style.width=len(c)*PX+'px';b.style.backgroundImage='url('+c.thumb+')';b.setAttribute('aria-pressed',picked&&i===cur&&!sel);if(picked&&i===cur&&!sel)handles(b,c);row.append(b)});
   row.append(btn('＋ Importar',()=>pick('video/*,image/*',add)));strip.append(ruler,row);
   const plus=make('div');plus.className='lane2';const pb=btn('＋ Superponer video o foto',addOverlay);pb.className='over';pb.style.left='0';plus.append(pb);strip.append(plus);
   for(const type of ['over','audio','text','sub']){
@@ -5487,12 +5495,39 @@ function list(){
     for(const x of extras.filter(x=>x.type===type).sort((a,b)=>a.start-b.start)){
       let n=ends.findIndex(e=>e<=x.start);if(n<0){n=ends.length;const d=make('div');d.className='lane2';d.style.width=Math.max(total(),1)*PX+'px';lanes.push(d)}
       ends[n]=x.start+x.dur;
-      const b=btn(x.name,()=>{sel=x;list();itemMenu(x)});b.className=type;b.style.left=x.start*PX+'px';b.style.width=x.dur*PX+'px';b.setAttribute('aria-pressed',sel===x);lanes[n].append(b);
+      const b=btn(x.name,()=>{sel=sel===x?null:x;picked=false;list()});if(sel===x)handles(b,x,true);b.className=type;b.style.left=x.start*PX+'px';b.style.width=x.dur*PX+'px';b.setAttribute('aria-pressed',sel===x);lanes[n].append(b);
     }
     strip.append(...lanes);
   }
-  sync();
+  bar();sync();
 }
+function handles(b,o,extra){
+  for(const left of [true,false]){
+    const h=make('span');h.className='h '+(left?'l':'r');h.onclick=e=>e.stopPropagation();
+    h.onpointerdown=e=>{
+      e.preventDefault();e.stopPropagation();if(rec||extra&&locked[o.type])return;stop();snap();
+      const x0=e.clientX,q={...o},still=!extra&&!isV(o),max=!extra&&isV(o)?o.el.duration:1e4;
+      const move_=ev=>{
+        let d=(ev.clientX-x0)/PX;
+        if(extra){
+          if(left){d=Math.min(q.dur-.2,Math.max(d,-q.start,o.tag&&o.tag!=='img'?-(q.off||0):-1e4));o.start=q.start+d;o.dur=q.dur-d;o.off=(q.off||0)+d;b.style.left=o.start*PX+'px'}
+          else o.dur=Math.max(.2,q.dur+d);
+          b.style.width=o.dur*PX+'px';
+        }else{
+          d*=q.speed;
+          if(still)o.out=Math.max(o.in+.2,q.out+(left?-d:d));
+          else if(left)o.in=Math.min(q.out-.2,Math.max(0,q.in+d));
+          else o.out=Math.max(q.in+.2,Math.min(max,q.out+d));
+          b.style.width=len(o)*PX+'px';b.firstChild.textContent=len(o).toFixed(1)+' s';
+        }
+      };
+      const end=()=>{removeEventListener('pointermove',move_);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);if(!extra)at(o.t);list()};
+      addEventListener('pointermove',move_);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+    };
+    b.append(h);
+  }
+}
+let menu_=null,bar=()=>{};
 function sync(){clock.textContent=stamp(T())+' / '+stamp(total());strip.scrollLeft=T()*PX;lset=strip.scrollLeft}
 function scrub(){
   if(playing||rec||Math.abs(strip.scrollLeft-lset)<2)return;
@@ -5561,7 +5596,7 @@ function prompter(){
   const timer=setInterval(()=>{if(!d.isConnected)clearInterval(timer);else d.scrollTop+=1},50);d.ondblclick=()=>d.remove();alert('Toca dos veces el guion para cerrarlo.');
 }
 function itemMenu(x){
-  if(locked[x.type]){alert('Esta capa está bloqueada.');return}
+  if(locked[x.type])return[];
   const items=[['Mover al cursor',()=>{snap();x.start=T();list()}],
     ['Duración',()=>{const n=+prompt('Segundos',x.dur.toFixed(1));if(n>0){snap();x.dur=n;list()}}],
     ['Duplicar',async()=>{const n={...x,start:x.start+.3};if(x.gain){n.el=await media(x.tag==='video'?'video':'audio',x.url).catch(()=>new Audio(x.url));n.gain=audio(n.el)}snap();extras.push(n);list()}],
@@ -5579,15 +5614,15 @@ function itemMenu(x){
   if(!x.el)items.push(['Editar texto',()=>{const t=prompt('Texto',x.name);if(t){snap();x.name=t;list()}}],
     ['Color',()=>opts('Color',x,'color',[['Blanco','#ffffff'],['Negro','#000000'],['Amarillo','#ffe14d'],['Azul','#3b5bff'],['Rojo','#ff4d4d'],['Verde','#3ddc84']])],
     ['Estilo',()=>opts('Estilo',x,'style',[['Borde',''],['Caja','box'],['Neón','neon'],['Sombra','shadow']])]);
-  choose(x.name,items);
+  return items;
 }
 function layers(){
   const t=T(),W=cv.width,H=cv.height;
   for(const x of extras){
     const on=t>=x.start&&t<x.start+x.dur,el=x.el,k=t-x.start;
     if(el&&el.play){
-      if(on&&playing){if(el.paused){el.currentTime=k%(el.duration||1e9);el.play().catch(()=>{})}}
-      else{el.pause();if(on&&x.tag==='video'&&Math.abs(el.currentTime-k)>.1)el.currentTime=k}
+      if(on&&playing){if(el.paused){el.currentTime=(k+(x.off||0))%(el.duration||1e9);el.play().catch(()=>{})}}
+      else{el.pause();if(on&&x.tag==='video'&&Math.abs(el.currentTime-k-(x.off||0))>.1)el.currentTime=k+(x.off||0)}
     }
     if(x.gain)x.gain.gain.value=hidden[x.type]?0:(x.vol??1)*(x.afade?Math.max(0,Math.min(1,k,x.dur-k)):1);
     if(!on||x.type==='audio'||hidden[x.type])continue;
@@ -5742,18 +5777,28 @@ function open(){
   tool('Bloquear capa','M6 11h12v9H6zM9 11V7a3 3 0 016 0v4',all_('Bloquear o desbloquear',['over','audio','text','sub'].map((k,n)=>[['Superposición','Audio','Texto','Subtítulos'][n],()=>{locked[k]=!locked[k];alert(locked[k]?'Capa bloqueada.':'Capa libre.')}])));
   tool('Fotogramas','M4 6h16v12H4zM10 9l5 3-5 3z',all_('Cuadros por segundo',[24,30,60].map(n=>[n+' fps',()=>fps=n])));
   const cats=make('div');cats.className='tools';const all=[...tools.children];
-  const open_=n=>all.forEach(b=>b.hidden=b.dataset.g!==n);
-  for(const n of ['Edición','Audio','Texto','Efectos','Superposición','Subtítulos','Más'])cats.append(btn(n,()=>open_(n)));
-  open_('Edición');tools.style.minHeight='72px';
+  const ctx=make('div');ctx.className='tools';
+  const icon=(label,d,f)=>{const b=btn(label,f);b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';b.append(make('span',label));return b};
+  const P={'Edición':'M6 4a3 3 0 100 6 3 3 0 100-6M6 14a3 3 0 100 6 3 3 0 100-6M9 8l11 9M9 16l11-9','Audio':'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0','Texto':'M5 6h14M12 6v13','Efectos':'M12 3l2 6 6 1-5 4 2 7-5-4-5 4 2-7-5-4 6-1z','Superposición':'M4 4h11v11H4zM9 9h11v11H9z','Subtítulos':'M3 5h18v14H3zM7 15h10','Más':'M5 12h.1M12 12h.1M19 12h.1',
+    'Eliminar':'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13','Duplicar':'M8 8h12v12H8zM4 16V4h12','Volumen':'M4 9h4l5-4v14l-5-4H4zM17 9v6','Duración':'M12 4a8 8 0 100 16 8 8 0 100-16M12 8v4l3 2','Mover al cursor':'M12 3v18M4 12h5M7 9l3 3-3 3'};
+  const backBtn=()=>icon('Volver','M15 5l-7 7 7 7',()=>{sel=null;picked=false;menu_=null;list()});
+  for(const n of ['Edición','Audio','Texto','Efectos','Superposición','Subtítulos','Más'])cats.append(icon(n,P[n],()=>{menu_=n;if(n==='Edición'&&clips.length)picked=true;list()}));
+  const toolBack=backBtn();tools.prepend(toolBack);
+  bar=()=>{
+    const g_=picked?'Edición':menu_;
+    ctx.hidden=!sel;tools.hidden=!!sel||!g_;cats.hidden=!!sel||!!g_;
+    all.forEach(b=>b.hidden=b.dataset.g!==g_);
+    if(sel){ctx.textContent='';ctx.append(backBtn(),...itemMenu(sel).map(([n,f])=>icon(n,P[n]||P['Efectos'],f)))}
+  };
   tl.onclick=e=>{if(!e.target.closest('button')){picked=false;sel=null;list()}};
   cv.onclick=()=>{if(v.classList.contains('full'))v.classList.remove('full')};
-  v.append(top,cv,mid,clock,tl,tools,cats);document.body.append(v);v.offsetWidth;v.classList.add('on');list();go(cur);draw();
+  v.append(top,cv,mid,clock,tl,tools,ctx,cats);document.body.append(v);v.offsetWidth;v.classList.add('on');list();go(cur);draw();
 }
 window.veBack=()=>{
   if(!v)return false;
   const tp=v.querySelector('#tp'),cancel=[...v.querySelectorAll('button')].find(b=>b.textContent==='Cancelar');
   if(rec&&cancel)cancel.click();else if(v.classList.contains('full'))v.classList.remove('full');else if(tp)tp.remove();else if(pen){pen=false}
-  else if(sel||picked){sel=null;picked=false;list()}else v.querySelector('.bar button').click();
+  else if(sel||picked||menu_){sel=null;picked=false;menu_=null;list()}else v.querySelector('.bar button').click();
   return true;
 };
 const b=make('button');b.type='button';b.id='veBtn';
