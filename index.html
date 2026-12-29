@@ -4402,5 +4402,148 @@ async function directVideo(typed){
  finally{busy=false;$('send').disabled=false}
  return true}
 </script>
+<script>
+// ===== Entrenar IA: red neuronal propia (predice la siguiente palabra) =====
+(()=>{
+const C=3,E=24,H=64,MAXV=1200,NET='bagac_red_v1',DATA='bagac_red_datos';
+let net=null,training=false,auto=false,quit=false;
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const tok=t=>String(t).toLowerCase().replace(/```[\s\S]*?```/g,' ').match(/[\p{L}\p{N}]+|[.,;:¿?¡!]/gu)||[];
+function pairs(){
+  const out=[];
+  for(const c of conversations){const m=c.messages||[];
+    for(let i=0;i+1<m.length;i++)if(m[i].role==='user'&&m[i+1].role==='model'&&!/^No pude/.test(m[i+1].text))out.push([m[i].text,m[i+1].text])}
+  return out.concat(read(DATA,[])).slice(-600);
+}
+const rand=n=>Float32Array.from({length:n},()=>(Math.random()-.5)*.2);
+function prepare(list){
+  const seqs=list.map(([q,a])=>['<p>',...tok(q).slice(0,40),'<r>',...tok(a).slice(0,60),'<fin>']);
+  const count={};seqs.flat().forEach(w=>count[w]=(count[w]||0)+1);
+  const vocab=[...new Set(['<no>','<p>','<r>','<fin>',...Object.keys(count).sort((a,b)=>count[b]-count[a])])].slice(0,MAXV);
+  const id=new Map(vocab.map((w,i)=>[w,i]));
+  // Conserva lo aprendido de las palabras que ya conocía
+  const old=net,oid=new Map((old?.vocab||[]).map((w,i)=>[w,i])),V=vocab.length;
+  const n={vocab,emb:rand(V*E),w1:old?.w1||rand(C*E*H),b1:old?.b1||new Float32Array(H),w2:rand(V*H),b2:new Float32Array(V),steps:old?.steps||0};
+  vocab.forEach((w,i)=>{const j=oid.get(w);if(j===undefined)return;
+    n.emb.set(old.emb.subarray(j*E,j*E+E),i*E);n.w2.set(old.w2.subarray(j*H,j*H+H),i*H);n.b2[i]=old.b2[j]});
+  net=n;
+  const samples=[];
+  for(const s of seqs){const x=s.map(w=>id.get(w)||0);
+    for(let i=1;i<x.length;i++)if(x[i])samples.push([[x[i-3]??0,x[i-2]??0,x[i-1]],x[i]])}
+  return samples;
+}
+function forward(ctx){
+  const V=net.vocab.length,x=new Float32Array(C*E),h=new Float32Array(H),p=new Float32Array(V);
+  ctx.forEach((w,c)=>x.set(net.emb.subarray(w*E,w*E+E),c*E));
+  for(let j=0;j<H;j++){let s=net.b1[j];for(let i=0;i<C*E;i++)s+=x[i]*net.w1[i*H+j];h[j]=Math.tanh(s)}
+  let max=-1e9;for(let k=0;k<V;k++){let s=net.b2[k];for(let j=0;j<H;j++)s+=h[j]*net.w2[k*H+j];p[k]=s;if(s>max)max=s}
+  let sum=0;for(let k=0;k<V;k++)sum+=p[k]=Math.exp(p[k]-max);for(let k=0;k<V;k++)p[k]/=sum;
+  return{x,h,p};
+}
+function learn([ctx,y],lr){
+  const{x,h,p}=forward(ctx),dh=new Float32Array(H),loss=-Math.log(p[y]+1e-9);
+  for(let k=0;k<p.length;k++){const g=p[k]-(k===y);if(Math.abs(g)<.001)continue;
+    for(let j=0;j<H;j++){dh[j]+=g*net.w2[k*H+j];net.w2[k*H+j]-=lr*g*h[j]}net.b2[k]-=lr*g}
+  for(let j=0;j<H;j++){dh[j]*=1-h[j]*h[j];net.b1[j]-=lr*dh[j]}
+  const dx=new Float32Array(C*E);
+  for(let i=0;i<C*E;i++)for(let j=0;j<H;j++){dx[i]+=dh[j]*net.w1[i*H+j];net.w1[i*H+j]-=lr*dh[j]*x[i]}
+  ctx.forEach((w,c)=>{for(let e=0;e<E;e++)net.emb[w*E+e]-=lr*dx[c*E+e]});
+  return loss;
+}
+const KEYS=['emb','w1','b1','w2','b2'];
+const b64=f=>{const u=new Uint8Array(f.buffer,f.byteOffset,f.byteLength);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>new Float32Array(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+function save(){try{const o={vocab:net.vocab,steps:net.steps};KEYS.forEach(k=>o[k]=b64(net[k]));localStorage.setItem(NET,JSON.stringify(o))}catch(e){note('No hay espacio para guardar la red.')}}
+const stored=read(NET,null);if(stored){KEYS.forEach(k=>stored[k]=unb64(stored[k]));net=stored}
+
+const style=document.createElement('style');
+style.textContent='#iaPanel{position:fixed;inset:0;z-index:999;overflow:auto;background:var(--bg);color:var(--ink);padding:calc(16px + env(safe-area-inset-top)) 16px 32px}#iaPanel[hidden]{display:none}#iaPanel>*{display:block;max-width:560px;margin:0 auto 12px}#iaPanel button,#iaPanel input,#iaPanel select{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}#iaPanel .main{background:var(--green);color:var(--bg)}#iaLog{white-space:pre-wrap;font-size:14px}';
+document.head.append(style);
+const panel=document.createElement('section');panel.id='iaPanel';panel.hidden=true;
+panel.innerHTML='<button id="iaClose">← Volver</button><h2>Entrenar IA</h2><p id="iaInfo"></p><button id="iaTrain" class="main">Entrenar con mis conversaciones</button><input id="iaAsk" placeholder="Pregúntale a tu red"><button id="iaTry">Probar mi red</button><h3>Modo automático</h3><input id="iaTopic" placeholder="Tema (ej. ciencia, cocina)"><select id="iaMax"><option value="10">10 rondas</option><option value="50">50 rondas</option><option value="0">Sin límite, hasta que lo detenga</option></select><button id="iaAuto" class="main">Iniciar modo automático</button><button id="iaWipe">Borrar mi red</button><p id="iaLog" aria-live="polite"></p>';
+document.body.append(panel);
+const note=t=>$('iaLog').textContent=t;
+const info=()=>$('iaInfo').textContent=`Ejemplos: ${pairs().length}. Palabras: ${net?.vocab.length||0}. Pasos de entrenamiento: ${net?.steps||0}.`;
+
+async function train(epochs){
+  if(training)return;const list=pairs();
+  if(!list.length){note('Primero platica un poco con BAGAC.');return}
+  training=true;quit=false;
+  try{
+    const s=prepare(list);
+    for(let ep=1;ep<=epochs&&!quit;ep++){
+      s.sort(()=>Math.random()-.5);let loss=0,n=0,t=Date.now();
+      // Máximo 3000 pasos por vuelta para no calentar el teléfono
+      for(const x of s.slice(0,3000)){loss+=learn(x,.05);n++;net.steps++;
+        if(Date.now()-t>40){await new Promise(r=>setTimeout(r));t=Date.now();if(quit)break}}
+      note(`Entrenando: vuelta ${ep} de ${epochs}, error ${(loss/n).toFixed(2)}`);
+    }
+    save();info();
+  }finally{training=false}
+}
+const words=t=>new Set(tok(String(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'')).filter(w=>/[a-z0-9]/.test(w)));
+// Devuelve la respuesta de la pregunta aprendida más parecida
+function recall(q){
+  const a=words(q);let best=0,found='';
+  for(const[p,r]of pairs()){const b=words(p);let n=0;a.forEach(w=>b.has(w)&&n++);
+    const score=n/(a.size+b.size-n||1);if(score>=best){best=score;found=r}}
+  return best>=.5?found:'';
+}
+function reply(q){
+  const known=recall(q);if(known)return known;
+  if(!net)return'No conozco esa pregunta y todavía no has entrenado tu red.';
+  const id=new Map(net.vocab.map((w,i)=>[w,i])),x=['<p>',...tok(q),'<r>'].map(w=>id.get(w)||0),out=[];
+  while(out.length<40){
+    const{p}=forward([x.at(-3)??0,x.at(-2)??0,x.at(-1)]);p[0]=0;
+    const top=[...p.keys()].sort((a,b)=>p[b]-p[a]).slice(0,3);
+    let r=Math.random()*top.reduce((s,k)=>s+p[k]**2,0),k=top[0];
+    for(const c of top){r-=p[c]**2;if(r<=0){k=c;break}}
+    if(net.vocab[k]==='<fin>')break;x.push(k);out.push(net.vocab[k]);
+  }
+  return out.join(' ').replace(/ ([.,;:?!])/g,'$1').replace(/([¿¡]) /g,'$1')||'(sin respuesta)';
+}
+// Mantiene la pantalla encendida y permite detener durante una espera
+let lock=null;
+const awake=async()=>{try{lock=await navigator.wakeLock.request('screen')}catch(e){lock=null}};
+document.addEventListener('visibilitychange',()=>{if(auto&&!document.hidden)awake()});
+const sleep=async ms=>{const end=Date.now()+ms;while(auto&&Date.now()<end)await new Promise(r=>setTimeout(r,1000))};
+// Automático: BAGAC crea ejemplos, la red los estudia y vuelve a empezar
+async function work(){
+  auto=true;$('iaAuto').textContent='Detener';
+  const max=+$('iaMax').value,topic=$('iaTopic').value.trim()||'temas generales';let fails=0;
+  await awake();
+  for(let r=1;auto&&(!max||r<=max);r++){
+    try{
+      note(`Ronda ${r}: BAGAC está creando ejemplos…`);
+      const seen=read(DATA,[]).slice(-10).map(x=>x[0]).join(' | ');
+      const text=await ask('Responde SOLO con JSON: [["pregunta","respuesta corta"], ...]. Datos correctos, en español.',[{role:'user',parts:[{text:`Crea 8 pares sobre ${topic}. No repitas: ${seen}`}]}],false,false,()=>{},false,()=>{},true);
+      const fresh=JSON.parse(String(text).match(/\[[\s\S]*\]/)[0]).filter(x=>x?.length===2);
+      if(!auto)break;
+      localStorage.setItem(DATA,JSON.stringify(read(DATA,[]).concat(fresh).slice(-500)));
+      await train(3);fails=0;
+    }catch(e){
+      if(++fails>=3){
+        if(max){note('Me detuve tras 3 fallos seguidos (revisa tu clave o cuota): '+e.message);break}
+        // Sin límite: estudia lo que ya tiene y vuelve a intentar en 15 minutos
+        await train(3);note('Sin respuesta de BAGAC. Reintento en 15 minutos. '+e.message);await sleep(9e5);fails=0;r--;continue;
+      }
+      note('Falló la ronda, reintento en 30 s. '+e.message);await sleep(30000);r--;continue;
+    }
+    await sleep(8000);
+  }
+  auto=false;lock?.release().catch(()=>{});lock=null;$('iaAuto').textContent='Iniciar modo automático';
+}
+$('iaTrain').onclick=()=>train(8);
+$('iaTry').onclick=()=>note(reply($('iaAsk').value));
+$('iaAuto').onclick=()=>{if(auto){auto=false;quit=true;$('iaAuto').textContent='Deteniendo…'}else if($('iaAuto').textContent!=='Deteniendo…')work()};
+$('iaClose').onclick=()=>panel.hidden=true;
+$('iaWipe').onclick=()=>{if(training||auto){note('Detén el entrenamiento primero.');return}
+  if(confirm('¿Borrar la red y sus ejemplos automáticos?')){net=null;localStorage.removeItem(NET);localStorage.removeItem(DATA);info();note('Red borrada.')}};
+const btn=document.createElement('button');btn.type='button';btn.id='iaBtn';
+btn.innerHTML='<i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="7" r="2"/><circle cx="5" cy="17" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 8l3 3M7 16l3-3M14 12h3"/></svg></i><span>Entrenar IA</span>';
+btn.onclick=()=>{closeSettings();showHistory(false);info();panel.hidden=false};
+$('spaceBtn').parentNode.appendChild(btn);
+})();
+</script>
 </body>
 </html>
