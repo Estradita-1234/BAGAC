@@ -47,7 +47,7 @@ jobs:
               <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
               <intent><action android:name="android.speech.RecognitionService"/></intent>
             </queries>
-            <application android:requestLegacyExternalStorage="true" android:label="NOMBRE_APP_BAGAC_XXXXXXXXXX" android:icon="@drawable/ic_bagac" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            <application android:requestLegacyExternalStorage="true" android:label="NOMBRE_APP_BAGAC_XXXXXXXXXX" android:icon="@drawable/ic_app" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
               </activity>
@@ -149,7 +149,7 @@ jobs:
                 getSystemService(android.app.NotificationManager.class).createNotificationChannel(new android.app.NotificationChannel("bg","Segundo plano",2));
                 n=new android.app.Notification.Builder(this,"bg");
               }else n=new android.app.Notification.Builder(this);
-              n.setSmallIcon(getApplicationInfo().icon).setContentTitle("BAGAC sigue activo").setContentText("Toca para volver")
+              n.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("BAGAC sigue activo").setContentText("Toca para volver")
                 .setContentIntent(android.app.PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),67108864));
               int type=2;
               if(Build.VERSION.SDK_INT>=30&&checkSelfPermission("android.permission.RECORD_AUDIO")==0)type|=128;
@@ -367,6 +367,9 @@ jobs:
           echo plantilla > app/src/main/assets/index.html
           mkdir -p app/src/main/res/drawable-nodpi
           echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg== | base64 -d > app/src/main/res/drawable-nodpi/ic_bagac.png
+          mkdir -p app/src/main/res/drawable app/src/main/res/drawable-anydpi-v26
+          echo '<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/ic_bagac"/>' > app/src/main/res/drawable/ic_app.xml
+          echo '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/ic_bagac"/><foreground android:drawable="@android:color/transparent"/></adaptive-icon>' > app/src/main/res/drawable-anydpi-v26/ic_app.xml
           gradle assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../plantilla.apk
           cd ..
