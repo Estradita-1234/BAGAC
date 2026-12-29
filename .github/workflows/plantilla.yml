@@ -1,0 +1,314 @@
+name: Plantilla APK
+on: [workflow_dispatch]
+permissions: {contents: write}
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Crear y guardar la plantilla
+        run: |
+          mkdir -p t/app/src/main/java/com/bagac/base t/app/src/main/assets
+          cd t
+          cat > settings.gradle <<'F'
+          pluginManagement{repositories{google();mavenCentral();gradlePluginPortal()}}
+          dependencyResolutionManagement{repositories{google();mavenCentral()}}
+          include ':app'
+          F
+          cat > build.gradle <<'F'
+          plugins{id 'com.android.application' version '8.5.2' apply false}
+          F
+          cat > app/build.gradle <<'F'
+          plugins{id 'com.android.application'}
+          android{
+            namespace 'com.bagac.base'
+            compileSdk 34
+            defaultConfig{applicationId 'com.bagac.appxxxxxxxx';minSdk 24;targetSdk 34;versionCode 1;versionName '1.0'}
+          }
+          F
+          cat > app/src/main/AndroidManifest.xml <<'F'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+            <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+            <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+            <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+            <uses-permission android:name="android.permission.WAKE_LOCK"/>
+            <queries>
+              <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+              <intent><action android:name="android.speech.RecognitionService"/></intent>
+            </queries>
+            <application android:requestLegacyExternalStorage="true" android:label="NOMBRE_APP_BAGAC_XXXXXXXXXX" android:icon="@drawable/ic_bagac" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+              <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            <service android:name="com.bagac.base.MainActivity$Keep" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="mediaPlayback|microphone"/>
+              </application>
+          </manifest>
+          F
+          cat > app/src/main/java/com/bagac/base/MainActivity.java <<'F'
+          package com.bagac.base;
+          import android.content.*;
+          import android.net.Uri;
+          import android.os.*;
+          import android.provider.MediaStore;
+          import android.speech.*;
+          import android.speech.tts.*;
+          import android.text.TextUtils;
+          import android.webkit.*;
+          import java.util.*;
+          import org.json.*;
+          public class MainActivity extends android.app.Activity {
+            WebView w; boolean keep; TextToSpeech tts; SpeechRecognizer rec; ValueCallback<Uri[]> files; PermissionRequest ask; Uri shot;
+            final String key=UUID.randomUUID().toString(), MIC="android.permission.RECORD_AUDIO";
+            @Override protected void onCreate(Bundle b){
+              super.onCreate(b);
+              w=new WebView(this){
+              @Override protected void onWindowVisibilityChanged(int v){super.onWindowVisibilityChanged(keep?android.view.View.VISIBLE:v);}
+            };
+              WebSettings s=w.getSettings();
+              s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
+              tts=new TextToSpeech(this,x->tts.setLanguage(new Locale("es","MX")));
+              tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+                public void onStart(String id){voice(id,"start");}
+                public void onDone(String id){voice(id,"end");}
+                public void onError(String id){voice(id,"error");}
+              });
+              w.addJavascriptInterface(new Bridge(),"AndroidBagac");
+              w.setWebViewClient(new WebViewClient(){
+                @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                  if(!r.getUrl().toString().startsWith("http"))return false;
+                  if(r.isForMainFrame())try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}
+                  return r.isForMainFrame();
+                }
+              });
+              w.setWebChromeClient(new WebChromeClient(){
+                @Override public void onPermissionRequest(PermissionRequest r){
+                  if(!Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)){r.deny();return;}
+                  if(checkSelfPermission(MIC)==0)r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                  else{ask=r;requestPermissions(new String[]{MIC},1);}
+                }
+                @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){
+                  if(files!=null)files.onReceiveValue(null);
+                  files=cb; shot=null; Intent i;
+                  if(p.isCaptureEnabled() && Build.VERSION.SDK_INT>=29){
+                    ContentValues c=new ContentValues(); c.put("_display_name","bagac_"+System.currentTimeMillis()+".jpg"); c.put("mime_type","image/jpeg");
+                    shot=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,c);
+                    i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,shot);
+                  }else{
+                    String t=String.join(",",p.getAcceptTypes());
+                    i=new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                    if(t.startsWith("image"))i.putExtra(Intent.EXTRA_MIME_TYPES,t.contains("video")?new String[]{"image/*","video/*"}:new String[]{"image/*"});
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,p.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
+                  }
+                  try{startActivityForResult(i,2);}catch(Exception e){files=null;return false;}
+                  return true;
+                }
+              });
+              setContentView(w);
+              w.loadUrl("file:///android_asset/index.html#"+key);
+            }
+            @Override protected void onActivityResult(int q,int res,Intent d){
+              if(q!=2||files==null)return;
+              Uri[] out=null;
+              if(res==RESULT_OK){
+                if(shot!=null)out=new Uri[]{shot};
+                else if(d!=null && d.getClipData()!=null){
+                  out=new Uri[d.getClipData().getItemCount()];
+                  for(int n=0;n<out.length;n++)out[n]=d.getClipData().getItemAt(n).getUri();
+                }else if(d!=null && d.getData()!=null)out=new Uri[]{d.getData()};
+              }else if(shot!=null)getContentResolver().delete(shot,null,null);
+              files.onReceiveValue(out); files=null;
+            }
+            @Override public void onRequestPermissionsResult(int q,String[] p,int[] g){
+              if(keep)keepAlive();
+            if(ask==null)return;
+              if(g.length>0&&g[0]==0)ask.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else ask.deny();
+              ask=null;
+            }
+            @Override public void onBackPressed(){if(keep)moveTaskToBack(true);else super.onBackPressed();}
+          @Override protected void onDestroy(){stopService(new Intent(this,Keep.class));stopEar();tts.shutdown();w.destroy();super.onDestroy();}
+          void keepAlive(){
+            try{Intent i=new Intent(this,Keep.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}catch(Exception e){}
+          }
+          public static class Keep extends android.app.Service{
+            PowerManager.WakeLock lock;
+            @Override public IBinder onBind(Intent i){return null;}
+            @Override public int onStartCommand(Intent i,int f,int id){
+              android.app.Notification.Builder n;
+              if(Build.VERSION.SDK_INT>=26){
+                getSystemService(android.app.NotificationManager.class).createNotificationChannel(new android.app.NotificationChannel("bg","Segundo plano",2));
+                n=new android.app.Notification.Builder(this,"bg");
+              }else n=new android.app.Notification.Builder(this);
+              n.setSmallIcon(getApplicationInfo().icon).setContentTitle("BAGAC sigue activo").setContentText("Toca para volver")
+                .setContentIntent(android.app.PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),67108864));
+              int type=2;
+              if(Build.VERSION.SDK_INT>=30&&checkSelfPermission("android.permission.RECORD_AUDIO")==0)type|=128;
+              try{if(Build.VERSION.SDK_INT>=29)startForeground(1,n.build(),type);else startForeground(1,n.build());}catch(Exception e){stopSelf();}
+              if(lock==null){lock=((PowerManager)getSystemService(POWER_SERVICE)).newWakeLock(1,"bagac:bg");lock.acquire(3600000);}
+              return START_NOT_STICKY;
+            }
+            @Override public void onDestroy(){if(lock!=null&&lock.isHeld())lock.release();super.onDestroy();}
+          }
+          // Solo la app llamada BAGAC puede tocar archivos (no las que crees con BAGAC CODE)
+          boolean mine(){return getApplicationInfo().loadLabel(getPackageManager()).toString().trim().equalsIgnoreCase("BAGAC");}
+          boolean granted(){
+            if(Build.VERSION.SDK_INT>=30)return Environment.isExternalStorageManager();
+            return checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")==0;
+          }
+          java.io.File file(String p) throws Exception{
+            java.io.File f=new java.io.File(p).getCanonicalFile();
+            if(!f.getPath().startsWith("/storage/"))throw new SecurityException();
+            return f;
+          }
+          boolean copyAll(java.io.File a,java.io.File b) throws Exception{
+            if(a.isDirectory()){
+              if(!b.isDirectory()&&!b.mkdirs())return false;
+              java.io.File[] l=a.listFiles(); if(l==null)return false;
+              for(java.io.File c:l)if(!copyAll(c,new java.io.File(b,c.getName())))return false;
+              return true;
+            }
+            try(java.io.InputStream in=new java.io.FileInputStream(a);java.io.OutputStream o=new java.io.FileOutputStream(b)){
+              byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)o.write(buf,0,n);
+            }
+            return true;
+          }
+          boolean wipe(java.io.File f){
+            java.io.File[] l=f.listFiles();
+            if(l!=null&&f.getAbsolutePath().equals(canon(f)))for(java.io.File c:l)wipe(c);
+            return f.delete();
+          }
+          String canon(java.io.File f){try{return f.getCanonicalPath();}catch(Exception e){return "";}}
+          String plain(String s){
+            String d=java.text.Normalizer.normalize(s.toLowerCase(),java.text.Normalizer.Form.NFD);
+            StringBuilder o=new StringBuilder();
+            for(char c:d.toCharArray())if(Character.getType(c)!=Character.NON_SPACING_MARK)o.append(c);
+            return o.toString();
+          }
+          JSONObject info(java.io.File f) throws Exception{return new JSONObject().put("n",f.getName()).put("p",f.getPath()).put("d",f.isDirectory());}
+          void search(java.io.File dir,String q,JSONArray out,int depth) throws Exception{
+            java.io.File[] l=dir.listFiles(); if(l==null||depth>12)return;
+            for(java.io.File f:l){
+              if(out.length()>=30)return;
+              if(f.getName().startsWith(".")||f.getName().equals("Android"))continue;
+              if(plain(f.getName()).contains(q))out.put(info(f));
+              if(f.isDirectory())search(f,q,out,depth+1);
+            }
+          }
+          void js(String code){runOnUiThread(()->w.evaluateJavascript(code,null));}
+            void voice(String id,String type){js("bagacTTS("+JSONObject.quote(id)+","+JSONObject.quote(type)+")");}
+            void ear(String id,String type,String data){js("bagacEar("+JSONObject.quote(id)+","+JSONObject.quote(type)+","+data+")");}
+            void stopEar(){if(rec!=null){rec.destroy();rec=null;}}
+            class Bridge{
+              @JavascriptInterface public void say(String k,String id,String text,float rate,float pitch){
+                if(!key.equals(k))return;
+                tts.setSpeechRate(rate); tts.setPitch(pitch); tts.speak(text,TextToSpeech.QUEUE_ADD,null,id);
+              }
+              @JavascriptInterface public void hush(String k){if(key.equals(k))tts.stop();}
+              @JavascriptInterface public void deaf(String k){if(key.equals(k))runOnUiThread(()->stopEar());}
+              @JavascriptInterface public void listen(String k,String id){
+                if(key.equals(k))runOnUiThread(()->{
+                  stopEar();
+                  if(checkSelfPermission(MIC)!=0){requestPermissions(new String[]{MIC},1);ear(id,"error","'not-allowed'");ear(id,"end","null");return;}
+                  ComponentName google=null;
+          for(android.content.pm.ResolveInfo i:getPackageManager().queryIntentServices(new Intent("android.speech.RecognitionService"),0))
+            if(i.serviceInfo.packageName.startsWith("com.google."))google=new ComponentName(i.serviceInfo.packageName,i.serviceInfo.name);
+          rec=google==null?SpeechRecognizer.createSpeechRecognizer(MainActivity.this):SpeechRecognizer.createSpeechRecognizer(MainActivity.this,google);
+                  rec.setRecognitionListener(new RecognitionListener(){
+                    void send(String type,Bundle r){
+                      ArrayList<String> l=r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                      if(l!=null&&!l.isEmpty())ear(id,type,new JSONArray(l).toString());
+                    }
+                    public void onResults(Bundle r){send("final",r);ear(id,"end","null");}
+                    public void onPartialResults(Bundle r){send("partial",r);}
+                    public void onError(int e){
+                      if(e==9)ear(id,"error","'not-allowed'");else if(e==1||e==2)ear(id,"error","'network'");else if(e!=6&&e!=7)ear(id,"error","'codigo "+e+"'");
+                      ear(id,"end","null");
+                    }
+                    public void onReadyForSpeech(Bundle b){} public void onBeginningOfSpeech(){} public void onRmsChanged(float v){}
+                    public void onBufferReceived(byte[] b){} public void onEndOfSpeech(){} public void onEvent(int t,Bundle b){}
+                  });
+                  rec.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"es-MX")
+                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true));
+                });
+              }
+              @JavascriptInterface public void background(String k){
+              if(key.equals(k))runOnUiThread(()->{
+                keep=true;keepAlive();
+                if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},3);
+              });
+            }
+            @JavascriptInterface public boolean torch(String k,boolean on){
+              if(!key.equals(k))return false;
+              try{
+                android.hardware.camera2.CameraManager m=(android.hardware.camera2.CameraManager)getSystemService(CAMERA_SERVICE);
+                for(String id:m.getCameraIdList())
+                  if(Boolean.TRUE.equals(m.getCameraCharacteristics(id).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE))){m.setTorchMode(id,on);return true;}
+              }catch(Exception e){}
+              return false;
+            }
+            @JavascriptInterface public boolean access(String k){
+              if(!key.equals(k)||!mine())return false;
+              if(granted())return true;
+              runOnUiThread(()->{
+                if(Build.VERSION.SDK_INT>=30)try{startActivity(new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",Uri.parse("package:"+getPackageName())));}
+                catch(Exception e){startActivity(new Intent("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION"));}
+                else requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"},5);
+              });
+              return false;
+            }
+            boolean ok(String k){return key.equals(k)&&mine()&&granted();}
+            @JavascriptInterface public String roots(String k){
+              if(!ok(k))return "[]";
+              JSONArray out=new JSONArray();
+              for(java.io.File f:getExternalFilesDirs(null))if(f!=null){
+                int i=f.getPath().indexOf("/Android/"); if(i>0)out.put(f.getPath().substring(0,i));
+              }
+              return out.toString();
+            }
+            @JavascriptInterface public String ls(String k,String path){
+              if(!ok(k))return "";
+              try{
+                java.io.File[] l=file(path).listFiles(); if(l==null)return "";
+                Arrays.sort(l);
+                JSONArray out=new JSONArray();for(java.io.File f:l)out.put(info(f));
+                return out.toString();
+              }catch(Exception e){return "";}
+            }
+            @JavascriptInterface public String find(String k,String path,String q){
+              if(!ok(k))return "[]";
+              try{JSONArray out=new JSONArray();search(file(path),plain(q),out,0);return out.toString();}catch(Exception e){return "[]";}
+            }
+            @JavascriptInterface public String read(String k,String path){
+              if(!ok(k))return "";
+              try{
+                java.io.File f=file(path); if(f.length()>8388608)return "";
+                java.io.ByteArrayOutputStream o=new java.io.ByteArrayOutputStream();
+                try(java.io.InputStream in=new java.io.FileInputStream(f)){byte[] b=new byte[65536];int n;while((n=in.read(b))>0)o.write(b,0,n);}
+                return android.util.Base64.encodeToString(o.toByteArray(),2);
+              }catch(Exception e){return "";}
+            }
+            @JavascriptInterface public boolean fs(String k,String op,String from,String to){
+              if(!ok(k))return false;
+              try{
+                java.io.File a=file(from);
+                if(op.equals("mkdir"))return a.mkdirs();
+                if(op.equals("write")){
+                  try(java.io.OutputStream o=new java.io.FileOutputStream(a)){o.write(to.getBytes("UTF-8"));}
+                  return true;
+                }
+                if(!a.exists())return false;
+                if(op.equals("rm"))return wipe(a);
+                if(op.equals("open")){
+                  android.media.MediaScannerConn
