@@ -2384,7 +2384,7 @@ jobs:
                 getSystemService(android.app.NotificationManager.class).createNotificationChannel(new android.app.NotificationChannel("bg","Segundo plano",2));
                 n=new android.app.Notification.Builder(this,"bg");
               }else n=new android.app.Notification.Builder(this);
-              n.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("BAGAC sigue activo").setContentText("Toca para volver")
+              n.setSmallIcon(R.drawable.ic_bagac).setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(),R.drawable.ic_bagac)).setContentTitle(getApplicationInfo().loadLabel(getPackageManager())+" sigue activo").setContentText("Toca para volver")
                 .setContentIntent(android.app.PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),67108864));
               int type=2;
               if(Build.VERSION.SDK_INT>=30&&checkSelfPermission("android.permission.RECORD_AUDIO")==0)type|=128;
