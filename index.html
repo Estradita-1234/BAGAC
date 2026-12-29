@@ -2946,6 +2946,8 @@ async function directApk(typed){
 async function send(){
   const typed=$('q').value.trim();
   if((!typed&&!att)||busy)return;
+  const hf=typed.match(/\bhf_[A-Za-z0-9]{20,}\b/);
+  if(hf){try{localStorage.setItem('bagac_hf',hf[0])}catch(e){}ltxApp=null;$('q').value='';say('Guardé tu token de Hugging Face en este dispositivo.');return}
   if(await directApk(typed))return;
   if(await directAudio(typed))return;
   if(await directVideo(typed))return;
@@ -4082,7 +4084,7 @@ function drawCine(g,sc,t,d,pic){const W=1280,H=720,k=Math.min(1,t/d),odd=sc.n%2;
  else if(pic){const pw=pic.videoWidth||pic.width,ph=pic.videoHeight||pic.height,z=Math.max(W/pw,H/ph)*(odd?1.18-.12*k:1.06+.12*k);g.drawImage(pic,(W-pw*z)/2+(odd?1:-1)*(k-.5)*40,(H-ph*z)/2,pw*z,ph*z)}
  else{const bg=g.createRadialGradient(W/2,H*1.5,200,W/2,H*1.5,1300);bg.addColorStop(0,'#3b82f6');bg.addColorStop(.45,'#0b1533');bg.addColorStop(1,'#000');g.fillStyle=bg;g.fillRect(0,0,W,H);
   g.fillStyle='#fff';for(let i=0;i<140;i++){const z=1+i%3;g.fillRect((i*347+t*z*6)%W,(i*193)%H,z,z)}}
- if(sc.credit){g.fillStyle='#fffb';g.font='15px system-ui';g.textAlign='right';g.textBaseline='alphabetic';g.fillText('Foto: '+sc.credit+', Wikimedia Commons',W-16,H-14,700)}
+ if(sc.credit){g.fillStyle='#fffb';g.font='15px system-ui';g.textAlign='right';g.textBaseline='alphabetic';g.fillText(sc.credit,W-16,H-14,700)}
  const c=sc.chart,v=(c?.values||[]).map(Number).filter(isFinite).slice(0,10);
  if(v.length>1){g.save();g.translate(W/2,H/2-30);g.transform(1,.035,-.05,1,0,0);g.scale(.92+.08*Math.min(1,t),.92+.08*Math.min(1,t));
   g.fillStyle='#0b122099';g.strokeStyle='#fff9';g.lineWidth=2;g.fillRect(-430,-230,860,450);g.strokeRect(-430,-230,860,450);
@@ -4107,9 +4109,35 @@ async function findPhoto(query,used){const p=new URLSearchParams({action:'query'
   used.add(page.title);const author=String(m.Artist?.value||'autor no indicado').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim().slice(0,50);
   return{img,credit:author+', '+license,page:i.descriptionurl,title:page.title}}
  return null}
+// Videos reales y gratuitos de Wikimedia Commons
+const loadClip=url=>new Promise(ok=>{const v=document.createElement('video'),t=setTimeout(()=>ok(null),25000);v.crossOrigin='anonymous';v.muted=true;v.loop=true;v.playsInline=true;v.preload='auto';v.onloadeddata=()=>{clearTimeout(t);ok(v)};v.onerror=()=>{clearTimeout(t);ok(null)};v.src=url});
+async function findClip(query,used){const p=new URLSearchParams({action:'query',generator:'search',gsrnamespace:6,gsrsearch:'filetype:video '+query,gsrlimit:12,prop:'videoinfo',viprop:'url|size|extmetadata|derivatives',format:'json',origin:'*'});
+ const j=await(await fetch('https://commons.wikimedia.org/w/api.php?'+p,{signal:AbortSignal.timeout(10000)})).json();
+ for(const page of Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index)){const i=page.videoinfo?.[0],m=i?.extmetadata||{},license=m.LicenseShortName?.value||'';
+  if(used.has(page.title)||!i||i.width<i.height||!/^(cc0|cc[ -]by|public domain|pd)/i.test(license))continue;
+  const small=(i.derivatives||[]).filter(d=>/webm|mp4/.test(d.type)&&d.height>=360&&d.height<=720).sort((a,b)=>b.height-a.height)[0];if(!small)continue;
+  const img=await loadClip(small.src);if(!img)continue;used.add(page.title);
+  const author=String(m.Artist?.value||'autor no indicado').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim().slice(0,50);
+  return{img,credit:author+', '+license,page:i.descriptionurl,title:page.title}}
+ return null}
+// Clips de IA con el modelo abierto LTX-Video en Hugging Face (cuota diaria gratuita y limitada)
+let ltxApp;
+async function ltxClip(prompt){let token='';try{token=localStorage.getItem('bagac_hf')||''}catch(e){}
+ if(!ltxApp){const{Client}=await import('https://cdn.jsdelivr.net/npm/@gradio/client@1/dist/index.min.js');ltxApp=await Client.connect('Lightricks/LTX-2-3',token?{hf_token:token,token}:{})}
+ const api=await ltxApp.view_api(),entry=Object.entries(api.named_endpoints||{}).find(([,e])=>e.parameters.some(x=>/prompt/i.test(x.parameter_name)));
+ if(!entry)throw Error('El generador LTX cambió su interfaz.');
+ const data={};let asked=false;for(const x of entry[1].parameters){const n=x.parameter_name;
+  if(/prompt/i.test(n)&&!/negative|enhance/i.test(n)&&!asked){data[n]=prompt;asked=true}else if(/duration|seconds/i.test(n))data[n]=3;else data[n]=x.parameter_has_default?x.parameter_default:null}
+ const res=await Promise.race([ltxApp.predict(entry[0],data),new Promise((_,no)=>setTimeout(()=>no(Error('El generador LTX tardó demasiado.')),240000))]);
+ const seek=o=>!o||typeof o!=='object'?null:typeof o.url==='string'?o.url:Object.values(o).map(seek).find(Boolean),url=seek(res.data);
+ const v=url&&await loadClip(URL.createObjectURL(await(await fetch(url)).blob()));if(!v)throw Error('LTX no devolvió un video.');return v}
+async function prepareAI(scenes,note){let done=0;
+ for(const sc of scenes){if(done===2)break;note('Generando el clip de IA '+(done+1)+' de 2… puede tardar varios minutos.');
+  try{sc.pic=await ltxClip('Photorealistic cinematic shot, natural camera movement: '+(sc.image||sc.voice));sc.credit='Generado con IA (LTX-Video)';done++}catch(e){console.warn(e);return ' No pude generar clips de IA: '+String(e.message||e.title||e).slice(0,160)}}
+ return''}
 async function preparePhotos(scenes,note){const used=new Set(),credits=[];
- for(let i=0;i<scenes.length;i++){const sc=scenes[i],q=String(sc.photo||'').trim();if(!q)continue;note('Buscando la foto '+(i+1)+' de '+scenes.length+'…');
-  try{const found=await findPhoto(q,used)||await findPhoto(q.split(/\s+/).slice(-1)[0],used);if(found){sc.pic=found.img;sc.credit=found.credit;credits.push(found)}}catch(e){console.warn(e)}}
+ for(let i=0;i<scenes.length;i++){const sc=scenes[i],q=String(sc.photo||'').trim();if(!q||sc.pic)continue;note('Buscando video o foto '+(i+1)+' de '+scenes.length+'…');
+  try{const found=await findClip(q,used).catch(()=>null)||await findPhoto(q,used)||await findPhoto(q.split(/\s+/).slice(-1)[0],used);if(found){sc.pic=found.img;sc.credit=found.credit;credits.push(found)}}catch(e){console.warn(e)}}
  return credits}
 function cineMusic(ac,dest,len){const out=ac.createGain(),f=ac.createBiquadFilter(),t0=ac.currentTime+.2;f.type='lowpass';f.frequency.value=700;out.gain.setValueAtTime(.001,t0);out.gain.linearRampToValueAtTime(dest.quiet?.05:.14,t0+3);f.connect(out).connect(dest);
  for(const hz of [55,82.4,110,130.8,164.8]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.detune.value=Math.random()*8-4;o.connect(f);o.start(t0);o.stop(t0+len)}}
@@ -4173,7 +4201,7 @@ async function makeVideo(typed){
    if(borrowed)try{heard=[{text:'Este es el audio que llevará el video, de '+Math.round(tune.duration)+' s. El tema es el que escribe el usuario. Si el audio tiene voz, en voice pon las palabras exactas que se dicen en cada parte; si es música, deja voice vacío. En seconds pon lo que dura cada parte.'},await toPart(new File([clip],'audio',{type:clip.type||'audio/mpeg'}))]}catch(e){}}
   note('Escribiendo el guion de tu video…');
   const about=/bagac/i.test(typed)?'BAGAC es una inteligencia artificial en una página web, creada por Christian. NO es bagazo, vajillas ni un producto ecológico. Sirve para: responder preguntas, leer fotos, PDF y Word, recibir audios y hacer llamadas de voz, crear documentos PDF y Word, gráficas, códigos QR, APK, código y videos. Habla solo de estas funciones.\n\n':'';
-  cine=!isMath&&(/documental|cinem|cinematogr|horizontal|fotorreal|fotos? (reales|realistas?)/i.test(typed)||/^\W*CINE\b/.test(styleRef));
+  cine=!isMath&&(/documental|cinem|cinematogr|horizontal|realista|\bltx\b|fotorreal|fotos? (reales|realistas?)/i.test(typed)||/^\W*CINE\b/.test(styleRef));
   const answer=await ask((isMath?MATH_PROMPT:cine?CINE_PROMPT:'')+about+'title, kicker y voice son solo mensajes para el público: nunca pongas en ellos instrucciones ni indicaciones de producción.\n\n'+(styleRef?'IMITA ESTE ESTILO de los videos de ejemplo del usuario (ritmo, estructura, tono y colores; el tema es el que pida ahora): '+styleRef+'\n\n':'')+'Eres director de videos cortos verticales con motion graphics. Responde SOLO JSON: {"scenes":[{"seconds":3,"kicker":"frase corta","title":"1 a 3 palabras","voice":"lo que dice el narrador en esta escena, 1 o 2 frases completas","emojis":["🍩","🥤"],"bg":["#0b1f6b","#05081f"],"accent":"#ffc20e"}]}. De 4 a 10 escenas, máximo 60 segundos en total, con gancho al inicio y llamada a la acción al final. Colores oscuros en bg y accent brillante, coherentes con el tema. Escribe con ortografía perfecta y revisa cada palabra. No inventes precios, datos ni promociones que no te den.',[{role:'user',parts:[...visual.flatMap((a,i)=>[{text:'Archivo '+(i+1)+':'},a.part].flat()),...heard,{text:typed+(visual.length?'\nUsa los '+visual.length+' archivos adjuntos: cada escena lleva "media" con el número del archivo que muestra lo que se narra en esa escena.':'')}]}],true,false,()=>{},isMath);
   let raw=String(answer).match(/\{[\s\S]*\}/)[0];if(isMath)raw=raw.replace(/\\\\|\\(?!["\/])/g,'\\\\');
   const scenes=JSON.parse(raw).scenes.slice(0,isMath?16:cine?12:10).map(x=>({...x,seconds:Math.max(2,Math.min(borrowed?60:6,+x.seconds||3))}));
@@ -4185,7 +4213,7 @@ async function makeVideo(typed){
   if(cine){scenes.forEach((x,i)=>{x.cine=true;x.n=i;if(!SHOTS.includes(x.shot))x.shot=SHOTS[i%SHOTS.length]});
    // Las imágenes de IA solo se usan si se piden; por defecto todo es 3D
    if(/im[aá]gen(es)? (con|de) (la )?ia\b/i.test(typed))imageProblem=await prepareCine(scenes,note);
-   else if(!visual.length)credits=await preparePhotos(scenes,note)}
+   else if(!visual.length){if(/(v[ií]deo|clips?) (con|de) (la )?ia\b|\bltx\b/i.test(typed))imageProblem=await prepareAI(scenes,note);credits=await preparePhotos(scenes,note)}}
   let voice=own?tune:null;
   // El video dura lo mismo que el audio prestado (máximo 3 minutos)
   if(borrowed&&tune){const k=Math.min(180,tune.duration)/scenes.reduce((n,x)=>n+x.seconds,0);scenes.forEach(x=>x.seconds*=k)}
@@ -4200,16 +4228,16 @@ async function makeVideo(typed){
   const type=['video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),dest=ac.createMediaStreamDestination(),parts=[];
   await ac.resume();const rec=new MediaRecorder(new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]),{mimeType:type,videoBitsPerSecond:5e6});rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
   const done=new Promise(ok=>rec.onstop=ok);dest.quiet=!!voice;const t0=ac.currentTime+.2;rec.start();if(tune&&!own){const bg=ac.createBufferSource(),vol=ac.createGain();bg.buffer=tune;bg.loop=true;vol.gain.value=voice?.2:.9;bg.connect(vol).connect(dest);bg.start(t0);bg.stop(t0+total)}else(cine?cineMusic:music)(ac,dest,total);if(voice){const src=ac.createBufferSource();src.buffer=voice;src.connect(dest);src.start(t0)}let shown=-1;
-  await new Promise(ok=>{const loop=()=>{let t=Math.max(0,ac.currentTime-t0);if(t>=total)return ok();let i=0;while(i<scenes.length-1&&t>=scenes[i].seconds)t-=scenes[i++].seconds;if(i!==shown){shown=i;media.forEach(m=>m?.pause?.());const m=media[scenes[i].media-1];if(m?.play){m.currentTime=0;m.play().catch(()=>{})}}drawScene(g,scenes[i],t,scenes[i].seconds,media[scenes[i].media-1]);requestAnimationFrame(loop)};loop()});
+  await new Promise(ok=>{const loop=()=>{let t=Math.max(0,ac.currentTime-t0);if(t>=total)return ok();let i=0;while(i<scenes.length-1&&t>=scenes[i].seconds)t-=scenes[i++].seconds;if(i!==shown){shown=i;media.forEach(m=>m?.pause?.());scenes.forEach(x=>x.pic?.pause?.());scenes[i].pic?.play?.()?.catch(()=>{});const m=media[scenes[i].media-1];if(m?.play){m.currentTime=0;m.play().catch(()=>{})}}drawScene(g,scenes[i],t,scenes[i].seconds,media[scenes[i].media-1]);requestAnimationFrame(loop)};loop()});
   rec.stop();await done;
   let file=new Blob(parts,{type});note('Terminando el video…');try{file=await finishVideo(file)}catch(e){console.warn(e)}
   lastVideo=file;const url=URL.createObjectURL(file),video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.style.cssText='width:100%;max-height:60vh;border-radius:12px';
   const link=document.createElement('a');link.href=url;link.download='bagac-video.'+(file.type.includes('mp4')?'mp4':'webm');link.textContent='Descargar video';link.style.cssText='display:block;padding:12px 0;color:#8ab4ff';
-  cv.remove();note(noVoice?'Tu video está listo, pero Gemini no me dio la voz (puede ser el límite de tu clave).':'Tu video está listo.');if(imageProblem)out.append(' No pude generar todas las imágenes: '+imageProblem);out.append(video,link);
-  if(credits.length){const box=document.createElement('details'),head=document.createElement('summary');head.textContent='Créditos de las fotos (inclúyelos al publicar)';box.append(head);
+  cv.remove();note(noVoice?'Tu video está listo, pero Gemini no me dio la voz (puede ser el límite de tu clave).':'Tu video está listo.');if(imageProblem)out.append(' '+imageProblem.trim());out.append(video,link);
+  if(credits.length){const box=document.createElement('details'),head=document.createElement('summary');head.textContent='Créditos de videos y fotos (inclúyelos al publicar)';box.append(head);
    for(const c of credits){const a=document.createElement('a');a.href=c.page;a.target='_blank';a.textContent=c.title.replace('File:','')+': '+c.credit;box.append(a)}out.append(box)}
  }catch(e){console.error(e);note('No pude crear el video. '+(e instanceof SyntaxError?'El guion llegó incompleto; inténtalo otra vez.':'Motivo: '+String(e.message||e).slice(0,200)))}
- finally{media.forEach(m=>m?.pause?.());ac.close();busy=false;$('send').disabled=false}
+ finally{media.forEach(m=>m?.pause?.());document.querySelectorAll('video[crossorigin]').forEach(v=>v.pause());ac.close();busy=false;$('send').disabled=false}
  return true}
 // Audio de videos, y videos de ejemplo
 let lastVideo=null,lastAudio=null,waitingAudio=false,styleRef='';
