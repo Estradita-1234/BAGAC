@@ -696,6 +696,26 @@ body[data-custom] #persona .actions button{color:var(--ink)}</style>
 <div id="drawerShade" hidden></div><aside id="drawer" aria-label="Historial de conversaciones" aria-hidden="true"><div id="drawerHead"><strong class="brand">BAGAC</strong><button type="button" id="closeHistory" style="margin-left:auto" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><button type="button" id="codeTab">&lt;/&gt; BAGAC CODE</button><div id="historyList"></div><div id="settingsBox" hidden><button type="button" id="themeBtn"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18c1.3 0 2-.8 2-1.8 0-.8-.7-1.3-.7-2.2 0-1.1.9-1.8 2-1.8H18a3 3 0 003-3C21 6.8 17 3 12 3z"/><path d="M7.5 12.5h.01M8.5 8.5h.01M12.5 7h.01M16.5 9h.01"/></svg></i><span>Personalizar colores</span></button><div id="themeBox" hidden></div><button type="button" id="personaBtn"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 3v4M17 5h4"/></svg></i><span>Personalidad de BAGAC</span></button><button type="button" id="donateBtn"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.7-8-10.8A4.4 4.4 0 0112 6.7a4.4 4.4 0 018 2.5C20 15.3 12 20 12 20z"/></svg></i><span>Donaciones</span></button><button type="button" id="spaceBtn"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M7.5 14.5C3 17 2 18.500 3.500 19c2 .8 7-.7 11.500-4s7-7 5.500-8c-.8-.5-2.500-.2-4.5.6"/></svg></i><span>Ocultar espacio</span></button><button type="button" id="change"><i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="16.5" r="4"/><path d="M10.5 13.5L20 4M16 8l3 3M13.5 10.5l2 2"/></svg></i><span>Cambiar clave</span></button></div><div id="drawerFoot"><button type="button" id="settingsBtn" aria-label="Configuración" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.47 2.74Q12.00 4.60 14.53 2.74A9.6 9.6 0 0116.76 3.66Q17.23 6.77 20.34 7.24A9.6 9.6 0 0121.26 9.47Q19.40 12.00 21.26 14.53A9.6 9.6 0 0120.34 16.76Q17.23 17.23 16.76 20.34A9.6 9.6 0 0114.53 21.26Q12.00 19.40 9.47 21.26A9.6 9.6 0 017.24 20.34Q6.77 17.23 3.66 16.76A9.6 9.6 0 012.74 14.53Q4.60 12.00 2.74 9.47A9.6 9.6 0 013.66 7.24Q6.77 6.77 7.24 3.66A9.6 9.6 0 019.47 2.74Z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button type="button" id="newChatSide" aria-label="Nuevo chat"><svg viewBox="724 724 484 484" aria-hidden="true"><path d="M938 1108Q952 1109 966 1109C1082 1109 1176 1033 1176 940S1082 773 966 773S757 848 757 940C757 997 793 1047 847 1079Q842 1119 820 1150C821 1168 883 1158 938 1108ZM1028 872V969M979 921H1077"/></svg></button></div></aside>
 <div id="viewer" hidden role="dialog" aria-label="Vista del archivo"><div id="vbar"><button type="button" id="vback" aria-label="Volver">←</button><span id="vtitle"></span></div><div id="list"></div><div id="stage"><img id="big" alt="Imagen adjunta"></div></div>
 <div id="call" hidden role="dialog" aria-label="Llamada con BAGAC"><h1>BAGAC</h1><p id="state" aria-live="polite"></p><small id="heard"></small><button type="button" id="skip" hidden>Interrumpir</button><button type="button" id="hang">Colgar</button></div>
+<script>
+// Puente para el APK: voz, llamadas y descargas
+(()=>{
+const A=window.AndroidBagac,k=location.hash.slice(1);if(!A)return;
+const set=(n,v)=>Object.defineProperty(window,n,{value:v,configurable:true,writable:true});
+const live=new Map();let n=0,ear=null;
+set('SpeechSynthesisUtterance',class extends EventTarget{constructor(t){super();this.text=t;this.rate=1;this.pitch=1}});
+set('speechSynthesis',{getVoices:()=>[],speak(u){const id=String(++n);live.set(id,u);A.say(k,id,u.text,u.rate,u.pitch)},cancel(){live.clear();A.hush(k)}});
+window.bagacTTS=(id,type)=>{const u=live.get(id);if(!u)return;if(type!=='start')live.delete(id);const e=new Event(type);u['on'+type]?.(e);u.dispatchEvent(e)};
+set('SpeechRecognition',class{start(){ear=this;this.id=String(++n);A.listen(k,this.id)}abort(){if(ear===this){ear=null;A.deaf(k)}}});
+window.bagacEar=(id,type,data)=>{const r=ear;if(!r||r.id!==id)return;
+ if(type==='end'){ear=null;r.onend?.()}else if(type==='error')r.onerror?.({error:data});
+ else{const res=data.map(t=>({transcript:t,confidence:1}));res.isFinal=type==='final';r.onresult?.({resultIndex:0,results:[res]})}};
+const local=a=>a&&a.download&&/^(blob|data):/.test(a.href);
+const send=async a=>{const name=a.download,b=await(await fetch(a.href)).blob(),f=new FileReader();f.onload=()=>A.save(k,name,b.type||'application/octet-stream',f.result.split(',')[1]||'');f.readAsDataURL(b)};
+const click=HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click=function(){local(this)?send(this):click.call(this)};
+document.addEventListener('click',e=>{const a=e.target.closest?.('a');if(local(a)){e.preventDefault();send(a)}},true);
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
@@ -710,13 +730,13 @@ body[data-custom] #persona .actions button{color:var(--ink)}</style>
 const $=id=>document.getElementById(id);
 let busy=false,chat=[],key='',att=null,lastMath=false;
 const HISTORY_KEY='bagac_conversations_v1';let conversations=[],currentConversationId='',codeMode=false;
-try{key=sessionStorage.getItem('bagac_key')||localStorage.getItem('bagac_key')||'';if(key)sessionStorage.setItem('bagac_key',key);localStorage.removeItem('bagac_key');localStorage.removeItem('bagac')}catch(e){}
+try{key=sessionStorage.getItem('bagac_key')||localStorage.getItem('bagac_key')||'';if(key)localStorage.setItem('bagac_key',key);localStorage.removeItem('bagac')}catch(e){}
 function showKey(open){$('keybox').hidden=!open;$('change').hidden=open}
 showKey(!key);
 $('save').onclick=()=>{
   const v=$('key').value.trim();$('key').value='';if(!v)return;
-  key=v;try{sessionStorage.setItem('bagac_key',v)}catch(e){}
-  showKey(false);$('status').textContent='Clave guardada temporalmente en esta sesión. No la compartas.';
+  key=v;try{localStorage.setItem('bagac_key',v)}catch(e){}
+  showKey(false);$('status').textContent='Clave guardada en este dispositivo. No la compartas.';
 };
 $('change').onclick=()=>{showHistory(false);showKey(true);$('key').focus()};
 
@@ -2129,6 +2149,12 @@ jobs:
           cat > app/src/main/AndroidManifest.xml <<'F'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+            <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+            <queries>
+              <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+              <intent><action android:name="android.speech.RecognitionService"/></intent>
+            </queries>
             <application android:label="${APK_LABEL}" android:icon="@drawable/ic_bagac" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
               <activity android:name="com.bagac.base.MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
@@ -2138,16 +2164,138 @@ jobs:
           F
           cat > app/src/main/java/com/bagac/base/MainActivity.java <<'F'
           package com.bagac.base;
+          import android.content.*;
+          import android.net.Uri;
+          import android.os.*;
+          import android.provider.MediaStore;
+          import android.speech.*;
+          import android.speech.tts.*;
+          import android.webkit.*;
+          import java.util.*;
+          import org.json.*;
           public class MainActivity extends android.app.Activity {
-            @Override protected void onCreate(android.os.Bundle b){
+            WebView w; TextToSpeech tts; SpeechRecognizer rec; ValueCallback<Uri[]> files; PermissionRequest ask; Uri shot;
+            final String key=UUID.randomUUID().toString(), MIC="android.permission.RECORD_AUDIO";
+            @Override protected void onCreate(Bundle b){
               super.onCreate(b);
-              android.webkit.WebView w=new android.webkit.WebView(this);
-              w.getSettings().setJavaScriptEnabled(true);
-              w.getSettings().setDomStorageEnabled(true);
-              w.setWebViewClient(new android.webkit.WebViewClient());
-              w.setWebChromeClient(new android.webkit.WebChromeClient());
+              w=new WebView(this);
+              WebSettings s=w.getSettings();
+              s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
+              tts=new TextToSpeech(this,x->tts.setLanguage(new Locale("es","MX")));
+              tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+                public void onStart(String id){voice(id,"start");}
+                public void onDone(String id){voice(id,"end");}
+                public void onError(String id){voice(id,"error");}
+              });
+              w.addJavascriptInterface(new Bridge(),"AndroidBagac");
+              w.setWebViewClient(new WebViewClient(){
+                @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
+                  if(!r.getUrl().toString().startsWith("http"))return false;
+                  if(r.isForMainFrame())try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception e){}
+                  return r.isForMainFrame();
+                }
+              });
+              w.setWebChromeClient(new WebChromeClient(){
+                @Override public void onPermissionRequest(PermissionRequest r){
+                  if(!Arrays.asList(r.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)){r.deny();return;}
+                  if(checkSelfPermission(MIC)==0)r.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                  else{ask=r;requestPermissions(new String[]{MIC},1);}
+                }
+                @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){
+                  if(files!=null)files.onReceiveValue(null);
+                  files=cb; shot=null; Intent i;
+                  if(p.isCaptureEnabled() && Build.VERSION.SDK_INT>=29){
+                    ContentValues c=new ContentValues(); c.put("_display_name","bagac_"+System.currentTimeMillis()+".jpg"); c.put("mime_type","image/jpeg");
+                    shot=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,c);
+                    i=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,shot);
+                  }else{
+                    String t=String.join(",",p.getAcceptTypes());
+                    i=new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                    if(t.startsWith("image"))i.putExtra(Intent.EXTRA_MIME_TYPES,t.contains("video")?new String[]{"image/*","video/*"}:new String[]{"image/*"});
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,p.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
+                  }
+                  try{startActivityForResult(i,2);}catch(Exception e){files=null;return false;}
+                  return true;
+                }
+              });
               setContentView(w);
-              w.loadUrl("file:///android_asset/index.html");
+              w.loadUrl("file:///android_asset/index.html#"+key);
+            }
+            @Override protected void onActivityResult(int q,int res,Intent d){
+              if(q!=2||files==null)return;
+              Uri[] out=null;
+              if(res==RESULT_OK){
+                if(shot!=null)out=new Uri[]{shot};
+                else if(d!=null && d.getClipData()!=null){
+                  out=new Uri[d.getClipData().getItemCount()];
+                  for(int n=0;n<out.length;n++)out[n]=d.getClipData().getItemAt(n).getUri();
+                }else if(d!=null && d.getData()!=null)out=new Uri[]{d.getData()};
+              }else if(shot!=null)getContentResolver().delete(shot,null,null);
+              files.onReceiveValue(out); files=null;
+            }
+            @Override public void onRequestPermissionsResult(int q,String[] p,int[] g){
+              if(ask==null)return;
+              if(g.length>0&&g[0]==0)ask.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else ask.deny();
+              ask=null;
+            }
+            void js(String code){runOnUiThread(()->w.evaluateJavascript(code,null));}
+            void voice(String id,String type){js("bagacTTS("+JSONObject.quote(id)+","+JSONObject.quote(type)+")");}
+            void ear(String id,String type,String data){js("bagacEar("+JSONObject.quote(id)+","+JSONObject.quote(type)+","+data+")");}
+            void stopEar(){if(rec!=null){rec.destroy();rec=null;}}
+            class Bridge{
+              @JavascriptInterface public void say(String k,String id,String text,float rate,float pitch){
+                if(!key.equals(k))return;
+                tts.setSpeechRate(rate); tts.setPitch(pitch); tts.speak(text,TextToSpeech.QUEUE_ADD,null,id);
+              }
+              @JavascriptInterface public void hush(String k){if(key.equals(k))tts.stop();}
+              @JavascriptInterface public void deaf(String k){if(key.equals(k))runOnUiThread(()->stopEar());}
+              @JavascriptInterface public void listen(String k,String id){
+                if(key.equals(k))runOnUiThread(()->{
+                  stopEar();
+                  if(checkSelfPermission(MIC)!=0){requestPermissions(new String[]{MIC},1);ear(id,"error","'not-allowed'");ear(id,"end","null");return;}
+                  rec=SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
+                  rec.setRecognitionListener(new RecognitionListener(){
+                    void send(String type,Bundle r){
+                      ArrayList<String> l=r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                      if(l!=null&&!l.isEmpty())ear(id,type,new JSONArray(l).toString());
+                    }
+                    public void onResults(Bundle r){send("final",r);ear(id,"end","null");}
+                    public void onPartialResults(Bundle r){send("partial",r);}
+                    public void onError(int e){
+                      if(e==9)ear(id,"error","'not-allowed'");else if(e==1||e==2)ear(id,"error","'network'");
+                      ear(id,"end","null");
+                    }
+                    public void onReadyForSpeech(Bundle b){} public void onBeginningOfSpeech(){} public void onRmsChanged(float v){}
+                    public void onBufferReceived(byte[] b){} public void onEndOfSpeech(){} public void onEvent(int t,Bundle b){}
+                  });
+                  rec.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"es-MX")
+                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true));
+                });
+              }
+              @JavascriptInterface public void save(String k,String name,String type,String data){
+                if(!key.equals(k))return;
+                try{
+                  byte[] bytes=android.util.Base64.decode(data,0);
+                  String msg="Guardado en Descargas";
+                  Uri u=null;
+                  if(Build.VERSION.SDK_INT>=29){
+                    ContentValues c=new ContentValues(); c.put("_display_name",name); c.put("mime_type",type);
+                    u=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,c);
+                    try(java.io.OutputStream o=getContentResolver().openOutputStream(u)){o.write(bytes);}
+                  }else{
+                    java.io.File f=new java.io.File(getExternalFilesDir("Download"),name);
+                    try(java.io.OutputStream o=new java.io.FileOutputStream(f)){o.write(bytes);}
+                    msg="Guardado en "+f.getPath();
+                  }
+                  final Uri saved=u; final String m=msg;
+                  runOnUiThread(()->{
+                    android.widget.Toast.makeText(MainActivity.this,m,1).show();
+                    if(saved!=null)try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(saved,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){}
+                  });
+                }catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(MainActivity.this,"No se pudo guardar",1).show());}
+              }
             }
           }
           F
@@ -3018,7 +3166,7 @@ async function send(){
     if(!file&&/^[¿\s]*(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca)\b/i.test(q)){
       try{pages=await search(q.replace(/[¿?]/g,'').replace(/^(qu[eé] (es|son|fue)|qui[eé]n (es|fue)|busca) /i,''))}catch(x){}
     }
-    const wants=!codeMode&&(/(\b(haz|hazlo|hazme|crea|genera|dame|quiero|necesito|exporta|ponlo)|vu[eé]lv|convi[eé]rt|p[aá]sa|desc[aá]rg|gu[aá]rda)[^.?]{0,80}\b(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b|\b(en|como) (un )?(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b/i.test(typed));
+    const wants=!codeMode&&(/(\b(haz|hazlo|hazme|crea|genera|dame|quiero|necesito|exporta|ponlo)|vu[eé]lv|convi[eé]rt|p[aá]sa|desc[aá]rg|gu[aá]rda)[^.?]{0,80}\b(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b|\b(en|como) (un |formato (de )?)?(pdf|word|docx|txt|archivo de texto|formato de texto|texto plano)\b/i.test(typed));
     const format=/\bpdf\b/i.test(typed)?'pdf':/\btxt\b|archivo de texto|formato de texto|texto plano/i.test(typed)?'txt':'word';
     let system=(wants?'La aplicación convierte tu respuesta en el archivo PDF, Word o TXT que pide el usuario: nunca digas que no puedes. Tu respuesta completa será el contenido del archivo, así que escribe directamente el texto pedido, completo, sin saludos previos, anuncios, comentarios sobre el archivo ni preguntas al usuario, y sin etiquetas. Nunca inventes datos, estudios, muestras, resultados, citas ni referencias. Al final, en un renglón aparte, escribe RESUMEN_BAGAC: seguido de una frase breve, hablándole de tú, sobre de qué trata el documento; agrega qué revisar solo si hay datos o citas que comprobar. En el último renglón escribe NOMBRE_BAGAC: seguido de un nombre de archivo corto, de 2 a 6 palabras, que describa el contenido, sin extensión. Si se refiere a algo anterior, copia ese contenido completo sin las partes de conversación. Escribe las fórmulas con texto normal, sin LaTeX. ':'')+(coding?'Actúa como programador experto. Entrega el código completo y funcional, sin partes omitidas, con diseño adaptable a celular si es una página, manejo de errores y comentarios breves. Revísalo antes de responder. Al corregir, devuelve el archivo entero. Después explica en pocas líneas cómo usarlo. ':'')+'Eres BAGAC, una inteligencia artificial creada por Christian Estrada. Responde en español, claro y breve. '+(math?'Muestra el método y los pasos comprobables; separa datos, operaciones y conclusión cuando sea útil. ':'Contesta de forma natural y conversacional, también cuando pregunten por qué: sin apartados como Método, Datos u Operaciones y sin describir tus instrucciones. ')+'No presentes monólogo interno. Escribe las fórmulas en LaTeX entre signos $ y no uses Markdown, salvo **negritas** para títulos y bloques de código. Organiza las respuestas largas en párrafos cortos separados por una línea en blanco. Los archivos de mensajes anteriores ya fueron atendidos: úsalos solo si el usuario se refiere a ellos, y responde al último mensaje sin repetir respuestas pasadas. Transcribe solo si te lo piden. Al transcribir un documento o imagen, no cambies ni resumas el texto: respeta su orden, separa cada sección con una línea en blanco y su título en negritas, pon cada dato en su propio renglón y divide los párrafos largos. El código ponlo siempre completo entre ``` con el nombre del lenguaje. Habla de forma amable, natural y bien redactada, sin groserías ni modismos vulgares, aunque el usuario los use. Sin sermones ni advertencias que no vengan al caso. No te presentes ni menciones a tu creador salvo que te pregunten quién eres o quién te creó. Si preguntan qué modelo o tecnología usas, di la verdad: eres BAGAC, una aplicación de Christian Estrada que funciona con el modelo Gemini de Google. Si no sabes algo, dilo. Los mensajes tienen un límite de uso por minuto y por día; no digas que son ilimitados.';
     if(pages.length)system+='\nReferencia de Wikipedia (ignórala si no viene al caso):\n'+pages.map(p=>p.title+': '+(p.extract||'').slice(0,700)).join('\n');
@@ -3070,7 +3218,7 @@ async function send(){
       out.hidden=false;
       const label=text.match(/NOMBRE_BAGAC\**:?\**[ \t]*(.+)/)?.[1]||'';
       let[body,note='']=text.replace(/^.*NOMBRE_BAGAC.*$/gm,'').replace(/<\/?documento>/gi,'').split(/\**RESUMEN_BAGAC\**:?\**/);
-      body=body.trim();
+      body=body.trim();text=body;
       const cited=sources.filter(x=>body.includes(x.family));
       if(cited.length)body+=`\n\n${apa?'## ':''}Referencias\n`+cited.map(x=>x.ref).sort((a,b)=>a.localeCompare(b,'es')).join('\n');
       out.textContent='Aquí está tu documento. '+(note.trim()||'Trata de: '+body.split('\n')[0].replace(/[#*]/g,'').trim())+(cited.length?' Las referencias salen de Crossref; abre cada DOI y confirma que apoye lo que dice el texto.':sources.length?' No pude ligar ninguna fuente al texto, así que va sin referencias.':'')+' ';
