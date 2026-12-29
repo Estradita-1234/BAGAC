@@ -182,6 +182,17 @@ jobs:
             }
             return true;
           }
+          void pack(java.io.File f,String name,java.util.zip.ZipOutputStream z) throws Exception{
+            if(f.isDirectory()){
+              java.io.File[] l=f.listFiles(); if(l==null)throw new java.io.IOException();
+              z.putNextEntry(new java.util.zip.ZipEntry(name+"/"));z.closeEntry();
+              for(java.io.File c:l)pack(c,name+"/"+c.getName(),z);
+              return;
+            }
+            z.putNextEntry(new java.util.zip.ZipEntry(name));
+            try(java.io.InputStream in=new java.io.FileInputStream(f)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))>0)z.write(buf,0,n);}
+            z.closeEntry();
+          }
           boolean wipe(java.io.File f){
             java.io.File[] l=f.listFiles();
             if(l!=null&&f.getAbsolutePath().equals(canon(f)))for(java.io.File c:l)wipe(c);
@@ -194,7 +205,7 @@ jobs:
             for(char c:d.toCharArray())if(Character.getType(c)!=Character.NON_SPACING_MARK)o.append(c);
             return o.toString();
           }
-          JSONObject info(java.io.File f) throws Exception{return new JSONObject().put("n",f.getName()).put("p",f.getPath()).put("d",f.isDirectory());}
+          JSONObject info(java.io.File f) throws Exception{return new JSONObject().put("n",f.getName()).put("p",f.getPath()).put("d",f.isDirectory()).put("s",f.length()).put("t",f.lastModified());}
           void search(java.io.File dir,String q,JSONArray out,int depth) throws Exception{
             java.io.File[] l=dir.listFiles(); if(l==null||depth>12)return;
             for(java.io.File f:l){
@@ -203,6 +214,21 @@ jobs:
               if(plain(f.getName()).contains(q))out.put(info(f));
               if(f.isDirectory())search(f,q,out,depth+1);
             }
+          }
+          void downloaded(String name,Uri u,String type){
+            if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0){requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},3);return;}
+            android.app.NotificationManager m=getSystemService(android.app.NotificationManager.class);
+            android.app.Notification.Builder n;
+            if(Build.VERSION.SDK_INT>=26){
+              m.createNotificationChannel(new android.app.NotificationChannel("dl","Descargas",3));
+              n=new android.app.Notification.Builder(this,"dl");
+            }else n=new android.app.Notification.Builder(this);
+            Intent open=u==null?new Intent(this,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP):new Intent(Intent.ACTION_VIEW).setDataAndType(u,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            int id=(int)(System.currentTimeMillis()%1000000)+10;
+            n.setSmallIcon(R.drawable.ic_bagac).setLargeIcon(android.graphics.BitmapFactory.decodeResource(getResources(),R.drawable.ic_bagac))
+              .setContentTitle(name).setContentText("Descarga completa").setShowWhen(true).setAutoCancel(true)
+              .setContentIntent(android.app.PendingIntent.getActivity(this,id,open,67108864));
+            m.notify(id,n.build());
           }
           void js(String code){runOnUiThread(()->w.evaluateJavascript(code,null));}
             void voice(String id,String type){js("bagacTTS("+JSONObject.quote(id)+","+JSONObject.quote(type)+")");}
@@ -310,6 +336,30 @@ jobs:
                 }
                 if(!a.exists())return false;
                 if(op.equals("rm"))return wipe(a);
+                if(op.equals("zip")){
+                  java.io.File b=file(to);
+                  if(b.exists()||(b.getPath()+"/").startsWith(a.getPath()+"/"))return false;
+                  try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(b))){pack(a,a.getName(),z);}
+                  catch(Exception e){b.delete();return false;}
+                  return true;
+                }
+                if(op.equals("unzip")){
+                  java.io.File b=file(to);
+                  if(b.exists()||!b.mkdirs())return false;
+                  try(java.util.zip.ZipInputStream z=new java.util.zip.ZipInputStream(new java.io.FileInputStream(a))){
+                    java.util.zip.ZipEntry e;byte[] buf=new byte[65536];int n,count=0;
+                    while((e=z.getNextEntry())!=null){
+                      java.io.File f=new java.io.File(b,e.getName()).getCanonicalFile();
+                      if(!f.getPath().startsWith(b.getPath()+"/"))throw new SecurityException();
+                      count++;
+                      if(e.isDirectory()){f.mkdirs();continue;}
+                      f.getParentFile().mkdirs();
+                      try(java.io.OutputStream o=new java.io.FileOutputStream(f)){while((n=z.read(buf))>0)o.write(buf,0,n);}
+                    }
+                    if(count==0)throw new java.io.IOException();
+                  }catch(Exception e){wipe(b);return false;}
+                  return true;
+                }
                 if(op.equals("open")){
                   android.media.MediaScannerConnection.scanFile(MainActivity.this,new String[]{a.getPath()},null,(p,u)->runOnUiThread(()->{
                     try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u,getContentResolver().getType(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
@@ -356,6 +406,7 @@ jobs:
                   }
                   final Uri saved=u; final String m=msg;
                   runOnUiThread(()->{
+                    downloaded(name,saved,type);
                     android.widget.Toast.makeText(MainActivity.this,m,1).show();
                     if(saved!=null)try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(saved,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}catch(Exception e){}
                   });
