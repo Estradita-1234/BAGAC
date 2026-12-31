@@ -381,6 +381,40 @@ jobs:
                 return done;
               }catch(Exception e){return false;}
             }
+            volatile Process proc;
+            void term(String id,String text,boolean end){
+              final String js="window.bagacSh&&bagacSh("+JSONObject.quote(id)+","+JSONObject.quote(text)+","+end+")";
+              runOnUiThread(()->w.evaluateJavascript(js,null));
+            }
+            @JavascriptInterface public void shStop(String k){if(key.equals(k))proc=null;}
+            @JavascriptInterface public boolean sh(String k,String id,String dir,String cmd){
+              if(!key.equals(k)||!mine()||proc!=null)return false;
+              try{
+                java.io.File d=new java.io.File(dir); if(!d.isDirectory())d=getFilesDir();
+                ProcessBuilder b=new ProcessBuilder("/system/bin/sh","-c","trap 'c=$?; printf \"\001%s\001%s\" \"$c\" \"$PWD\"' EXIT\n"+cmd);
+                final Process p=b.directory(d).redirectErrorStream(true).start();
+                p.getOutputStream().close(); proc=p;
+                new Thread(()->{
+                  StringBuilder out=new StringBuilder(); String why="";
+                  try(java.io.Reader r=new java.io.InputStreamReader(p.getInputStream(),"UTF-8")){
+                    char[] buf=new char[4096]; int total=0; long limit=System.currentTimeMillis()+120000,last=0;
+                    while(true){
+                      long now=System.currentTimeMillis();
+                      if(proc!=p){why="Detenido.";break;}
+                      if(now>limit){why="Detenido: pasó de 2 minutos.";break;}
+                      if(total>200000){why="Detenido: la salida es demasiado larga.";break;}
+                      if(out.length()>0&&now-last>100){term(id,out.toString(),false);out.setLength(0);last=now;}
+                      if(r.ready()){int n=r.read(buf);if(n<0)break;out.append(buf,0,n);total+=n;continue;}
+                      try{p.exitValue();if(!r.ready())break;}catch(IllegalThreadStateException e){Thread.sleep(40);}
+                    }
+                  }catch(Exception e){why=String.valueOf(e.getMessage());}
+                  p.destroy(); if(proc==p)proc=null;
+                  if(out.length()>0)term(id,out.toString(),false);
+                  term(id,why,true);
+                }).start();
+                return true;
+              }catch(Exception e){return false;}
+            }
             @JavascriptInterface public void share(String k,String text){
               if(key.equals(k))startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text),"Compartir"));
             }
