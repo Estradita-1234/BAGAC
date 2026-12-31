@@ -381,7 +381,7 @@ jobs:
                 return done;
               }catch(Exception e){return false;}
             }
-            volatile Process proc;
+            volatile java.lang.Process proc;
             void term(String id,String text,boolean end){
               final String js="window.bagacSh&&bagacSh("+JSONObject.quote(id)+","+JSONObject.quote(text)+","+end+")";
               runOnUiThread(()->w.evaluateJavascript(js,null));
@@ -392,7 +392,7 @@ jobs:
               try{
                 java.io.File d=new java.io.File(dir); if(!d.isDirectory())d=getFilesDir();
                 ProcessBuilder b=new ProcessBuilder("/system/bin/sh","-c","trap 'c=$?; printf \"\001%s\001%s\" \"$c\" \"$PWD\"' EXIT\n"+cmd);
-                final Process p=b.directory(d).redirectErrorStream(true).start();
+                final java.lang.Process p=b.directory(d).redirectErrorStream(true).start();
                 p.getOutputStream().close(); proc=p;
                 new Thread(()->{
                   StringBuilder out=new StringBuilder(); String why="";
